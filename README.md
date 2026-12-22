@@ -5,6 +5,7 @@ Tages-, Wochen- und Jahresplaner als Homescreen-App (PWA), gehostet über GitHub
 - `index.html` wird erzeugt, nicht von Hand ändern: `node build.mjs <artifact.html>`
 - `app.css`, `app.js`, `sw.js`: App-Schicht (Tabs, Backup, Offline)
 - `heute.js`: Kacheln der Seite „Heute“ und Bearbeitungsmodus
+- `mindmap.js`: Gedankenraum, Inhalte liegen nur auf dem Gerät
 - `intervals.js`: Training und Form aus intervals.icu, der Schlüssel bleibt auf dem Gerät
 - `kalender.js`: Termine und Farben aus Apple-Kalender und Abo-Links, geholt über die Supabase-Funktion `supabase/functions/planer-kalender` (speichert nichts)
 - `fernweh.html`: der frühere Urlaubsplaner, weiterhin erreichbar
