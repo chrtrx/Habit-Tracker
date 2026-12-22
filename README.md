@@ -9,5 +9,6 @@ Tages-, Wochen- und Jahresplaner als Homescreen-App (PWA), gehostet über GitHub
 - `mindmap.js`: Gedankenraum, Inhalte liegen nur auf dem Gerät
 - `intervals.js`: Training und Form aus intervals.icu, der Schlüssel bleibt auf dem Gerät
 - `kalender.js`: Termine und Farben aus Apple-Kalender und Abo-Links, geholt über die Supabase-Funktion `supabase/functions/planer-kalender` (speichert nichts)
+- `eintragen.js`: schreibt eigene Blöcke in den Apple-Kalender, nur Einträge mit der Kennung `planer-…`
 - `fernweh.html`: der frühere Urlaubsplaner, weiterhin erreichbar
 - Daten liegen im `localStorage` des Geräts, Schlüssel beginnen mit `np:`

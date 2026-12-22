@@ -17,10 +17,12 @@
   const TEXT = { login: 'Apple-ID oder App-Passwort stimmt nicht', link: 'Unter diesem Link liegt kein lesbarer Kalender', net: 'Keine Verbindung' };
 
   async function load(from, c = conf(), to = shift(from, 7)) {
+    return post({ from, to, start: +pk(from), end: +pk(to), links: c.links, user: c.user, pass: c.pass });
+  }
+  async function post(body) {
     let r;
     try {
-      r = await fetch(URL_, { method: 'POST', signal: AbortSignal.timeout(30000), headers: { 'Content-Type': 'application/json', apikey: ANON, Authorization: 'Bearer ' + ANON },
-        body: JSON.stringify({ from, to, start: +pk(from), end: +pk(to), links: c.links, user: c.user, pass: c.pass }) });
+      r = await fetch(URL_, { method: 'POST', signal: AbortSignal.timeout(30000), headers: { 'Content-Type': 'application/json', apikey: ANON, Authorization: 'Bearer ' + ANON }, body: JSON.stringify(body) });
     } catch { throw Object.assign(new Error(), { code: 'net' }); }
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw Object.assign(new Error(), { code: j.error });
@@ -66,7 +68,7 @@
     const by = Object.fromEntries(w.calendars.map(x => [x.id, x])), api = window.intervals?.connected();
     // Steht dieselbe Einheit schon über den API-Key im Plan, nicht doppelt zeigen
     const known = new Set((window.intervals?.itemsOn(k) || []).map(i => i.name));
-    return w.events.filter(e => !c.hide.includes(e.c) && !known.has(e.t) && !(api && isIv(by[e.c]))).filter(e => {
+    return w.events.filter(e => !c.hide.includes(e.c) && !known.has(e.t) && !(e.u && window.eintragen?.mine(e.u)) && !(api && isIv(by[e.c]))).filter(e => {
       const id = JSON.stringify([e.t, e.s, e.e]); // derselbe Termin aus zwei Kalendern
       return !seen.has(id) && seen.add(id);
     }).flatMap(e => {
@@ -109,7 +111,7 @@
       c[k] = weeks[k];
       Object.keys(c).sort().slice(0, -8).forEach(x => delete c[x]);
       write(CACHE, c);
-      const sig = JSON.stringify([weeks[k].calendars.map(x => [x.id, x.link, x.color, x.failed]), weeks[k].errors]);
+      const sig = JSON.stringify([weeks[k].calendars.map(x => [x.id, x.link, x.color, x.failed, x.ro]), weeks[k].errors]);
       if (sig !== shown && !el.contains(document.activeElement)) { shown = sig; card(); }
       state(weeks[k].errors?.length ? (weeks[k].errors.some(x => x.source === 'apple') ? 'Apple: ' + (TEXT[weeks[k].errors.find(x => x.source === 'apple').code] || 'antwortet nicht') : 'Ein Kalender ist nicht erreichbar') : 'Verbunden');
     } catch (e) { asked[k] = 0; state((TEXT[e.code] || 'Apple antwortet gerade nicht') + (weeks[k] ? ', letzter Stand' : '')); }
@@ -141,6 +143,7 @@
         <p class="mute">Auf account.apple.com unter „Anmelden und Sicherheit“ ein App-spezifisches Passwort erstellen. Nicht dein normales Apple-Passwort verwenden. Es bleibt auf diesem Gerät.</p>
         <form id="calAcc"><div class="in"><input name="u" type="email" autocomplete="off" placeholder="Apple-ID (E-Mail)" aria-label="Apple-ID"></div>
         <div class="in"><input name="p" type="password" autocomplete="off" placeholder="xxxx-xxxx-xxxx-xxxx" aria-label="App-Passwort"><button class="add">Verbinden</button></div></form></details>`}
+      ${c.user ? `<div class="wr"><label for="wrSel">Eigene Blöcke eintragen in</label><select id="wrSel"><option value="">Nicht eintragen</option>${[...(cals.some(x => x.id === 'planer') ? [] : [{ id: 'planer', name: 'Neuer Kalender „Planer“' }]), ...cals.filter(x => !x.host && !x.failed && !x.ro && x.link == null)].map(x => `<option value="${esc(x.id)}"${c.write === x.id ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select><p class="mute" id="wrState" role="status">${esc(window.eintragen?.status() || (c.write ? '' : 'Alles, was du ab heute mit Uhrzeit planst, erscheint dann auch in Apple.'))}</p></div>` : on ? '<p class="mute">Um eigene Blöcke in Apple einzutragen, verbinde Apple mit einem App-Passwort.</p>' : ''}
       ${on ? '<button class="pill" id="calOff">Trennen</button>' : ''}`;
   }
   const thisMonday = () => document.querySelector('#week .wd')?.dataset.k || monday(iso(new Date()));
@@ -168,6 +171,7 @@
     }
   });
   el.addEventListener('change', e => {
+    if (e.target.id === 'wrSel') { window.eintragen.choose(e.target.value); return; }
     if (e.target.dataset.color) {
       const c = conf();
       c.colors = { ...c.colors, [e.target.dataset.color]: e.target.value };
@@ -193,13 +197,14 @@
       location.reload();
       return;
     }
-    if (e.target.id !== 'calOff' || !confirm('Alle Kalender trennen?')) return;
+    if (e.target.id !== 'calOff' || !confirm('Alle Kalender trennen?' + (conf().write ? ' Bereits eingetragene Blöcke bleiben in Apple stehen.' : ''))) return;
     localStorage.removeItem(CONF);
+    window.eintragen?.forget();
     forget();
     location.reload();
   });
 
-  window.kalender = { onDay, ensureMonth, inkOn, trainColor };
+  window.kalender = { conf, setConf: c => write(CONF, c), post, iso, onDay, ensureMonth, inkOn, trainColor };
   tint();
   card();
   observe();

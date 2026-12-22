@@ -226,3 +226,4 @@ body:not([data-tab=heute]) #heute,.editing #heute,.editing main{display:none}
   .toast{bottom:28px}
 }
 @media(prefers-reduced-motion:no-preference){.tile button,#edit li{transition:background-color .15s}}
+.wr{padding:12px 0 4px}.wr label{display:block;font-weight:500;margin-bottom:6px}.wr select{width:100%;min-height:48px;border:0;border-radius:14px;background:var(--card2);padding:0 14px;font-size:16px}.wr p{margin:8px 0 0}

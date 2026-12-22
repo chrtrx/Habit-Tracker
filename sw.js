@@ -1,6 +1,6 @@
-const CACHE = 'planer-v7';
+const CACHE = 'planer-v8';
 const FONTS = 'planer-fonts-v1';
-const ASSETS = ['./', './index.html', './app.css', './app.js', './intervals.js', './kalender.js', './zeitstrahl.js', './heute.js', './mindmap.js', './manifest.json', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
+const ASSETS = ['./', './index.html', './app.css', './app.js', './intervals.js', './kalender.js', './eintragen.js', './zeitstrahl.js', './heute.js', './mindmap.js', './manifest.json', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
