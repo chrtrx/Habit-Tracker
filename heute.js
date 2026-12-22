@@ -3,7 +3,7 @@
 // Klick-Aktionen (data-a), damit Speichern und Rückgängig dort bleiben, wo sie sind.
 (() => {
   const $ = id => document.getElementById(id);
-  const { S, day, itemsOn, habitsDue, streak, parse, saveItem, render, key, pk, addD, todayK, loadTrain } = window.planer;
+  const { S, day, itemsOn, habitsDue, streak, parse, saveItem, render, key, pk, addD, todayK, loadTrain, toast } = window.planer;
   const iv = window.intervals, app = window.app;
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const WD = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
@@ -14,11 +14,15 @@
   const tick = '<svg viewBox="0 0 14 11" aria-hidden="true"><path d="m1 5 4 4 8-8"/></svg>';
   let form = null, route = null, openId = '', month = '', monthFor = '';
 
+  const VIEW = 'np:plan-ansicht';
+  const strahl = () => localStorage.getItem(VIEW) !== '"liste"';
+  const zeit = window.makeZeit({ S, plan, saveItem, render, repaint: force => { if (force) els.plan.last = null; paint(); }, parse, todayK, pk, esc, toast });
+
   /* ---- Tagesplan: Termine, Training und Aufgaben in einer Liste ---- */
   function plan(k) {
-    const cal = (window.kalender?.onDay(k) || []).map(e => ({ kind: 'cal', time: e.time, sort: e.time ? (e.time.startsWith('bis') ? '00:01' : e.time) : '00:00', text: e.t, sub: e.l || (e.time ? '' : 'Ganztägig'), color: e.color }));
-    const train = iv.itemsOn(k).map(t => ({ kind: 'train', time: t.time, sort: t.time || '98', text: t.name, sub: [t.art !== t.name && t.art, iv.dur(t.secs)].filter(Boolean).join(', '), done: t.done, secs: t.secs }));
-    const items = itemsOn(k).map(i => ({ kind: 'item', id: i.id, time: i.time, sort: i.time || '99', text: i.text, done: i.done }));
+    const cal = (window.kalender?.onDay(k) || []).map(e => ({ kind: 'cal', time: e.time, sort: e.time ? (e.time.startsWith('bis') ? '00:01' : e.time) : '00:00', text: e.t, sub: e.l || (e.time ? '' : 'Ganztägig'), color: e.color, s: e.s, e: e.e }));
+    const train = iv.itemsOn(k).map(t => ({ ...t, time: t.time || (t.done ? '' : zeit.trainTime(k, t.name)) })).map(t => ({ kind: 'train', id: zeit.tid(k, t.name), time: t.time, sort: t.time || '98', text: t.name, sub: [t.art !== t.name && t.art, iv.dur(t.secs)].filter(Boolean).join(', '), done: t.done, secs: t.secs }));
+    const items = itemsOn(k).map(i => ({ kind: 'item', id: i.id, time: i.time, sort: i.time || '99', text: i.text, done: i.done, dur: i.dur }));
     return [...cal, ...train, ...items].sort((a, b) => a.sort.localeCompare(b.sort));
   }
 
@@ -100,7 +104,9 @@
     plan: {
       name: 'Tagesplan', html() {
         const l = plan(S.view), can = l.filter(x => x.kind !== 'cal');
-        return hd('Tagesplan', can.length ? `${can.filter(x => x.done).length} von ${can.length} erledigt` : '') + (l.length ? '<ul>' + l.map(x => `<li class="it ${x.kind}${x.done ? ' done' : ''}"${x.color ? ` style="--c:${x.color}"` : ''}><time>${x.time || (x.kind === 'cal' ? '' : 'offen')}</time><i></i>${x.kind === 'item' ? `<button class="tx" data-open="${esc(x.id)}">${esc(x.text)}</button>` : `<span class="tx">${esc(x.text)}${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span>`}${x.kind === 'item' ? `<button class="ck" data-a="tog" data-id="${esc(x.id)}" aria-label="${esc(x.text)} erledigt" aria-pressed="${!!x.done}">${tick}</button>` : x.done ? `<span class="ck" role="img" aria-label="Absolviert">${tick}</span>` : '<span></span>'}${x.id === openId ? more(x.id, true) : ''}</li>`).join('') + '</ul>' : '<p>Noch nichts geplant.</p>');
+        const top = hd('Tagesplan', can.length ? `${can.filter(x => x.done).length} von ${can.length} erledigt` : '') + `<div class="seg" role="group" aria-label="Ansicht">${[['strahl', 'Zeitstrahl'], ['liste', 'Liste']].map(([v, n]) => `<button data-view="${v}" aria-pressed="${(v === 'strahl') === strahl()}">${n}</button>`).join('')}</div>`;
+        if (strahl()) return top + zeit.html();
+        return top + (l.length ? '<ul>' + l.map(x => `<li class="it ${x.kind}${x.done ? ' done' : ''}"${x.color ? ` style="--c:${x.color}"` : ''}><time>${x.time || (x.kind === 'cal' ? '' : 'offen')}</time><i></i>${x.kind === 'item' ? `<button class="tx" data-open="${esc(x.id)}">${esc(x.text)}</button>` : `<span class="tx">${esc(x.text)}${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span>`}${x.kind === 'item' ? `<button class="ck" data-a="tog" data-id="${esc(x.id)}" aria-label="${esc(x.text)} erledigt" aria-pressed="${!!x.done}">${tick}</button>` : x.done ? `<span class="ck" role="img" aria-label="Absolviert">${tick}</span>` : '<span></span>'}${x.id === openId ? more(x.id, true) : ''}</li>`).join('') + '</ul>' : '<p>Noch nichts geplant.</p>');
       }
     },
     route: {
@@ -166,12 +172,20 @@
 
   let shape = '';
   function paint() {
+    if (zeit.busy()) return;
     iv.ensureWeek(monday(S.view));
     const { order, off } = lay('heute');
     const shown = order.filter(id => {
       if (off.includes(id)) return false;
       const e = els[id], h = TILES[id].once && e.innerHTML ? e.last : TILES[id].html();
-      if (h !== e.last) { e.last = h; e.innerHTML = h; }
+      if (h !== e.last) {
+        const box = e.querySelector('.zs')?.scrollTop, act = e.contains(document.activeElement) && document.activeElement.id, val = $('zIn')?.value;
+        e.last = h;
+        e.innerHTML = h;
+        if (box != null && e.querySelector('.zs')) e.querySelector('.zs').scrollTop = box;
+        if (val && $('zIn')) $('zIn').value = val;
+        if (act) $(act)?.focus();
+      }
       return !!h;
     });
     // Zwei schmale Kacheln nebeneinander, eine einzelne wird breit
@@ -193,6 +207,7 @@
       }));
     }
     head();
+    zeit.after(els.plan);
   }
   function head() {
     const d = pk(S.view), t = app.tab(), isT = S.view === todayK();
@@ -289,6 +304,7 @@
   /* ---- Bedienung ---- */
   root.addEventListener('submit', e => {
     e.preventDefault();
+    if (e.target.dataset.zf != null) return zeit.submit(els.plan, e.target);
     const v = $('nIn').value.trim();
     if (!v) return;
     const p = parse(v);
@@ -303,6 +319,8 @@
   root.addEventListener('click', e => {
     const b = e.target.closest('button');
     if (!b) return;
+    if (b.dataset.view) { localStorage.setItem(VIEW, JSON.stringify(b.dataset.view)); paint(); return; }
+    if (els.plan.contains(b)) zeit.click(els.plan, e);
     if (b.dataset.m) { const d = pk(month + '-01'); month = key(new Date(d.getFullYear(), d.getMonth() + +b.dataset.m, 1)).slice(0, 7); paint(); }
     if (b.dataset.a === 'go') setTimeout(loadTrain); // Woche im Tab „Woche“ nachladen
     if (b.dataset.go) app.show(b.dataset.go);
@@ -329,6 +347,7 @@
   addEventListener('tab', e => { closeEdit(); arrange(e.detail); head(); });
   if (iv.connected()) iv.form().then(f => { form = f; paint(); });
   if (iv.connected()) iv.route().then(r => { route = r; paint(); });
+  zeit.bind(els.plan);
   arrange(app.tab());
   paint();
 })();

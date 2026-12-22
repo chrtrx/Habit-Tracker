@@ -1,0 +1,217 @@
+// Zeitstrahl im Tagesplan: Tag planen mit Terminen, Aufgaben und Bausteinen.
+// Lädt vor heute.js und bekommt von dort Zugriff auf Plan und Planer-Funktionen.
+window.makeZeit = ({ S, plan, saveItem, render, repaint, parse, todayK, pk, esc, toast }) => {
+  const PX = 56, STEP = 15, DUR = 30;
+  const BKEY = 'np:bausteine', TKEY = 'np:trainingszeit'; // „np:“, damit beides ins Backup kommt
+  const START = [['Fokuszeit', 90], ['Pause', 15], ['Essen', 45], ['Spaziergang', 30], ['Haushalt', 30]];
+  const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+  const store = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+  const blocks = () => { const b = load(BKEY, START); return Array.isArray(b) ? b.filter(x => Array.isArray(x) && x[0]) : START; };
+  const hm = m => String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+  const mins = t => +t.slice(0, 2) * 60 + +t.slice(3, 5);
+  const len = m => m < 60 ? m + ' min' : Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0') + ' h';
+  const nowM = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
+  let sel = '', slot = null, edit = false, shownDay = '', range = [0, 1440], dragging = false;
+
+  // Geplantes Training hat meist keine Uhrzeit, die gewählte merken wir uns hier
+  const tid = (k, name) => k + '|' + name;
+  const trainTime = (k, name) => load(TKEY, {})[tid(k, name)] || '';
+  function setTrain(id, time) {
+    const all = load(TKEY, {}), old = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
+    Object.keys(all).forEach(k => { if (k < old) delete all[k]; });
+    time ? all[id] = time : delete all[id];
+    store(TKEY, all);
+  }
+
+  // Alles mit Uhrzeit als Block, der Rest wartet oben
+  function split(k) {
+    const day0 = +pk(k), timed = [], open = [], allDay = [];
+    for (const x of plan(k)) {
+      if (x.kind === 'cal') {
+        if (!x.time) { allDay.push(x); continue; }
+        const at = v => Math.round((new Date(v) - day0) / 6e4), s = Math.max(0, at(x.s)), e = Math.min(1440, at(x.e));
+        timed.push({ ...x, id: 'c' + timed.length, s, d: Math.max(STEP, e - s), fixed: true });
+      } else if (!x.time) open.push(x);
+      else timed.push({ ...x, s: mins(x.time), d: x.kind === 'train' ? Math.max(STEP, Math.round((x.secs || 1800) / 60)) : x.dur || DUR, fixed: x.kind === 'train' && x.done });
+    }
+    return { timed, open, allDay };
+  }
+  // Überlappende Blöcke teilen sich die Breite
+  function lanes(list) {
+    const l = list.slice().sort((a, b) => a.s - b.s || b.d - a.d);
+    let group = [], end = -1;
+    const close = () => { const n = Math.max(0, ...group.map(x => x.lane)) + 1; group.forEach(x => { x.of = n; }); group = []; };
+    for (const x of l) {
+      if (x.s >= end) { close(); end = -1; }
+      const used = group.filter(g => g.s + Math.max(25, g.d) > x.s).map(g => g.lane);
+      x.lane = 0;
+      while (used.includes(x.lane)) x.lane++;
+      group.push(x);
+      end = Math.max(end, x.s + Math.max(25, x.d));
+    }
+    close();
+    return l;
+  }
+  function free(k, d) {
+    const busy = split(k).timed.sort((a, b) => a.s - b.s);
+    let t = slot ?? (k === todayK() ? Math.ceil(nowM() / STEP) * STEP : 540);
+    const first = Math.min(t, 1440 - d);
+    if (slot != null) return first;
+    for (const b of busy) if (b.s < t + d && b.s + b.d > t) t = Math.ceil((b.s + b.d) / STEP) * STEP;
+    return t + d <= 1440 ? t : first;
+  }
+
+  const block = x => `<div class="zb ${x.kind}${x.done ? ' done' : ''}${x.fixed ? ' fix' : ''}${x.id === sel ? ' sel' : ''}${x.d * PX / 60 < 38 ? ' low' : ''}" data-b="${esc(x.id)}" role="button" tabindex="0" aria-label="${esc(x.text)}, ${hm(x.s)} bis ${hm(x.s + x.d)}" aria-pressed="${x.id === sel}"
+    style="top:${(x.s - range[0]) * PX / 60}px;height:${Math.max(22, x.d * PX / 60 - 2)}px;left:${x.lane / x.of * 100}%;width:${100 / x.of}%${x.color ? `;--c:${x.color}` : ''}"><b>${esc(x.text)}</b><span>${hm(x.s)}–${hm(x.s + x.d)}</span>${x.id === sel && x.kind === 'item' ? '<i class="rs" aria-hidden="true"></i>' : ''}</div>`;
+
+  function panel(list) {
+    const x = list.find(i => i.id === sel);
+    if (!x) return `<form class="zf" data-zf><input id="zIn" autocomplete="off" enterkeyhint="done" placeholder="${slot == null ? 'Eigener Eintrag' : 'Was um ' + hm(slot) + '?'}" aria-label="Eigener Eintrag"><button aria-label="Einplanen">+</button></form>`;
+    const note = x.kind === 'cal' ? 'Kommt aus deinem Kalender und lässt sich nur dort ändern.' : x.fixed ? 'Absolviertes Training aus intervals.icu.' : '';
+    return `<div class="zp"><p><b>${esc(x.text)}</b> <span>${hm(x.s)}–${hm(x.s + x.d)}, ${len(x.d)}</span></p>${note ? `<p class="mute">${note}</p>` : `<div class="acts">
+      <button data-z="-15" aria-label="15 Minuten früher">Früher</button><button data-z="15" aria-label="15 Minuten später">Später</button>${x.kind === 'item' ? `<button data-len="-15" aria-label="15 Minuten kürzer"${x.d > STEP ? '' : ' disabled'}>Kürzer</button><button data-len="15" aria-label="15 Minuten länger">Länger</button><button data-a="tog" data-id="${esc(x.id)}">${x.done ? 'Wieder offen' : 'Erledigt'}</button><button data-keep>Als Baustein merken</button><button data-z="off">Ohne Uhrzeit</button><button data-a="del" data-id="${esc(x.id)}">Löschen</button>` : '<button data-z="off">Ohne Uhrzeit</button>'}</div>`}</div>`;
+  }
+
+  function html() {
+    const k = S.view, { timed, open, allDay } = split(k), h = Math.floor(nowM() / 60), today = k === todayK();
+    if (k !== shownDay) { sel = ''; slot = null; }
+    if (sel && !timed.some(x => x.id === sel)) sel = '';
+    range = [Math.min(360, ...timed.map(x => Math.floor(x.s / 60) * 60), today ? h * 60 : 360), Math.min(1440, Math.max(1320, ...timed.map(x => Math.ceil((x.s + x.d) / 60) * 60), today ? h * 60 + 60 : 0))];
+    const list = lanes(timed), todo = [...open.filter(x => !x.done).map(x => ({ id: x.id, t: x.text, kind: x.kind })), ...S.items.filter(i => !i.date && !i.done).map(i => ({ id: i.id, t: i.text, kind: 'item' }))];
+    const hours = [];
+    for (let m = range[0]; m <= range[1]; m += 60) hours.push(`<span style="top:${(m - range[0]) * PX / 60}px">${m === 1440 ? '24:00' : hm(m)}</span>`);
+    return (allDay.length ? `<div class="zd">${allDay.map(x => `<span style="--c:${x.color}">${esc(x.text)}</span>`).join('')}</div>` : '')
+      + (todo.length ? `<p class="zl">Noch ohne Uhrzeit</p><div class="zt">${todo.map(x => `<button class="${x.kind}" data-put="${esc(x.id)}">${esc(x.t)}</button>`).join('')}</div>` : '')
+      + `<p class="zl">Bausteine <button data-edit aria-pressed="${edit}">${edit ? 'Fertig' : 'Bearbeiten'}</button></p><div class="zt">${blocks().map(([t, d], i) => edit ? `<button data-drop="${i}" aria-label="Baustein ${esc(t)} entfernen">${esc(t)} ×</button>` : `<button data-add="${i}">${esc(t)} <small>${len(d)}</small></button>`).join('') || '<span class="mute">Keine Bausteine</span>'}</div>
+      <div class="zs" tabindex="-1"><div class="zg" style="height:${(range[1] - range[0]) * PX / 60}px"><div class="zh" aria-hidden="true">${hours.join('')}</div><div class="zc">${slot != null ? `<div class="ghost" style="top:${(slot - range[0]) * PX / 60}px">${hm(slot)}</div>` : ''}${list.map(block).join('')}</div><div class="zn" hidden><span></span></div><div class="zpast" hidden></div></div></div>${panel(list)}`;
+  }
+
+  /* ---- Uhrzeit-Linie ---- */
+  function tick(el) {
+    const n = el.querySelector('.zn');
+    if (!n) return;
+    const today = S.view === todayK(), m = nowM(), y = (m - range[0]) * PX / 60;
+    if (today && (m < range[0] || m >= range[1])) return repaint();
+    const past = el.querySelector('.zpast');
+    n.hidden = past.hidden = !today;
+    n.style.top = past.style.height = y + 'px';
+    n.firstChild.textContent = hm(m);
+  }
+  function after(el) {
+    const s = el.querySelector('.zs');
+    if (!s) return;
+    if (shownDay !== S.view && s.clientHeight) {
+      const first = Math.min(...split(S.view).timed.map(x => x.s), 540);
+      s.scrollTop = ((S.view === todayK() ? nowM() - 90 : first - 30) - range[0]) * PX / 60;
+      shownDay = S.view;
+    }
+    tick(el);
+  }
+  const reveal = (el, m) => { const s = el.querySelector('.zs'), y = (m - range[0]) * PX / 60; if (y < s.scrollTop || y > s.scrollTop + s.clientHeight - 70) s.scrollTop = y - 90; };
+
+  /* ---- Ändern ---- */
+  const item = id => S.items.find(i => i.id === id);
+  function place(id, m, d) {
+    const time = hm(Math.max(0, Math.min(1440 - STEP, m)));
+    const i = item(id);
+    if (i) { i.date = S.view; i.time = time; if (d) i.dur = d; saveItem(i); render(); }
+    else { setTrain(id, time); repaint(); }
+  }
+  function add(el, text, d, m) {
+    const i = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), text, date: S.view, time: hm(m), dur: d, done: false, created: Date.now() };
+    S.items.push(i);
+    saveItem(i);
+    sel = i.id;
+    slot = null;
+    render();
+    repaint();
+    reveal(el, m);
+  }
+  function click(el, e) {
+    const b = e.target.closest('button'), d = b?.dataset;
+    if (!b) return;
+    const cur = split(S.view).timed.find(x => x.id === sel);
+    if (d.edit != null) { edit = !edit; repaint(); }
+    else if (d.drop != null) { const l = blocks(), [x] = l.splice(+d.drop, 1); store(BKEY, l); repaint(); toast('Baustein entfernt', () => { l.splice(+d.drop, 0, x); store(BKEY, l); repaint(); }); }
+    else if (d.add != null) { const [t, n] = blocks()[+d.add]; add(el, t, n, free(S.view, n)); }
+    else if (d.put != null) {
+      const x = plan(S.view).find(p => p.id === d.put), n = x?.kind === 'train' ? Math.round((x.secs || 1800) / 60) : item(d.put)?.dur || DUR, m = free(S.view, n);
+      sel = d.put; slot = null;
+      place(d.put, m);
+      repaint();
+      reveal(el, m);
+    }
+    else if (d.keep != null && cur) { const l = blocks().filter(x => x[0] !== cur.text); store(BKEY, [...l, [cur.text, cur.d]]); repaint(); toast('Als Baustein gemerkt', () => { store(BKEY, l); repaint(); }); }
+    else if (d.z === 'off' && cur) { const i = item(cur.id); sel = ''; if (i) { i.time = ''; saveItem(i); render(); } else { setTrain(cur.id, ''); } repaint(); }
+    else if (d.z && cur) { place(cur.id, cur.s + +d.z); reveal(el, cur.s + +d.z); }
+    else if (d.len && cur) place(cur.id, cur.s, Math.max(STEP, Math.min(1440 - cur.s, cur.d + +d.len)));
+  }
+  function submit(el, f) {
+    const v = f.querySelector('input').value.trim();
+    if (!v) return;
+    const p = parse(v);
+    f.querySelector('input').value = '';
+    add(el, p.text, DUR, p.time ? mins(p.time) : free(S.view, DUR));
+  }
+  function bind(el) {
+    const pick = id => { sel = sel === id ? '' : id; slot = null; repaint(); };
+    el.addEventListener('keydown', e => {
+      const b = e.target.closest?.('.zb');
+      if (!b) return;
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(b.dataset.b); }
+      else if (/^Arrow(Up|Down)$/.test(e.key) && b.dataset.b === sel && !b.classList.contains('fix')) { e.preventDefault(); const c = split(S.view).timed.find(x => x.id === sel); place(sel, c.s + (e.key === 'ArrowUp' ? -STEP : STEP)); }
+      else return;
+      el.querySelector(`.zb[data-b="${CSS.escape(b.dataset.b)}"]`)?.focus();
+    });
+    // Freie Stelle antippen legt die Uhrzeit für den nächsten Eintrag fest
+    el.addEventListener('click', e => {
+      const b = e.target.closest('.zb');
+      if (b) { if (!b.moved) pick(b.dataset.b); return; }
+      const g = e.target.closest('.zg');
+      if (!g) return;
+      slot = Math.min(1440 - STEP, Math.floor(((e.clientY - g.getBoundingClientRect().top) / PX * 60 + range[0]) / 30) * 30);
+      sel = '';
+      repaint();
+    });
+    // Mit der Maus sofort ziehen, mit dem Finger erst antippen, damit Scrollen möglich bleibt
+    el.addEventListener('pointerdown', e => {
+      const b = e.target.closest('.zb');
+      if (!b || e.button || b.classList.contains('fix') || (e.pointerType !== 'mouse' && b.dataset.b !== sel)) return;
+      const box = el.querySelector('.zs'), g = el.querySelector('.zg'), cur = split(S.view).timed.find(x => x.id === b.dataset.b);
+      if (!cur) return;
+      const size = e.target.classList.contains('rs'), y0 = e.clientY - g.getBoundingClientRect().top;
+      let y = e.clientY, m = cur.s, d = cur.d, on = false;
+      const step = () => {
+        const diff = (y - g.getBoundingClientRect().top - y0) / PX * 60;
+        if (!on && Math.abs(diff) < 6) return;
+        on = dragging = true;
+        b.classList.add('drag');
+        if (size) { d = Math.max(STEP, Math.min(1440 - cur.s, Math.round((cur.d + diff) / STEP) * STEP)); b.style.height = d * PX / 60 - 2 + 'px'; }
+        else { m = Math.max(range[0], Math.min(range[1] - Math.min(cur.d, 60), Math.round((cur.s + diff) / STEP) * STEP)); b.style.top = (m - range[0]) * PX / 60 + 'px'; }
+        b.querySelector('span').textContent = hm(m) + '–' + hm(m + d);
+      };
+      const move = ev => { y = ev.clientY; step(); };
+      const roll = setInterval(() => { if (!on) return; const r = box.getBoundingClientRect(), v = y < r.top + 36 ? -9 : y > r.bottom - 36 ? 9 : 0; if (v) { box.scrollTop += v; step(); } }, 16);
+      const end = ev => {
+        clearInterval(roll);
+        removeEventListener('pointermove', move);
+        removeEventListener('pointerup', end);
+        removeEventListener('pointercancel', end);
+        dragging = false;
+        if (!on) return;
+        b.moved = true;
+        setTimeout(() => { b.moved = false; });
+        sel = cur.id;
+        if (ev.type === 'pointerup' && (m !== cur.s || d !== cur.d)) place(cur.id, m, size ? d : 0);
+        b.classList.remove('drag');
+        repaint(true);
+      };
+      addEventListener('pointermove', move);
+      addEventListener('pointerup', end);
+      addEventListener('pointercancel', end);
+    });
+    setInterval(() => { if (!dragging) tick(el); }, 15e3);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !dragging) tick(el); });
+  }
+  return { html, after, bind, click, submit, trainTime, tid, busy: () => dragging };
+};
