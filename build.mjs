@@ -23,7 +23,7 @@ swap(/<\/head>/, `<meta name="theme-color" content="#110d0b">
 <link rel="stylesheet" href="app.css">
 <script src="intervals.js"></script>
 </head>`, 'head');
-swap(/<\/body>/, '<script src="app.js"></script>\n</body>', 'body');
+swap(/<\/body>/, '<script src="app.js"></script>\n<script src="kalender.js"></script>\n</body>', 'body');
 // Das Repo ist öffentlich: keine privaten Notion-IDs veröffentlichen
 html = html.replace(/<meta name="claude:search"[^>]*>\n?/, '')
   .replace(/collection:\/\/[0-9a-f-]{36}/g, '');

@@ -60,12 +60,13 @@
   const con = document.createElement('section');
   con.className = 'card w12';
   con.id = 'cConnect';
-  con.innerHTML = `<div class="hd"><h2>Verbindungen</h2><small id="ivState">${iv.connected() ? 'Verbunden' : 'Nicht verbunden'}</small></div>` + (iv.connected()
+  con.innerHTML = `<div class="hd"><h2>Verbindungen</h2></div><div class="conn"><div class="hd"><h3>intervals.icu</h3><small id="ivState">${iv.connected() ? 'Verbunden' : 'Nicht verbunden'}</small></div>` + (iv.connected()
     ? `<p class="mute">intervals.icu liefert dein Training und deine Form.</p><button class="pill" id="ivOff">Trennen</button>`
     : `<p class="mute">Hol dir Training und Form aus intervals.icu: dort unter Einstellungen bei „Developer Settings“ einen API-Key erstellen und hier einfügen. Er bleibt auf diesem Gerät.</p>
-      <form class="in" id="ivForm"><input id="ivKey" type="password" autocomplete="off" autocapitalize="off" placeholder="API-Key" aria-label="API-Key von intervals.icu"><button class="add">Verbinden</button></form>`);
+      <form class="in" id="ivForm"><input id="ivKey" type="password" autocomplete="off" autocapitalize="off" placeholder="API-Key" aria-label="API-Key von intervals.icu"><button class="add">Verbinden</button></form>`) + '</div>';
   box.before(con);
   con.addEventListener('submit', async e => {
+    if (e.target.id !== 'ivForm') return;
     e.preventDefault();
     const key = $('ivKey').value.trim();
     if (!key) return;
