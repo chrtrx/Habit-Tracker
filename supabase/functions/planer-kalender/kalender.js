@@ -6,7 +6,7 @@ const xml = new XMLParser({ removeNSPrefix: true, ignoreAttributes: true, parseT
 const list = x => x == null ? [] : Array.isArray(x) ? x : [x];
 const fail = code => Object.assign(new Error(code), { code });
 
-// Nur Apple-Adressen, damit niemand die Funktion als offenen Proxy nutzen kann
+// Apple-Zugangsdaten gehen ausschließlich an Apple
 export function appleUrl(u, base) {
   let url;
   try { url = new URL(String(u).trim().replace(/^webcal:/i, 'https:'), base); } catch { throw fail('link'); }
@@ -14,11 +14,21 @@ export function appleUrl(u, base) {
   return url;
 }
 
-async function call(url, init = {}, hops = 0) {
+// Freigabe-Links dürfen von jedem Anbieter kommen, aber nur von öffentlichen Adressen.
+// Zurück geht immer nur, was sich als Kalender lesen lässt, nie der Rohinhalt.
+export function linkUrl(u, base) {
+  let url;
+  try { url = new URL(String(u).trim().replace(/^(webcals?|http):/i, 'https:'), base); } catch { throw fail('link'); }
+  const h = url.hostname;
+  if (url.protocol !== 'https:' || url.port || url.username || url.password || !/^[a-z0-9.-]+\.[a-z][a-z0-9-]+$/.test(h) || /\.(local|localhost|internal|intranet|lan|home|corp|arpa)$|(^|\.)supabase\.(co|com|in|red)$/.test(h)) throw fail('link');
+  return url;
+}
+
+async function call(url, init = {}, check = appleUrl, hops = 0) {
   const r = await fetch(url, { ...init, redirect: 'manual', signal: AbortSignal.timeout(20000) });
   if (r.status >= 300 && r.status < 400 && r.headers.get('location') && hops < 3) {
     await r.body?.cancel();
-    return call(appleUrl(r.headers.get('location'), url), init, hops + 1);
+    return call(check(r.headers.get('location'), url), init, check, hops + 1);
   }
   if (r.status === 401 || r.status === 403) throw fail('login');
   if (!r.ok) throw fail(r.status === 404 ? 'link' : 'apple');
@@ -30,9 +40,16 @@ async function call(url, init = {}, hops = 0) {
 
 const stamp = t => t.isDate ? t.toString() : t.toUnixTime() * 1000;
 
+// Unlesbare Termine aussortieren, falls der Kalender als Ganzes nicht lesbar ist
+function read(ics) {
+  try { return ICAL.parse(ics); } catch {
+    return ICAL.parse(ics.replace(/^BEGIN:VEVENT\r?\n[\s\S]*?^END:VEVENT\r?\n?/gm, b => { try { ICAL.parse(b); return b; } catch { return ''; } }));
+  }
+}
+
 // Alle Termine im Zeitraum, Serien werden ausgerollt
 export function expand(ics, range, calId) {
-  const root = new ICAL.Component(ICAL.parse(ics)), out = [];
+  const root = new ICAL.Component(read(ics)), out = [];
   const groups = new Map();
   for (const c of root.getAllSubcomponents('vevent')) {
     const uid = c.getFirstPropertyValue('uid');
@@ -49,33 +66,40 @@ export function expand(ics, range, calId) {
     out.push({ c: calId, t: String(c.getFirstPropertyValue('summary') || 'Termin').slice(0, 200), l: String(c.getFirstPropertyValue('location') || '').slice(0, 200), a: day, s, e });
   };
   for (const { masters, changed } of groups.values()) {
-    const moved = new Set(changed.map(c => stamp(c.getFirstPropertyValue('recurrence-id'))));
-    for (const c of masters) {
-      const ev = new ICAL.Event(c, { exceptions: [] });
-      if (!ev.startDate) continue;
-      if (!ev.isRecurring()) { add(c, ev.startDate, ev.endDate); continue; }
-      const it = ev.iterator();
-      for (let i = 0, n; i < 20000 && (n = it.next()); i++) {
-        if ((n.isDate ? n.toString() : n.toUnixTime() * 1000 - 864e5) >= (n.isDate ? range.to : range.end)) break;
-        if (moved.has(stamp(n))) continue;
-        const o = ev.getOccurrenceDetails(n);
-        add(c, o.startDate, o.endDate);
+    try { // ein kaputter Termin soll nicht den ganzen Kalender verhindern
+      const moved = new Set(changed.map(c => stamp(c.getFirstPropertyValue('recurrence-id'))));
+      for (const c of masters) {
+        const ev = new ICAL.Event(c, { exceptions: [] });
+        if (!ev.startDate) continue;
+        if (!ev.isRecurring()) { add(c, ev.startDate, ev.endDate); continue; }
+        const it = ev.iterator();
+        for (let i = 0, n; i < 20000 && (n = it.next()); i++) {
+          if ((n.isDate ? n.toString() : n.toUnixTime() * 1000 - 864e5) >= (n.isDate ? range.to : range.end)) break;
+          if (moved.has(stamp(n))) continue;
+          const o = ev.getOccurrenceDetails(n);
+          add(c, o.startDate, o.endDate);
+        }
       }
-    }
-    for (const c of changed) {
-      const ev = new ICAL.Event(c, { exceptions: [] });
-      if (ev.startDate) add(c, ev.startDate, ev.endDate);
-    }
+      for (const c of changed) {
+        const ev = new ICAL.Event(c, { exceptions: [] });
+        if (ev.startDate) add(c, ev.startDate, ev.endDate);
+      }
+    } catch { continue; }
   }
   return out;
 }
 
+const hash = s => { let h = 5381; for (const c of String(s)) h = (h * 33 ^ c.codePointAt(0)) >>> 0; return h.toString(36); };
+
 async function fromLink(link, range, i) {
-  const { text } = await call(appleUrl(link));
-  if (!/^\s*BEGIN:VCALENDAR/i.test(text)) throw fail('link');
-  const id = 'link' + i, name = text.match(/^X-WR-CALNAME[^:]*:(.*)$/mi)?.[1].trim() || 'Kalender';
+  let text;
+  try {
+    ({ text } = await call(linkUrl(link), { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; Planer-Kalender/1.0)', Accept: 'text/calendar, */*;q=0.5' } }, linkUrl));
+  } catch (e) { throw e.code === 'login' ? fail('link') : e; }
+  if (!/^\uFEFF?\s*BEGIN:VCALENDAR/i.test(text)) throw fail('link');
+  const id = 'l' + hash(link), name = text.match(/^X-WR-CALNAME[^:]*:(.*)$/mi)?.[1].trim() || 'Kalender';
   const color = text.match(/^X-APPLE-CALENDAR-COLOR[^:]*:(.*)$/mi)?.[1].trim() || '';
-  return { calendars: [{ id, name, color }], events: expand(text, range, id) };
+  return { calendars: [{ id, name, color, link: i }], events: expand(text, range, id) };
 }
 
 async function fromAccount({ user, pass }, range) {
@@ -111,11 +135,14 @@ export async function handle(q) {
   const day = /^\d{4}-\d\d-\d\d$/;
   const links = list(q?.links), account = q?.user && q?.pass ? { user: String(q.user), pass: String(q.pass) } : null;
   if (!q || !day.test(q.from) || !day.test(q.to) || !(q.end > q.start) || q.end - q.start > 40 * 864e5 || links.length > 10 || (!links.length && !account)) return { status: 400, body: { error: 'input' } };
-  try {
-    const jobs = links.map((l, i) => fromLink(l, q, i));
-    if (account) jobs.push(fromAccount(account, q));
-    return { status: 200, body: merge(await Promise.all(jobs)) };
-  } catch (e) {
-    return { status: e.code === 'login' ? 401 : e.code === 'link' ? 422 : 502, body: { error: e.code || 'apple' } };
+  const jobs = links.map((l, i) => fromLink(l, q, i));
+  if (account) jobs.push(fromAccount(account, q));
+  // Eine gestörte Quelle darf die anderen nicht mitreißen
+  const done = await Promise.allSettled(jobs), ok = done.filter(d => d.status === 'fulfilled').map(d => d.value);
+  const errors = done.flatMap((d, i) => d.status === 'rejected' ? [{ source: i < links.length ? i : 'apple', code: d.reason?.code || 'apple' }] : []);
+  if (!ok.length) {
+    const code = errors[0].code;
+    return { status: code === 'login' ? 401 : code === 'link' ? 422 : 502, body: { error: code } };
   }
+  return { status: 200, body: { ...merge(ok), errors } };
 }

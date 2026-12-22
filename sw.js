@@ -1,4 +1,4 @@
-const CACHE = 'planer-v2';
+const CACHE = 'planer-v3';
 const FONTS = 'planer-fonts-v1';
 const ASSETS = ['./', './index.html', './app.css', './app.js', './intervals.js', './kalender.js', './manifest.json', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
