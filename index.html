@@ -421,7 +421,7 @@ async function start(hot){
   try{await load()}catch(e){status('Laden fehlgeschlagen, bitte neu laden');render();rSliders();return}
   status();render();rSliders();loadTrain();initDict();
 }
-window.planer={S,day,itemsOn,habitsDue,streak,parse,saveItem,render,key,pk,addD,todayK};
+window.planer={S,day,itemsOn,habitsDue,streak,parse,saveItem,render,key,pk,addD,todayK,loadTrain,toast,delItem:i=>del(P.items()+"/"+i.id)};
 const hot=window.claude?.hot;
 hot?.ready?hot.ready(start):start(hot?.data??{});
 }
@@ -429,5 +429,6 @@ hot?.ready?hot.ready(start):start(hot?.data??{});
 <script src="app.js"></script>
 <script src="kalender.js"></script>
 <script src="heute.js"></script>
+<script src="mindmap.js"></script>
 </body>
 </html>

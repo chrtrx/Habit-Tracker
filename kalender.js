@@ -3,7 +3,7 @@
   const URL_ = 'https://egwqevuaeyvyagidjhlz.supabase.co/functions/v1/planer-kalender';
   // Öffentlicher Schlüssel, darf im Code stehen
   const ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVnd3FldnVhZXl2eWFnaWRqaGx6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE2ODYzMDgsImV4cCI6MjA5NzI2MjMwOH0.LOaB-AB1qo4snEDr22VVEfdcg4XnPuESD9oY8QcQL70';
-  const CONF = 'planer:kalender', CACHE = 'planer:kalender-cache'; // nicht „np:“, bleibt damit aus dem Backup
+  const CONF = 'planer:kalender', CACHE = 'planer:kalender-cache'; // beides nicht „np:“, bleibt damit aus dem Backup
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const read = k => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch { return {}; } };
@@ -11,12 +11,12 @@
   const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const pk = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
   const shift = (k, n) => { const d = pk(k); d.setDate(d.getDate() + n); return iso(d); };
-  const conf = () => ({ links: [], hide: [], ...read(CONF) });
+  const conf = () => ({ links: [], hide: [], colors: {}, ...read(CONF) });
+  const forget = () => ['planer:kalender-cache', 'planer:kalender-monate'].forEach(k => localStorage.removeItem(k));
   const active = c => c.links.length > 0 || !!c.user;
   const TEXT = { login: 'Apple-ID oder App-Passwort stimmt nicht', link: 'Unter diesem Link liegt kein lesbarer Kalender', net: 'Keine Verbindung' };
 
-  async function load(from, c = conf()) {
-    const to = shift(from, 7);
+  async function load(from, c = conf(), to = shift(from, 7)) {
     let r;
     try {
       r = await fetch(URL_, { method: 'POST', signal: AbortSignal.timeout(30000), headers: { 'Content-Type': 'application/json', apikey: ANON, Authorization: 'Bearer ' + ANON },
@@ -29,18 +29,52 @@
 
   /* ---- Anzeige ---- */
   const hm = d => String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  // Reihenfolge: selbst gewählt, dann Farbe aus dem Kalender, dann Standard
+  const isIv = c => /(^|\.)intervals\.icu$/.test(c?.host || '');
+  const own = c => /^#[0-9a-f]{6}/i.test(c?.color || '') ? c.color.slice(0, 7).toLowerCase() : '';
+  const colorOf = c => conf().colors[c?.id] || own(c) || '#2c76c9';
+  const calendars = () => [...new Map([...Object.values(read(CACHE)), ...months, ...Object.values(weeks)].flatMap(w => w?.calendars || []).map(x => [x.id, x])).values()];
+  // Training übernimmt die Farbe deines intervals.icu-Kalenders, falls du einen abonniert hast
+  const trainColor = () => conf().colors.training || own(calendars().find(c => isIv(c) && own(c))) || '#ff6a2b';
+  // Dunkle oder helle Schrift, je nachdem was auf der Farbe besser lesbar ist
+  function inkOn(hex) {
+    const [r, g, b] = [1, 3, 5].map(i => { const v = parseInt(hex.slice(i, i + 2), 16) / 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; });
+    return .2126 * r + .7152 * g + .0722 * b > .2 ? '#1d1108' : '#ffffff';
+  }
+  function tint() {
+    const c = trainColor(), st = document.documentElement.style;
+    st.setProperty('--train', c);
+    st.setProperty('--train-ink', inkOn(c));
+  }
+  // Ein ganzer Monat für das Kalenderraster
+  const MONTHS = 'planer:kalender-monate';
+  let months = (() => { const m = read(MONTHS); return Array.isArray(m) ? m : []; })();
+  const askedM = {};
+  async function ensureMonth(from, to) {
+    if (!active(conf()) || Date.now() - (askedM[from] || 0) < 10 * 60e3) return;
+    askedM[from] = Date.now();
+    try {
+      const m = await load(from, conf(), to);
+      months = [{ ...m, from, to }, ...months.filter(x => x.from !== from)].slice(0, 4);
+      write(MONTHS, months);
+      dispatchEvent(new Event('kalender'));
+    } catch { askedM[from] = Date.now() - 9 * 60e3; }
+  }
   function onDay(k) {
-    const w = weeks[monday(k)], hide = conf().hide;
+    const w = weeks[monday(k)] || months.find(m => m.from <= k && k < m.to), c = conf(), seen = new Set();
     if (!w) return [];
-    const color = Object.fromEntries(w.calendars.map(c => [c.id, /^#[0-9a-f]{6}/i.test(c.color) ? c.color.slice(0, 7) : '#2c76c9']));
+    const by = Object.fromEntries(w.calendars.map(x => [x.id, x])), api = window.intervals?.connected();
     // Steht dieselbe Einheit schon über den API-Key im Plan, nicht doppelt zeigen
-    const known = new Set((window.intervals?.weekOf(monday(k))?.items || []).filter(i => i.d === k).map(i => i.name));
-    return w.events.filter(e => !hide.includes(e.c) && !known.has(e.t)).flatMap(e => {
+    const known = new Set((window.intervals?.itemsOn(k) || []).map(i => i.name));
+    return w.events.filter(e => !c.hide.includes(e.c) && !known.has(e.t) && !(api && isIv(by[e.c]))).filter(e => {
+      const id = JSON.stringify([e.t, e.s, e.e]); // derselbe Termin aus zwei Kalendern
+      return !seen.has(id) && seen.add(id);
+    }).flatMap(e => {
       if (e.a) return e.s <= k && (k < e.e || k === e.s) ? [{ ...e, time: '', o: 0 }] : [];
       const s = new Date(e.s), n = new Date(e.e), a = pk(k), b = pk(shift(k, 1));
       if (!(s < b && (n > a || (+s === +n && s >= a)))) return [];
       return [{ ...e, time: s < a ? 'bis ' + (n >= b ? '24:00' : hm(n)) : hm(s), o: s < a ? 1 : +s }];
-    }).sort((x, y) => x.o - y.o).map(e => ({ ...e, color: color[e.c] }));
+    }).sort((x, y) => x.o - y.o).map(e => ({ ...e, color: colorOf(by[e.c]) }));
   }
   const weeks = {}, asked = {};
   const monday = k => shift(k, -((pk(k).getDay() + 6) % 7));
@@ -51,7 +85,8 @@
   }
   function paint() {
     watch.disconnect();
-    document.querySelectorAll('.cal').forEach(n => n.remove());
+    tint();
+    document.querySelectorAll('#week .cal,#tList .cal').forEach(n => n.remove());
     document.querySelectorAll('#week .wd').forEach(w => w.querySelector('h3').insertAdjacentHTML('afterend',
       onDay(w.dataset.k).map(e => `<div class="ev cal" style="--c:${e.color}">${e.time ? `<time>${e.time}</time>` : ''}${esc(e.t)}</div>`).join('')));
     const day = shownDay(), list = day ? onDay(day) : [];
@@ -74,7 +109,7 @@
       c[k] = weeks[k];
       Object.keys(c).sort().slice(0, -8).forEach(x => delete c[x]);
       write(CACHE, c);
-      const sig = JSON.stringify([weeks[k].calendars.map(x => [x.id, x.link]), weeks[k].errors]);
+      const sig = JSON.stringify([weeks[k].calendars.map(x => [x.id, x.link, x.color, x.failed]), weeks[k].errors]);
       if (sig !== shown && !el.contains(document.activeElement)) { shown = sig; card(); }
       state(weeks[k].errors?.length ? (weeks[k].errors.some(x => x.source === 'apple') ? 'Apple: ' + (TEXT[weeks[k].errors.find(x => x.source === 'apple').code] || 'antwortet nicht') : 'Ein Kalender ist nicht erreichbar') : 'Verbunden');
     } catch (e) { asked[k] = 0; state((TEXT[e.code] || 'Apple antwortet gerade nicht') + (weeks[k] ? ', letzter Stand' : '')); }
@@ -94,9 +129,10 @@
   const rm = (i, n) => `<button class="x" data-rm="${+i}" aria-label="${esc(n)} entfernen">×</button>`;
   function card() {
     const c = conf(), on = active(c);
-    const cals = [...new Map(Object.values({ ...read(CACHE), ...weeks }).flatMap(w => w?.calendars || []).map(x => [x.id, x])).values()];
+    const cals = calendars(), api = window.intervals?.connected();
+    const pick = (id, name, v) => `<input type="color" data-color="${esc(id)}" value="${v}" aria-label="Farbe für ${esc(name)}">`;
     el.innerHTML = `<div class="hd"><h3>Kalender</h3><small id="calState">${on ? 'Verbunden' : 'Nicht verbunden'}</small></div>
-      <div id="calList">${on ? cals.map(x => `<div><label><input type="checkbox" data-cal="${esc(x.id)}"${c.hide.includes(x.id) ? '' : ' checked'}> ${esc(x.name)}</label>${x.link >= 0 ? rm(x.link, x.name) : ''}</div>`).join('')
+      <div id="calList">${api ? `<div><label><span>Training</span></label>${pick('training', 'Training', trainColor())}</div>` : ''}${on ? cals.map(x => `<div><label><input type="checkbox" data-cal="${esc(x.id)}"${c.hide.includes(x.id) ? '' : ' checked'}> <span>${esc(x.name)}${x.failed ? '<small class="mute"> nicht erreichbar</small>' : api && isIv(x) ? '<small class="mute"> kommt über den API-Key</small>' : ''}</span></label>${pick(x.id, x.name, colorOf(x))}${x.link >= 0 ? rm(x.link, x.name) : ''}</div>`).join('')
         + c.links.map((l, i) => cals.some(x => x.link === i) ? '' : `<div><label class="mute">${esc(host(l))}</label>${rm(i, host(l))}</div>`).join('') : ''}</div>
       <details${on ? '' : ' open'}><summary>${on ? 'Weiteren Kalender per Link' : 'Per Link (ohne Passwort)'}</summary>
         <p class="mute">Geht mit jedem Kalender-Abo, zum Beispiel intervals.icu, Google oder Outlook. Bei Apple: Kalender-App → Kalender → ⓘ → „Öffentlicher Kalender“ einschalten und den Link kopieren.</p>
@@ -113,7 +149,7 @@
     // Nur die neue Quelle prüfen, damit eine alte Störung nicht verwirrt
     try { await load(thisMonday(), { links: [], ...extra }); } catch (e) { state(TEXT[e.code] || (extra.links ? 'Link nicht lesbar, bitte prüfen' : 'Apple antwortet gerade nicht')); return; }
     write(CONF, c);
-    localStorage.removeItem(CACHE);
+    forget();
     location.reload();
   }
   el.addEventListener('submit', e => {
@@ -132,6 +168,13 @@
     }
   });
   el.addEventListener('change', e => {
+    if (e.target.dataset.color) {
+      const c = conf();
+      c.colors = { ...c.colors, [e.target.dataset.color]: e.target.value };
+      write(CONF, c);
+      paint();
+      return;
+    }
     const id = e.target.dataset.cal;
     if (!id) return;
     const c = conf();
@@ -146,17 +189,18 @@
       const c = conf();
       c.links.splice(+i, 1);
       write(CONF, c);
-      localStorage.removeItem(CACHE);
+      forget();
       location.reload();
       return;
     }
     if (e.target.id !== 'calOff' || !confirm('Alle Kalender trennen?')) return;
     localStorage.removeItem(CONF);
-    localStorage.removeItem(CACHE);
+    forget();
     location.reload();
   });
 
-  window.kalender = { onDay };
+  window.kalender = { onDay, ensureMonth, inkOn, trainColor };
+  tint();
   card();
   observe();
   refresh();

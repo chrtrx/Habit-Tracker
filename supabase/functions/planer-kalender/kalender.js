@@ -91,15 +91,20 @@ export function expand(ics, range, calId) {
 
 const hash = s => { let h = 5381; for (const c of String(s)) h = (h * 33 ^ c.codePointAt(0)) >>> 0; return h.toString(36); };
 
-async function fromLink(link, range, i) {
+async function feed(link) {
   let text;
   try {
     ({ text } = await call(linkUrl(link), { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; Planer-Kalender/1.0)', Accept: 'text/calendar, */*;q=0.5' } }, linkUrl));
   } catch (e) { throw e.code === 'login' ? fail('link') : e; }
   if (!/^\uFEFF?\s*BEGIN:VCALENDAR/i.test(text)) throw fail('link');
+  return text;
+}
+
+async function fromLink(link, range, i) {
+  const text = await feed(link);
   const id = 'l' + hash(link), name = text.match(/^X-WR-CALNAME[^:]*:(.*)$/mi)?.[1].trim() || 'Kalender';
   const color = text.match(/^X-APPLE-CALENDAR-COLOR[^:]*:(.*)$/mi)?.[1].trim() || '';
-  return { calendars: [{ id, name, color, link: i }], events: expand(text, range, id) };
+  return { calendars: [{ id, name, color, link: i, host: linkUrl(link).hostname }], events: expand(text, range, id) };
 }
 
 async function fromAccount({ user, pass }, range) {
@@ -107,7 +112,7 @@ async function fromAccount({ user, pass }, range) {
   const auth = 'Basic ' + btoa(String.fromCharCode(...bytes));
   const dav = (method, url, depth, body) => call(url, { method, body: '<?xml version="1.0" encoding="utf-8"?>' + body, headers: { Authorization: auth, Depth: depth, 'Content-Type': 'application/xml; charset=utf-8' } });
   const parse = t => list(xml.parse(t).multistatus?.response).map(r => ({ href: r.href, prop: Object.assign({}, ...list(r.propstat).filter(p => /\b200\b/.test(p.status)).map(p => p.prop)) }));
-  const NS = 'xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav" xmlns:a="http://apple.com/ns/ical/"';
+  const NS = 'xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav" xmlns:a="http://apple.com/ns/ical/" xmlns:s="http://calendarserver.org/ns/"';
   const find = async (url, ask, get) => {
     const r = await dav('PROPFIND', url, '0', `<d:propfind ${NS}><d:prop>${ask}</d:prop></d:propfind>`);
     const href = parse(r.text).map(x => get(x.prop)).find(Boolean);
@@ -116,25 +121,36 @@ async function fromAccount({ user, pass }, range) {
   };
   const me = await find(appleUrl('https://caldav.icloud.com/'), '<d:current-user-principal/>', p => p['current-user-principal']?.href);
   const home = await find(me, '<c:calendar-home-set/>', p => p['calendar-home-set']?.href);
-  const all = await dav('PROPFIND', home, '1', `<d:propfind ${NS}><d:prop><d:resourcetype/><d:displayname/><a:calendar-color/><c:supported-calendar-component-set/></d:prop></d:propfind>`);
+  const all = await dav('PROPFIND', home, '1', `<d:propfind ${NS}><d:prop><d:resourcetype/><d:displayname/><a:calendar-color/><c:supported-calendar-component-set/><s:source/></d:prop></d:propfind>`);
   // Erinnerungslisten sind ebenfalls „Kalender“, enthalten aber keine Termine
   const comps = [...all.text.matchAll(/<(?:\w+:)?response\b[\s\S]*?<\/(?:\w+:)?response>/g)].map(m => !/<(?:\w+:)?comp\b/.test(m[0]) || /name=['"]VEVENT['"]/.test(m[0]));
-  const cals = parse(all.text).filter((r, i) => r.prop.resourcetype && 'calendar' in Object(r.prop.resourcetype) && comps[i] !== false);
+  const found = parse(all.text), type = (r, t) => t in Object(r.prop.resourcetype || {});
+  const cals = found.filter((r, i) => type(r, 'calendar') && !type(r, 'subscribed') && comps[i] !== false);
+  // Abonnierte Kalender liegen nicht bei Apple, dort steht nur Name, Farbe und Adresse
+  const subs = found.filter(r => type(r, 'subscribed') && /^(webcals?|https?):/i.test(r.prop.source?.href || '')).slice(0, 15);
+  const info = r => ({ id: r.href.split('/').filter(Boolean).pop(), name: String(r.prop.displayname || 'Kalender'), color: String(r.prop['calendar-color'] || '') });
   const utc = ms => new Date(ms).toISOString().replace(/[-:]|\.\d+/g, '');
   const parts = await Promise.all(cals.map(async r => {
-    const url = appleUrl(r.href, all.url), id = url.pathname.split('/').filter(Boolean).pop();
+    const url = appleUrl(r.href, all.url), { id } = info(r);
     const res = await dav('REPORT', url, '1', `<c:calendar-query ${NS}><d:prop><c:calendar-data/></d:prop><c:filter><c:comp-filter name="VCALENDAR"><c:comp-filter name="VEVENT"><c:time-range start="${utc(range.start - 864e5)}" end="${utc(range.end + 864e5)}"/></c:comp-filter></c:comp-filter></c:filter></c:calendar-query>`);
     const events = parse(res.text).flatMap(x => { try { return x.prop['calendar-data'] ? expand(String(x.prop['calendar-data']), range, id) : []; } catch { return []; } });
-    return { calendars: [{ id, name: String(r.prop.displayname || 'Kalender'), color: String(r.prop['calendar-color'] || '') }], events };
+    return { calendars: [info(r)], events };
   }));
-  return merge(parts);
+  const extra = await Promise.all(subs.map(async r => {
+    const c = info(r);
+    try {
+      c.host = linkUrl(r.prop.source.href).hostname;
+      return { calendars: [c], events: expand(await feed(r.prop.source.href), range, c.id) };
+    } catch { return { calendars: [{ ...c, failed: true }], events: [] }; }
+  }));
+  return merge([...parts, ...extra]);
 }
 const merge = parts => ({ calendars: parts.flatMap(p => p.calendars), events: parts.flatMap(p => p.events) });
 
 export async function handle(q) {
   const day = /^\d{4}-\d\d-\d\d$/;
   const links = list(q?.links), account = q?.user && q?.pass ? { user: String(q.user), pass: String(q.pass) } : null;
-  if (!q || !day.test(q.from) || !day.test(q.to) || !(q.end > q.start) || q.end - q.start > 40 * 864e5 || links.length > 10 || (!links.length && !account)) return { status: 400, body: { error: 'input' } };
+  if (!q || !day.test(q.from) || !day.test(q.to) || !(q.end > q.start) || q.end - q.start > 45 * 864e5 || links.length > 10 || (!links.length && !account)) return { status: 400, body: { error: 'input' } };
   const jobs = links.map((l, i) => fromLink(l, q, i));
   if (account) jobs.push(fromAccount(account, q));
   // Eine gestörte Quelle darf die anderen nicht mitreißen

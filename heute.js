@@ -3,7 +3,7 @@
 // Klick-Aktionen (data-a), damit Speichern und Rückgängig dort bleiben, wo sie sind.
 (() => {
   const $ = id => document.getElementById(id);
-  const { S, day, itemsOn, habitsDue, streak, parse, saveItem, render, key, pk, addD, todayK } = window.planer;
+  const { S, day, itemsOn, habitsDue, streak, parse, saveItem, render, key, pk, addD, todayK, loadTrain } = window.planer;
   const iv = window.intervals, app = window.app;
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const WD = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
@@ -12,12 +12,12 @@
   const hm = s => Math.floor(s / 3600) + ':' + String(Math.round(s % 3600 / 60)).padStart(2, '0');
   const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
   const tick = '<svg viewBox="0 0 14 11" aria-hidden="true"><path d="m1 5 4 4 8-8"/></svg>';
-  let form = null, openId = '';
+  let form = null, route = null, openId = '', month = '', monthFor = '';
 
   /* ---- Tagesplan: Termine, Training und Aufgaben in einer Liste ---- */
   function plan(k) {
     const cal = (window.kalender?.onDay(k) || []).map(e => ({ kind: 'cal', time: e.time, sort: e.time ? (e.time.startsWith('bis') ? '00:01' : e.time) : '00:00', text: e.t, sub: e.l || (e.time ? '' : 'Ganztägig'), color: e.color }));
-    const train = (iv.weekOf(monday(k))?.items || []).filter(t => t.d === k).map(t => ({ kind: 'train', time: t.time, sort: t.time || '98', text: t.name, sub: [t.art !== t.name && t.art, iv.dur(t.secs)].filter(Boolean).join(', '), done: t.done, secs: t.secs }));
+    const train = iv.itemsOn(k).map(t => ({ kind: 'train', time: t.time, sort: t.time || '98', text: t.name, sub: [t.art !== t.name && t.art, iv.dur(t.secs)].filter(Boolean).join(', '), done: t.done, secs: t.secs }));
     const items = itemsOn(k).map(i => ({ kind: 'item', id: i.id, time: i.time, sort: i.time || '99', text: i.text, done: i.done }));
     return [...cal, ...train, ...items].sort((a, b) => a.sort.localeCompare(b.sort));
   }
@@ -80,10 +80,39 @@
           <div class="wq"><button data-a="water" data-n="${n}" aria-label="Ein Glas weniger"${n ? '' : ' disabled'}>−</button><button data-a="water" data-n="${n + 1}" aria-label="Ein Glas mehr"${n < 8 ? '' : ' disabled'}>+</button></div>`;
       }
     },
+    monat: {
+      name: 'Monatskalender', html() {
+        // Beim Wechsel des Tages springt das Raster in dessen Monat, sonst bleibt der geblätterte stehen
+        if (monthFor !== S.view) { monthFor = S.view; month = S.view.slice(0, 7); }
+        const first = pk(month + '-01'), from = pk(monday(key(first))), m = first.getMonth(), rows = Math.ceil(((first.getDay() + 6) % 7 + new Date(first.getFullYear(), m + 1, 0).getDate()) / 7);
+        const end = key(addD(from, rows * 7));
+        window.kalender?.ensureMonth(key(from), end);
+        iv.ensureMonth(key(from), key(addD(from, rows * 7 - 1)));
+        const cells = [...Array(rows * 7)].map((_, i) => {
+          const d = addD(from, i), k = key(d), l = plan(k), max = l.length > 3 ? 2 : 3;
+          const chip = x => { const c = x.kind === 'cal' ? x.color : ''; return `<i class="${x.kind}${x.done ? ' done' : ''}"${c ? ` style="--c:${c};--i:${window.kalender.inkOn(c)}"` : ''}>${esc(x.text)}</i>`; };
+          return `<button data-a="go" data-k="${k}" class="${d.getMonth() === m ? '' : 'out '}${k === todayK() ? 'now ' : ''}${k === S.view ? 'sel' : ''}" aria-label="${d.getDate()}. ${MON[d.getMonth()]}, ${l.length ? plural(l.length, 'Eintrag', 'Einträge') : 'frei'}"${k === S.view ? ' aria-current="date"' : ''}><b>${d.getDate()}</b>${l.slice(0, max).map(chip).join('')}${l.length > max ? `<small>+${l.length - max}</small>` : ''}</button>`;
+        });
+        return `<div class="h"><h2>${MON[m]} ${first.getFullYear()}</h2><div class="mn"><button data-m="-1" aria-label="Vorheriger Monat">‹</button><button data-m="1" aria-label="Nächster Monat">›</button></div></div>
+          <div class="wh" aria-hidden="true">${['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map(x => `<span>${x}</span>`).join('')}</div><div class="mg">${cells.join('')}</div>`;
+      }
+    },
     plan: {
       name: 'Tagesplan', html() {
         const l = plan(S.view), can = l.filter(x => x.kind !== 'cal');
         return hd('Tagesplan', can.length ? `${can.filter(x => x.done).length} von ${can.length} erledigt` : '') + (l.length ? '<ul>' + l.map(x => `<li class="it ${x.kind}${x.done ? ' done' : ''}"${x.color ? ` style="--c:${x.color}"` : ''}><time>${x.time || (x.kind === 'cal' ? '' : 'offen')}</time><i></i>${x.kind === 'item' ? `<button class="tx" data-open="${esc(x.id)}">${esc(x.text)}</button>` : `<span class="tx">${esc(x.text)}${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span>`}${x.kind === 'item' ? `<button class="ck" data-a="tog" data-id="${esc(x.id)}" aria-label="${esc(x.text)} erledigt" aria-pressed="${!!x.done}">${tick}</button>` : x.done ? `<span class="ck" role="img" aria-label="Absolviert">${tick}</span>` : '<span></span>'}${x.id === openId ? more(x.id, true) : ''}</li>`).join('') + '</ul>' : '<p>Noch nichts geplant.</p>');
+      }
+    },
+    route: {
+      name: 'Letzte Strecke', html() {
+        if (!iv.connected() || !route) return '';
+        if (route.none) return hd('Letzte Strecke') + `<p>${route.strava ? 'Deine Einheiten kommen über Strava, das die Strecke hier nicht freigibt.' : 'In den letzten 30 Tagen gab es keine Einheit mit GPS.'}</p>`;
+        const r = route, cos = Math.cos(r.pts[0][0] * Math.PI / 180), xs = r.pts.map(p => p[1] * cos), ys = r.pts.map(p => -p[0]);
+        const x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(...xs) - x0, h = Math.max(...ys) - y0, k = Math.min(300 / (w || 1e-6), 140 / (h || 1e-6)), ox = (330 - w * k) / 2, oy = (170 - h * k) / 2;
+        const at = i => [(ox + (xs[i] - x0) * k).toFixed(1), (oy + (ys[i] - y0) * k).toFixed(1)], a = at(0), z = at(xs.length - 1), d = r.d.split('-');
+        const val = (l, v) => v ? `<div><b>${v}</b><span>${l}</span></div>` : '', km = r.km.toLocaleString('de-DE', { maximumFractionDigits: 1 });
+        return hd(esc(r.name), [r.art !== r.name && r.art, r.d === todayK() ? 'heute' : `${+d[2]}.${+d[1]}.`].filter(Boolean).join(', ')) + `<svg class="rt" viewBox="0 0 330 170" role="img" aria-label="Strecke, ${km} Kilometer"><path d="M${r.pts.map((_, i) => at(i).join(' ')).join('L')}"/><circle cx="${a[0]}" cy="${a[1]}" r="5"/><circle class="z" cx="${z[0]}" cy="${z[1]}" r="5"/></svg>
+          <div class="tri">${val('Distanz', km + ' km')}${val('Zeit', hm(r.secs) + ' h')}${val('Anstieg', r.up ? Math.round(r.up) + ' m' : '')}${val(r.watt ? 'Watt (NP)' : 'Puls', r.watt || Math.round(r.hr || 0))}</div>`;
       }
     },
     liste: {
@@ -137,6 +166,7 @@
 
   let shape = '';
   function paint() {
+    iv.ensureWeek(monday(S.view));
     const { order, off } = lay('heute');
     const shown = order.filter(id => {
       if (off.includes(id)) return false;
@@ -273,6 +303,8 @@
   root.addEventListener('click', e => {
     const b = e.target.closest('button');
     if (!b) return;
+    if (b.dataset.m) { const d = pk(month + '-01'); month = key(new Date(d.getFullYear(), d.getMonth() + +b.dataset.m, 1)).slice(0, 7); paint(); }
+    if (b.dataset.a === 'go') setTimeout(loadTrain); // Woche im Tab „Woche“ nachladen
     if (b.dataset.go) app.show(b.dataset.go);
     if (b.dataset.open) { openId = openId === b.dataset.open ? '' : b.dataset.open; paint(); }
     if (b.dataset.mv) {
@@ -296,6 +328,7 @@
   addEventListener('kalender', soon);
   addEventListener('tab', e => { closeEdit(); arrange(e.detail); head(); });
   if (iv.connected()) iv.form().then(f => { form = f; paint(); });
+  if (iv.connected()) iv.route().then(r => { route = r; paint(); });
   arrange(app.tab());
   paint();
 })();
