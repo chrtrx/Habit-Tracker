@@ -32,8 +32,10 @@
   function onDay(k) {
     const w = weeks[monday(k)], hide = conf().hide;
     if (!w) return [];
-    const color = Object.fromEntries(w.calendars.map(c => [c.id, /^#[0-9a-f]{6}/i.test(c.color) ? c.color.slice(0, 7) : '#ffb08a']));
-    return w.events.filter(e => !hide.includes(e.c)).flatMap(e => {
+    const color = Object.fromEntries(w.calendars.map(c => [c.id, /^#[0-9a-f]{6}/i.test(c.color) ? c.color.slice(0, 7) : '#2c76c9']));
+    // Steht dieselbe Einheit schon über den API-Key im Plan, nicht doppelt zeigen
+    const known = new Set((window.intervals?.weekOf(monday(k))?.items || []).filter(i => i.d === k).map(i => i.name));
+    return w.events.filter(e => !hide.includes(e.c) && !known.has(e.t)).flatMap(e => {
       if (e.a) return e.s <= k && (k < e.e || k === e.s) ? [{ ...e, time: '', o: 0 }] : [];
       const s = new Date(e.s), n = new Date(e.e), a = pk(k), b = pk(shift(k, 1));
       if (!(s < b && (n > a || (+s === +n && s >= a)))) return [];
@@ -57,6 +59,7 @@
     if (empty) empty.hidden = list.length > 0;
     $('tList').insertAdjacentHTML('afterbegin', list.map(e => `<li class="row cal" style="--c:${e.color}"><i></i><span class="tx"><span class="tag">${e.time || 'Ganztägig'}</span> ${esc(e.t)}${e.l ? `<br><small class="mute">${esc(e.l)}</small>` : ''}</span></li>`).join(''));
     observe();
+    dispatchEvent(new Event('kalender'));
   }
   async function refresh(force) {
     const k = document.querySelector('#week .wd')?.dataset.k;
@@ -153,6 +156,7 @@
     location.reload();
   });
 
+  window.kalender = { onDay };
   card();
   observe();
   refresh();

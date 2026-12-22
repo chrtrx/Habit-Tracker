@@ -29,7 +29,13 @@
       ...events.filter(e => inWeek(e) && /^(WORKOUT|RACE)/.test(e.category || '') && !paired.has(e.id)).map(e => row(e, false)),
       ...done.map(a => row(a, true))
     ].sort((a, b) => a.d.localeCompare(b.d));
-    return { rows, hidden, secs: done.reduce((s, a) => s + (a.moving_time || 0), 0), load: done.reduce((s, a) => s + (a.icu_training_load || 0), 0), count: done.length };
+    const items = [...events.filter(e => inWeek(e) && /^(WORKOUT|RACE)/.test(e.category || '') && !paired.has(e.id)).map(e => [e, false]), ...done.map(a => [a, true])].map(([x, ok]) => {
+      const time = String(x.start_date_local).slice(11, 16);
+      return { d: x.start_date_local.slice(0, 10), time: time === '00:00' ? '' : time, name: x.name || SPORT[x.type] || x.type || 'Einheit', art: SPORT[x.type] || '', secs: x.moving_time || 0, done: ok };
+    });
+    const days = {};
+    items.forEach(i => { (days[i.d] ||= { done: 0, plan: 0 })[i.done ? 'done' : 'plan'] += i.secs; });
+    return { items, days, rows, hidden, secs: done.reduce((s, a) => s + (a.moving_time || 0), 0), load: done.reduce((s, a) => s + (a.icu_training_load || 0), 0), count: done.length };
   }
 
   const readCache = () => { try { return JSON.parse(localStorage.getItem(CACHE)) || {}; } catch { return {}; } };
@@ -39,6 +45,7 @@
     Object.keys(c).filter(x => x !== 'form').sort().slice(0, -8).forEach(x => delete c[x]);
     try { localStorage.setItem(CACHE, JSON.stringify(c)); } catch {}
   }
+  const mem = {};
   const tell = detail => dispatchEvent(new CustomEvent('intervals', { detail }));
 
   const mcp = {
@@ -49,7 +56,7 @@
       const old = readCache()[from];
       if (old) emit(old); // sofort anzeigen, dann auffrischen
       else emit({ rows: [] });
-      week(from, to).then(w => { writeCache(from, w); if (live) { emit(w); tell({ week: w }); } })
+      week(from, to).then(w => { writeCache(from, w); mem[from] = w; if (live) { emit(w); tell({ week: w }); } })
         .catch(e => { if (live) tell({ week: old, error: e.status === 401 || e.status === 403 ? 'key' : 'net' }); });
       return { unsubscribe() { live = false; } };
     }
@@ -57,7 +64,7 @@
   if (!window.claude) window.claude = { use: async what => what === 'mcp' && getKey() ? mcp : null };
 
   window.intervals = {
-    dur, connected: () => !!getKey(),
+    dur, weekOf: k => getKey() ? (mem[k] ||= readCache()[k]) : null, connected: () => !!getKey(),
     async connect(key) { await get('activities', { oldest: iso(new Date()), newest: shift(iso(new Date()), 1) }, key); localStorage.setItem(KEY, key); },
     disconnect() { localStorage.removeItem(KEY); localStorage.removeItem(CACHE); },
     async form() {
@@ -67,9 +74,15 @@
         // Je Wert der letzte vorhandene Eintrag, weil die Uhr oft erst später synchronisiert
         const last = f => { const d = days.findLast(x => x[f] != null); return d ? { v: d[f], d: d.id } : null; };
         const out = Object.fromEntries(['ctl', 'atl', 'restingHR', 'hrv', 'sleepSecs'].map(f => [f, last(f)]));
+        // Form = Fitness minus Ermüdung, dazu der Wert vom Tag davor
+        const f = days.filter(x => x.ctl != null && x.atl != null).map(x => Math.round(x.ctl - x.atl));
+        out.now = f.at(-1) ?? null;
+        out.prev = f.at(-2) ?? null;
+        out.day = Object.values(out).filter(x => x?.d).map(x => x.d).sort().pop();
+        if (!out.day) return null;
         writeCache('form', out);
         return out;
-      } catch { return readCache().form || null; }
+      } catch { const c = readCache().form; return c?.day ? c : null; }
     }
   };
 })();

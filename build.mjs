@@ -12,10 +12,10 @@ function swap(re, to, name) {
 }
 
 swap(/<meta name="viewport"[^>]*>/, '<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">', 'viewport');
-swap(/<\/head>/, `<meta name="theme-color" content="#110d0b">
+swap(/<\/head>/, `<meta name="theme-color" content="#ffd9c2">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Planer">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
@@ -23,7 +23,9 @@ swap(/<\/head>/, `<meta name="theme-color" content="#110d0b">
 <link rel="stylesheet" href="app.css">
 <script src="intervals.js"></script>
 </head>`, 'head');
-swap(/<\/body>/, '<script src="app.js"></script>\n<script src="kalender.js"></script>\n</body>', 'body');
+swap(/<\/body>/, '<script src="app.js"></script>\n<script src="kalender.js"></script>\n<script src="heute.js"></script>\n</body>', 'body');
+// heute.js braucht Zugriff auf Zustand und Funktionen des Planers
+swap(/const hot=window\.claude\?\.hot;\n(?=hot\?\.ready)/, 'window.planer={S,day,itemsOn,habitsDue,streak,parse,saveItem,render,key,pk,addD,todayK};\nconst hot=window.claude?.hot;\n', 'Start');
 // Das Repo ist öffentlich: keine privaten Notion-IDs veröffentlichen
 html = html.replace(/<meta name="claude:search"[^>]*>\n?/, '')
   .replace(/collection:\/\/[0-9a-f-]{36}/g, '');

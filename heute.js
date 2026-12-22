@@ -1,0 +1,301 @@
+// Die Seite „Heute“ aus Kacheln, dazu der Bearbeitungsmodus für alle Tabs.
+// Liest den Zustand des Planers über window.planer (siehe build.mjs) und nutzt dessen
+// Klick-Aktionen (data-a), damit Speichern und Rückgängig dort bleiben, wo sie sind.
+(() => {
+  const $ = id => document.getElementById(id);
+  const { S, day, itemsOn, habitsDue, streak, parse, saveItem, render, key, pk, addD, todayK } = window.planer;
+  const iv = window.intervals, app = window.app;
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+  const WD = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
+  const MON = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+  const monday = k => { const d = pk(k); return key(addD(d, -((d.getDay() + 6) % 7))); };
+  const hm = s => Math.floor(s / 3600) + ':' + String(Math.round(s % 3600 / 60)).padStart(2, '0');
+  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+  const tick = '<svg viewBox="0 0 14 11" aria-hidden="true"><path d="m1 5 4 4 8-8"/></svg>';
+  let form = null, openId = '';
+
+  /* ---- Tagesplan: Termine, Training und Aufgaben in einer Liste ---- */
+  function plan(k) {
+    const cal = (window.kalender?.onDay(k) || []).map(e => ({ kind: 'cal', time: e.time, sort: e.time ? (e.time.startsWith('bis') ? '00:01' : e.time) : '00:00', text: e.t, sub: e.l || (e.time ? '' : 'Ganztägig'), color: e.color }));
+    const train = (iv.weekOf(monday(k))?.items || []).filter(t => t.d === k).map(t => ({ kind: 'train', time: t.time, sort: t.time || '98', text: t.name, sub: [t.art !== t.name && t.art, iv.dur(t.secs)].filter(Boolean).join(', '), done: t.done, secs: t.secs }));
+    const items = itemsOn(k).map(i => ({ kind: 'item', id: i.id, time: i.time, sort: i.time || '99', text: i.text, done: i.done }));
+    return [...cal, ...train, ...items].sort((a, b) => a.sort.localeCompare(b.sort));
+  }
+
+  // Zonen wie bei intervals.icu: unter -30 kritisch, -30 bis -10 Aufbau, bis 5 neutral, darüber frisch
+  const ZONES = [['Müde', -45], ['Aufbau', -30], ['Neutral', -10], ['Frisch', 5], ['', 30]];
+  const zone = f => f < -30 ? 0 : f < -10 ? 1 : f < 5 ? 2 : 3;
+
+  function headline() {
+    const k = S.view, d = pk(k), list = plan(k), train = list.filter(x => x.kind === 'train');
+    if (k !== todayK()) {
+      const n = list.length, diff = Math.round((d - pk(todayK())) / 864e5);
+      return [diff === 1 ? 'Morgen.' : diff === -1 ? 'Gestern.' : WD[d.getDay()] + '.', n ? plural(n, 'Eintrag', 'Einträge') + ' im Plan.' : 'Noch nichts geplant.', ''];
+    }
+    const h = new Date().getHours(), now = String(h).padStart(2, '0') + ':' + String(new Date().getMinutes()).padStart(2, '0');
+    const z = form?.now != null ? zone(form.now) : -1;
+    const a = ['Du bist ziemlich müde.', 'Du baust gerade Form auf.', 'Du bist im Gleichgewicht.', 'Du bist erholt.'][z] || (h < 11 ? 'Guten Morgen.' : h < 18 ? 'Guten Tag.' : 'Guten Abend.');
+    const todo = train.filter(t => !t.done), secs = todo.reduce((s, t) => s + (t.secs || 0), 0), open = list.filter(x => x.kind === 'item' && !x.done).length;
+    const b = todo.length ? (z === 0 ? 'Geh das Training locker an.' : secs ? `Heute ${iv.dur(secs)} Training.` : 'Heute steht Training an.')
+      : train.length ? 'Training ist erledigt.'
+      : open ? plural(open, 'Aufgabe', 'Aufgaben') + ' für heute.' : iv.connected() ? 'Heute ist trainingsfrei.' : 'Was hast du heute vor?';
+    const next = list.find(x => /^\d/.test(x.time || '') && x.time > now && !x.done);
+    return [a, b, next ? `Als Nächstes um ${next.time}: ${next.text}` : ''];
+  }
+
+  /* ---- Kacheln ---- */
+  const connect = t => `<p>${t}</p><button class="lk" data-go="jahr">Mit intervals.icu verbinden</button>`;
+  const hd = (t, s = '') => `<div class="h"><h2>${t}</h2><small>${s}</small></div>`;
+  const TILES = {
+    satz: { name: 'Satz zum Tag', html() { const [a, b, c] = headline(); return `<p class="big1">${esc(a)}<br><span>${esc(b)}</span></p>${c ? `<p class="lead">${esc(c)}</p>` : ''}`; } },
+    neu: { name: 'Schnelleingabe', once: true, html: () => '<form id="nForm"><input id="nIn" autocomplete="off" enterkeyhint="done" placeholder="Was steht an?" aria-label="Neuer Eintrag"><button aria-label="Eintragen">+</button></form><p id="nMsg" role="status"></p>' },
+    erholung: {
+      name: 'Erholung', html() {
+        if (!iv.connected()) return hd('Erholung') + connect('Hier siehst du, wie frisch du bist.');
+        if (!form) return hd('Erholung') + '<p>Noch keine Werte.</p>';
+        const f = form.now, z = f != null ? zone(f) : -1, sign = n => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n);
+        const say = ['Viel Belastung, gönn dir Ruhe.', 'Du trainierst wirksam.', 'Weder müde noch besonders frisch.', f > 25 ? 'Sehr ausgeruht, die Fitness sinkt langsam.' : 'Deine Beine sind frisch.'][z];
+        const pos = Math.max(2, Math.min(98, (f + 45) / 75 * 100)), day = form.day.split('-');
+        const val = (l, v) => v == null ? '' : `<div><b>${v}</b><span>${l}</span></div>`;
+        return hd('Erholung', form.day === todayK() ? 'Heute' : `Stand ${+day[2]}.${+day[1]}.`) + (f == null ? '' : `<div class="fr"><b>${sign(f)}</b><p>${say}${form.prev != null ? ` Am Vortag: ${sign(form.prev)}.` : ''}</p></div>
+          <div class="sc" role="img" aria-label="Form ${sign(f)}, ${ZONES[z][0]}">${[0, 1, 2, 3].map(i => `<i${i === z ? ' class="on"' : ''}></i>`).join('')}<b style="left:${pos}%"></b></div>
+          <div class="sl" aria-hidden="true">${[0, 1, 2, 3].map(i => `<span${i === z ? ' class="on"' : ''}>${ZONES[i][0]}</span>`).join('')}</div>`)
+          + `<div class="tri">${val('HRV', form.hrv && Math.round(form.hrv.v) + ' ms')}${val('Schlaf', form.sleepSecs && iv.dur(form.sleepSecs.v))}${val('Ruhepuls', form.restingHR && Math.round(form.restingHR.v))}</div>`;
+      }
+    },
+    training: {
+      name: 'Training', half: 1.45, html() {
+        if (!iv.connected()) return hd('Training') + connect('Deine Woche auf einen Blick.');
+        const mon = monday(S.view), w = iv.weekOf(mon), days = w?.days || {};
+        const all = [...Array(7)].map((_, i) => { const k = key(addD(pk(mon), i)); return { k, ...(days[k] || { done: 0, plan: 0 }) }; });
+        const done = all.reduce((s, d) => s + d.done, 0), plan = all.reduce((s, d) => s + d.plan, 0), max = Math.max(3600, ...all.map(d => d.done + d.plan));
+        return hd('Training', 'Woche') + `<p class="num">${hm(done)} <small>${plan ? 'von ' + hm(done + plan) + ' h' : 'h'}</small></p>
+          <div class="bars">${all.map((d, i) => `<div${d.k === todayK() ? ' class="now"' : ''}>${d.plan ? `<i class="p" style="height:${Math.max(6, d.plan / max * 58)}px"></i>` : ''}${d.done ? `<i style="height:${Math.max(6, d.done / max * 58)}px"></i>` : ''}${!d.plan && !d.done ? '<i style="height:3px"></i>' : ''}<span>${'MDMDFSS'[i]}</span></div>`).join('')}</div>`;
+      }
+    },
+    wasser: {
+      name: 'Wasser', half: 1, html() {
+        const n = Math.min(8, day(S.view).water || 0), y = 88 - n / 8 * 76;
+        return hd('Wasser', `${n}/8`) + `<svg class="glass" viewBox="0 0 66 92" role="img" aria-label="${n} von 8 Gläsern"><clipPath id="gl"><path d="M5 4h56l-6 76a9 9 0 0 1-9 8H20a9 9 0 0 1-9-8z"/></clipPath><g clip-path="url(#gl)"><path d="M0 0h66v92H0z" fill="#fff"/>${n ? `<path d="M0 ${y}q16-6 33 0t33 0v92H0z" fill="#5aa2ee"/><path d="M0 ${y + 4}q16 6 33 0t33 0v92H0z" fill="#2c76c9"/>` : ''}</g></svg>
+          <div class="wq"><button data-a="water" data-n="${n}" aria-label="Ein Glas weniger"${n ? '' : ' disabled'}>−</button><button data-a="water" data-n="${n + 1}" aria-label="Ein Glas mehr"${n < 8 ? '' : ' disabled'}>+</button></div>`;
+      }
+    },
+    plan: {
+      name: 'Tagesplan', html() {
+        const l = plan(S.view), can = l.filter(x => x.kind !== 'cal');
+        return hd('Tagesplan', can.length ? `${can.filter(x => x.done).length} von ${can.length} erledigt` : '') + (l.length ? '<ul>' + l.map(x => `<li class="it ${x.kind}${x.done ? ' done' : ''}"${x.color ? ` style="--c:${x.color}"` : ''}><time>${x.time || (x.kind === 'cal' ? '' : 'offen')}</time><i></i>${x.kind === 'item' ? `<button class="tx" data-open="${esc(x.id)}">${esc(x.text)}</button>` : `<span class="tx">${esc(x.text)}${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span>`}${x.kind === 'item' ? `<button class="ck" data-a="tog" data-id="${esc(x.id)}" aria-label="${esc(x.text)} erledigt" aria-pressed="${!!x.done}">${tick}</button>` : x.done ? `<span class="ck" role="img" aria-label="Absolviert">${tick}</span>` : '<span></span>'}${x.id === openId ? more(x.id, true) : ''}</li>`).join('') + '</ul>' : '<p>Noch nichts geplant.</p>');
+      }
+    },
+    liste: {
+      name: 'Liste ohne Datum', html() {
+        const l = S.items.filter(i => !i.date).sort((a, b) => a.done - b.done || (b.created || 0) - (a.created || 0));
+        return l.length ? hd('Liste', plural(l.filter(i => !i.done).length, 'offen', 'offen')) + '<ul>' + l.map(i => `<li class="it item flat${i.done ? ' done' : ''}"><button class="tx" data-open="${esc(i.id)}">${esc(i.text)}</button><button class="ck" data-a="tog" data-id="${esc(i.id)}" aria-label="${esc(i.text)} erledigt" aria-pressed="${!!i.done}">${tick}</button>${i.id === openId ? more(i.id, false) : ''}</li>`).join('') + '</ul>' : '';
+      }
+    },
+    gewohnheiten: {
+      name: 'Gewohnheiten', html() {
+        const k = S.view, l = habitsDue(k), on = h => !!day(k).hab[h.id];
+        if (!S.habits.length) return hd('Gewohnheiten') + '<p>Noch keine angelegt.</p><button class="lk" data-go="ziele">Gewohnheit anlegen</button>';
+        return hd('Gewohnheiten', l.length ? `${l.filter(on).length} von ${l.length}` : 'Heute keine fällig') + `<div class="hb">${l.map(h => { const s = streak(h); return `<button data-a="hab" data-id="${esc(h.id)}" data-k="${k}" aria-pressed="${on(h)}"><i>${tick}</i><span>${esc(h.name)}</span><small>${s ? s + '× in Folge' : 'Starte heute'}</small></button>`; }).join('')}</div>`;
+      }
+    },
+    stimmung: {
+      name: 'Stimmung und Energie', off: true, html() {
+        const d = day(S.view), row = (f, l) => `<div class="mo"><span>${l}</span>${[1, 2, 3, 4, 5].map(n => `<button data-a="${f}" data-n="${n}" aria-label="${l} ${n} von 5" aria-pressed="${d[f] === n}">${n}</button>`).join('')}</div>`;
+        return hd('Wie geht es dir?') + row('mood', 'Stimmung') + row('energy', 'Energie');
+      }
+    },
+    ziele: {
+      name: 'Ziele', off: true, html() {
+        if (!S.goals.length) return hd('Ziele') + '<p>Noch kein Ziel angelegt.</p><button class="lk" data-go="ziele">Ziel anlegen</button>';
+        return hd('Ziele') + S.goals.map(g => { const s = g.steps || [], p = s.length ? Math.round(s.filter(x => x.done).length / s.length * 100) : 0; return `<div class="gz"><span>${esc(g.title)}</span><b>${p} %</b><i><u style="width:${p}%"></u></i></div>`; }).join('');
+      }
+    }
+  };
+  const more = (id, dated) => `<div class="more"><button data-mv="${dated ? 'morgen' : 'heute'}" data-id="${esc(id)}">${dated ? 'Einen Tag später' : 'Auf diesen Tag legen'}</button>${dated ? `<button data-mv="liste" data-id="${esc(id)}">Ohne Datum</button>` : ''}<button data-a="del" data-id="${esc(id)}">Löschen</button></div>`;
+
+  const root = document.createElement('section');
+  root.id = 'heute';
+  document.querySelector('main').before(root);
+  const els = Object.fromEntries(Object.keys(TILES).map(id => { const e = document.createElement('section'); e.className = 'tile t-' + id; return [id, e]; }));
+
+  /* ---- Anordnung ---- */
+  const LAY = 'np:layout'; // „np:“, damit die Anordnung mit ins Backup kommt
+  const FIXED = ['cConnect', 'cData']; // nicht ausblendbar, sonst käme man nicht mehr heran
+  const readLay = () => { try { return JSON.parse(localStorage.getItem(LAY)) || {}; } catch { return {}; } };
+  const ranks = app.TABS.flatMap(x => x[2]), rank = id => { const i = ranks.indexOf(id); return i < 0 ? 99 : i; };
+  const cards = t => [...document.querySelectorAll('main .card')].filter(c => app.tabOf(c.id) === t).sort((a, b) => rank(a.id) - rank(b.id));
+  // Gespeicherte Reihenfolge; neue Kacheln landen dort, wo sie in der Vorgabe stehen
+  function lay(t) {
+    const saved = readLay()[t], ids = t === 'heute' ? Object.keys(TILES) : cards(t).map(c => c.id);
+    const off = saved ? saved.off : ids.filter(i => TILES[i]?.off);
+    const order = (saved?.order || []).slice();
+    ids.forEach((id, i) => { if (!order.includes(id)) { const before = order.indexOf(ids[i - 1]); order.splice(i ? before + 1 : 0, 0, id); if (saved && TILES[id]?.off) off.push(id); } });
+    return { order: order.filter(i => ids.includes(i)), off: off.filter(i => !FIXED.includes(i)) };
+  }
+  const saveLay = (t, v) => localStorage.setItem(LAY, JSON.stringify({ ...readLay(), [t]: v }));
+
+  let shape = '';
+  function paint() {
+    const { order, off } = lay('heute');
+    const shown = order.filter(id => {
+      if (off.includes(id)) return false;
+      const e = els[id], h = TILES[id].once && e.innerHTML ? e.last : TILES[id].html();
+      if (h !== e.last) { e.last = h; e.innerHTML = h; }
+      return !!h;
+    });
+    // Zwei schmale Kacheln nebeneinander, eine einzelne wird breit
+    const groups = [];
+    for (let i = 0; i < shown.length; i++) {
+      const a = TILES[shown[i]], b = TILES[shown[i + 1]];
+      groups.push(a.half && b?.half ? [shown[i], shown[++i]] : [shown[i]]);
+    }
+    const sig = JSON.stringify(groups);
+    if (sig !== shape) {
+      shape = sig;
+      root.replaceChildren(...groups.map(g => {
+        if (g.length === 1) return els[g[0]];
+        const p = document.createElement('div');
+        p.className = 'pair';
+        p.style.gridTemplateColumns = g.map(id => `minmax(0,${TILES[id].half}fr)`).join(' ');
+        p.append(...g.map(id => els[id]));
+        return p;
+      }));
+    }
+    head();
+  }
+  function head() {
+    const d = pk(S.view), t = app.tab(), isT = S.view === todayK();
+    document.querySelector('header h1').textContent = t === 'heute' ? `${WD[d.getDay()]}, ${d.getDate()}. ${MON[d.getMonth()]}` : app.TABS.find(x => x[0] === t)[1];
+    $('todayBtn').hidden = isT;
+    document.body.dataset.tab = t;
+    for (const id of ['prev', 'next']) $(id).hidden = !['heute', 'woche', 'koerper'].includes(t);
+    $('editBtn').hidden = t !== 'heute' && cards(t).length < 2;
+  }
+  function arrange(t) {
+    if (t === 'heute') return;
+    const { order, off } = lay(t);
+    cards(t).forEach(c => { c.style.order = order.indexOf(c.id); c.classList.toggle('off', off.includes(c.id)); });
+  }
+
+  /* ---- Bearbeitungsmodus ---- */
+  const ed = document.createElement('section');
+  ed.id = 'edit';
+  ed.hidden = true;
+  root.before(ed);
+  const eb = document.createElement('button');
+  eb.id = 'editBtn';
+  eb.className = 'ib';
+  eb.setAttribute('aria-label', 'Kacheln anpassen');
+  eb.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>';
+  document.querySelector('header .nav').append(eb);
+  eb.onclick = () => ed.hidden ? openEdit() : closeEdit();
+  const title = id => TILES[id]?.name || $(id)?.querySelector('h2')?.textContent || id;
+  function openEdit(focus) {
+    const t = app.tab(), { order, off } = lay(t);
+    ed.innerHTML = `<div class="eh"><h2>Kacheln anpassen</h2><button class="done" id="edDone">Fertig</button></div>
+      <p>Zum Verschieben am Griff ziehen. Mit dem Schalter blendest du Kacheln ein oder aus.</p>
+      <ul>${order.map(id => `<li data-id="${id}" class="e-${id}${off.includes(id) ? ' off' : ''}"><button class="grip" aria-label="${esc(title(id))} verschieben, Pfeiltasten hoch und runter"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9h14M5 15h14"/></svg></button><span>${esc(title(id))}</span>${FIXED.includes(id) ? '<small>immer sichtbar</small>' : `<button class="sw" role="switch" aria-checked="${!off.includes(id)}" aria-label="${esc(title(id))} anzeigen"></button>`}</li>`).join('')}</ul>
+      <button class="lk" id="edReset">Standard wiederherstellen</button>`;
+    ed.hidden = false;
+    document.body.classList.add('editing');
+    scrollTo(0, 0);
+    if (focus) ed.querySelector(`[data-id="${focus}"] .grip`)?.focus();
+  }
+  function closeEdit() {
+    if (ed.hidden) return;
+    ed.hidden = true;
+    document.body.classList.remove('editing');
+    paint();
+    arrange(app.tab());
+  }
+  function store() {
+    const li = [...ed.querySelectorAll('li')];
+    saveLay(app.tab(), { order: li.map(l => l.dataset.id), off: li.filter(l => l.classList.contains('off')).map(l => l.dataset.id) });
+  }
+  ed.onclick = e => {
+    if (e.target.id === 'edDone') return closeEdit();
+    if (e.target.id === 'edReset') { const l = readLay(); delete l[app.tab()]; localStorage.setItem(LAY, JSON.stringify(l)); cards(app.tab()).forEach(c => { c.style.order = ''; }); return openEdit(); }
+    const s = e.target.closest('.sw');
+    if (s) { const on = s.getAttribute('aria-checked') !== 'true'; s.setAttribute('aria-checked', on); s.closest('li').classList.toggle('off', !on); store(); }
+  };
+  ed.onkeydown = e => {
+    const li = e.target.closest('.grip')?.closest('li'), up = e.key === 'ArrowUp';
+    if (!li || (!up && e.key !== 'ArrowDown')) return;
+    e.preventDefault();
+    const n = up ? li.previousElementSibling : li.nextElementSibling;
+    if (n) { up ? n.before(li) : n.after(li); store(); e.target.focus(); }
+  };
+  ed.addEventListener('pointerdown', e => {
+    const g = e.target.closest('.grip');
+    if (!g || e.button) return;
+    e.preventDefault();
+    const li = g.closest('li');
+    let y = e.clientY;
+    li.classList.add('drag');
+    const move = ev => {
+      let dy = ev.clientY - y;
+      const p = li.previousElementSibling, n = li.nextElementSibling;
+      // Position ohne die eigene Verschiebung messen
+      const mid = li.offsetTop + li.offsetHeight / 2 + dy;
+      if (p && mid < p.offsetTop + p.offsetHeight / 2) { const o = li.offsetTop; p.before(li); y += li.offsetTop - o; }
+      else if (n && mid > n.offsetTop + n.offsetHeight / 2) { const o = li.offsetTop; n.after(li); y += li.offsetTop - o; }
+      dy = ev.clientY - y;
+      li.style.transform = `translateY(${dy}px)`;
+    };
+    const end = () => {
+      removeEventListener('pointermove', move);
+      removeEventListener('pointerup', end);
+      removeEventListener('pointercancel', end);
+      li.classList.remove('drag');
+      li.style.transform = '';
+      store();
+    };
+    addEventListener('pointermove', move);
+    addEventListener('pointerup', end);
+    addEventListener('pointercancel', end);
+  });
+
+  /* ---- Bedienung ---- */
+  root.addEventListener('submit', e => {
+    e.preventDefault();
+    const v = $('nIn').value.trim();
+    if (!v) return;
+    const p = parse(v);
+    $('qIn').value = v;
+    $('qForm').requestSubmit();
+    $('nIn').value = '';
+    const d = p.date && pk(p.date);
+    $('nMsg').textContent = d ? `Eingetragen für ${p.date === todayK() ? 'heute' : WD[d.getDay()] + ', ' + d.getDate() + '.' + (d.getMonth() + 1) + '.'}${p.time ? ' um ' + p.time : ''}` : 'Auf deiner Liste, ohne Datum';
+    clearTimeout(root.msg);
+    root.msg = setTimeout(() => { $('nMsg').textContent = ''; }, 4000);
+  });
+  root.addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.go) app.show(b.dataset.go);
+    if (b.dataset.open) { openId = openId === b.dataset.open ? '' : b.dataset.open; paint(); }
+    if (b.dataset.mv) {
+      const i = S.items.find(x => x.id === b.dataset.id);
+      if (!i) return;
+      if (b.dataset.mv === 'morgen') i.date = key(addD(pk(i.date), 1));
+      else if (b.dataset.mv === 'heute') i.date = S.view;
+      else { i.date = null; i.time = ''; }
+      openId = '';
+      saveItem(i);
+      render();
+    }
+  });
+
+  // Der Planer zeichnet nach jeder Änderung seine Karten neu, dann ziehen wir nach
+  let queued = false;
+  const soon = () => { if (!queued) { queued = true; queueMicrotask(() => { queued = false; paint(); }); } };
+  const mo = new MutationObserver(soon);
+  ['tList', 'inbox', 'week', 'habits', 'body', 'energy', 'goals'].forEach(id => mo.observe($(id), { childList: true }));
+  addEventListener('intervals', soon);
+  addEventListener('kalender', soon);
+  addEventListener('tab', e => { closeEdit(); arrange(e.detail); head(); });
+  if (iv.connected()) iv.form().then(f => { form = f; paint(); });
+  arrange(app.tab());
+  paint();
+})();
