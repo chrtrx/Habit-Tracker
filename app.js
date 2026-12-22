@@ -85,7 +85,8 @@
   note.id = 'ivNote';
   $('wNote').after(note);
   if (iv.connected()) {
-    addEventListener('intervals', ({ detail: { week: w, error } }) => {
+    addEventListener('intervals', ({ detail: { week: w, error, quiet } }) => {
+      if (quiet) return;
       const sum = w?.count ? `${iv.dur(w.secs) || '0 min'} Training · Load ${Math.round(w.load)}` : '';
       note.textContent = error === 'key' ? 'API-Key ungültig, bitte neu verbinden'
         : error ? 'intervals.icu nicht erreichbar' + (w ? ', letzter Stand' : '')

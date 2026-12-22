@@ -421,7 +421,7 @@ async function start(hot){
   try{await load()}catch(e){status('Laden fehlgeschlagen, bitte neu laden');render();rSliders();return}
   status();render();rSliders();loadTrain();initDict();
 }
-window.planer={S,day,itemsOn,habitsDue,streak,parse,saveItem,render,key,pk,addD,todayK};
+window.planer={S,day,itemsOn,habitsDue,streak,parse,saveItem,render,key,pk,addD,todayK,loadTrain};
 const hot=window.claude?.hot;
 hot?.ready?hot.ready(start):start(hot?.data??{});
 }

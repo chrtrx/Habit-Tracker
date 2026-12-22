@@ -45,7 +45,37 @@
     Object.keys(c).filter(x => x !== 'form').sort().slice(0, -8).forEach(x => delete c[x]);
     try { localStorage.setItem(CACHE, JSON.stringify(c)); } catch {}
   }
-  const mem = {};
+  const mem = {}, months = {}, ROUTE = 'planer:intervals-route';
+  const pending = new Set();
+  // Lädt einen Zeitraum einmal und meldet sich, wenn er da ist
+  function ensure(id, from, to, put) {
+    if (!getKey() || pending.has(id)) return;
+    pending.add(id);
+    week(from, to).then(w => { put(w); tell({ quiet: true }); setTimeout(() => pending.delete(id), 10 * 60e3); }).catch(() => setTimeout(() => pending.delete(id), 60e3));
+  }
+
+  // Letzte Einheit mit GPS. Die Strecke wird ausgedünnt und auf dem Gerät gemerkt.
+  async function route() {
+    const old = (() => { try { return JSON.parse(localStorage.getItem(ROUTE)); } catch { return null; } })();
+    try {
+      const t = iso(new Date());
+      const acts = (await get('activities', { oldest: shift(t, -30), newest: shift(t, 1) })).filter(a => a.start_date_local).sort((a, b) => b.start_date_local.localeCompare(a.start_date_local));
+      const gps = acts.filter(a => a.distance > 0 && !a.trainer && (!a.stream_types || a.stream_types.includes('latlng'))).slice(0, 3);
+      for (const a of gps) {
+        if (old?.id === a.id) return old;
+        const r = await fetch(`https://intervals.icu/api/v1/activity/${encodeURIComponent(a.id)}/map`, { headers: { Authorization: 'Basic ' + btoa('API_KEY:' + getKey()) }, signal: AbortSignal.timeout(15000) });
+        if (!r.ok) continue;
+        const pts = ((await r.json()).latlngs || []).filter(p => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]));
+        if (pts.length < 2) continue;
+        const step = Math.max(1, Math.ceil(pts.length / 240));
+        const out = { id: a.id, name: a.name || SPORT[a.type] || 'Einheit', art: SPORT[a.type] || '', d: a.start_date_local.slice(0, 10), km: a.distance / 1000, secs: a.moving_time || 0, up: a.total_elevation_gain, hr: a.average_heartrate, watt: a.icu_weighted_avg_watts,
+          pts: pts.filter((_, i) => i % step === 0 || i === pts.length - 1).map(p => [+p[0].toFixed(5), +p[1].toFixed(5)]) };
+        try { localStorage.setItem(ROUTE, JSON.stringify(out)); } catch {}
+        return out;
+      }
+      return { none: true, strava: acts.length > 0 && acts.every(a => !a.type && !a.moving_time) };
+    } catch { return old; }
+  }
   const tell = detail => dispatchEvent(new CustomEvent('intervals', { detail }));
 
   const mcp = {
@@ -64,9 +94,16 @@
   if (!window.claude) window.claude = { use: async what => what === 'mcp' && getKey() ? mcp : null };
 
   window.intervals = {
-    dur, weekOf: k => getKey() ? (mem[k] ||= readCache()[k]) : null, connected: () => !!getKey(),
+    dur, route, weekOf: k => getKey() ? (mem[k] ||= readCache()[k]) : null,
+    ensureWeek: k => { if (!mem[k]) ensure(k, k, shift(k, 6), w => { mem[k] = w; writeCache(k, w); }); },
+    ensureMonth: (from, to) => ensure('m' + from, from, to, w => { months[from] = { to, items: w.items }; }),
+    itemsOn(k) {
+      const mon = shift(k, -((new Date(+k.slice(0, 4), k.slice(5, 7) - 1, +k.slice(8)).getDay() + 6) % 7));
+      const w = this.weekOf(mon) || Object.entries(months).find(([f, m]) => f <= k && k <= m.to)?.[1];
+      return (w?.items || []).filter(i => i.d === k);
+    }, connected: () => !!getKey(),
     async connect(key) { await get('activities', { oldest: iso(new Date()), newest: shift(iso(new Date()), 1) }, key); localStorage.setItem(KEY, key); },
-    disconnect() { localStorage.removeItem(KEY); localStorage.removeItem(CACHE); },
+    disconnect() { localStorage.removeItem(KEY); localStorage.removeItem(CACHE); localStorage.removeItem(ROUTE); },
     async form() {
       const t = iso(new Date());
       try {
