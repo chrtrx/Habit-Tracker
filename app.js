@@ -3,13 +3,16 @@
   const $ = id => document.getElementById(id);
   let tab;
   const TABS = [
-    ['heute', 'Heute', ['cToday', 'cHead', 'cHab'], '<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>'],
+    ['heute', 'Heute', [], '<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>'],
     ['woche', 'Woche', ['cWeek'], '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>'],
     ['koerper', 'Körper', ['cBody', 'cForm', 'cCheck'], '<path d="M12 20s-8-4.6-8-10.4A4.4 4.4 0 0 1 12 7a4.4 4.4 0 0 1 8 2.6C20 15.4 12 20 12 20z"/>'],
-    ['ziele', 'Ziele', ['cGoals', 'cWheel'], '<path d="M5 21V4h13l-3 4 3 4H5"/>'],
+    ['ziele', 'Ziele', ['cGoals', 'cHab', 'cWheel'], '<path d="M5 21V4h13l-3 4 3 4H5"/>'],
     ['jahr', 'Jahr', [], '<path d="M4 4h4v4H4zM10 4h4v4h-4zM16 4h4v4h-4zM4 10h4v4H4zM10 10h4v4h-4zM16 10h4v4h-4zM4 16h4v4H4zM10 16h4v4h-4z"/>']
   ];
   const known = Object.fromEntries(TABS.flatMap(([t, , ids]) => ids.map(id => [id, t])));
+  // Diese Karten ersetzt heute.js durch Kacheln, sie laufen unsichtbar weiter
+  known.cToday = known.cHead = 'aus';
+  const tabOf = id => known[id] || 'jahr';
 
   /* ---- Backup ---- */
   const box = document.createElement('section');
@@ -89,15 +92,15 @@
         : w.hidden ? `${w.hidden} Strava-${w.hidden > 1 ? 'Einheiten' : 'Einheit'} nicht lesbar` : sum;
     });
     iv.form().then(f => {
-      if (!f || !Object.values(f).some(Boolean)) return;
+      if (!f) return;
       const c = document.createElement('section');
       c.className = 'card';
       c.id = 'cForm';
-      const day = Object.values(f).filter(Boolean).map(x => x.d).sort().pop().split('-');
+      const day = f.day.split('-');
       const cell = (l, v) => v == null ? '' : `<div><b>${v}</b><span>${l}</span></div>`;
       const r = x => x && Math.round(x.v);
       c.innerHTML = `<div class="hd"><h2>Form</h2><small>Stand ${+day[2]}.${+day[1]}.</small></div><div class="stat">${
-        cell('Fitness', r(f.ctl)) + cell('Ermüdung', r(f.atl)) + cell('Form', f.ctl && f.atl ? Math.round(f.ctl.v - f.atl.v) : null)
+        cell('Fitness', r(f.ctl)) + cell('Ermüdung', r(f.atl)) + cell('Form', f.now)
         + cell('Ruhepuls', r(f.restingHR)) + cell('HRV', r(f.hrv)) + cell('Schlaf', f.sleepSecs ? iv.dur(f.sleepSecs.v) : null)}</div>`;
       $('cBody').after(c);
       show(tab, true);
@@ -116,8 +119,9 @@
   function show(t, stay) {
     tab = t;
     // Neue, noch unbekannte Karten landen unter „Jahr“, damit nichts verschwindet
-    document.querySelectorAll('main .card').forEach(c => c.classList.toggle('show', (known[c.id] || 'jahr') === t));
+    document.querySelectorAll('main .card').forEach(c => c.classList.toggle('show', tabOf(c.id) === t));
     nav.querySelectorAll('button').forEach(b => b.dataset.t === t ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+    dispatchEvent(new CustomEvent('tab', { detail: t }));
     if (stay) return;
     scrollTo(0, 0);
     if (t === 'jahr') {
@@ -126,17 +130,17 @@
     }
   }
   nav.onclick = e => { const b = e.target.closest('button'); if (b) show(b.dataset.t); };
+  window.app = { TABS, tabOf, show, tab: () => tab };
   show('heute');
 
-  const phone = matchMedia('(max-width:680px)');
   // Tag in der Woche antippen öffnet ihn unter „Heute“
   document.addEventListener('click', e => {
-    if (phone.matches && tab === 'woche' && e.target.closest('[data-a]')?.dataset.a === 'go') show('heute');
+    if (tab === 'woche' && e.target.closest('[data-a]')?.dataset.a === 'go') show('heute');
   });
   // Im Wochen-Tab blättern die Pfeile wochenweise
   for (const id of ['prev', 'next']) {
     $(id)?.addEventListener('click', e => {
-      if (e.isTrusted && phone.matches && tab === 'woche') for (let i = 0; i < 6; i++) $(id).click();
+      if (e.isTrusted && tab === 'woche') for (let i = 0; i < 6; i++) $(id).click();
     });
   }
 
@@ -146,25 +150,6 @@
     const d = new Date().toDateString();
     if (document.visibilityState === 'visible' && d !== last) { last = d; $('todayBtn')?.click(); }
   });
-
-  /* ---- Diktieren über den Browser. In der Homescreen-App auf iOS unzuverlässig,
-     dort bleibt der Knopf weg und das Mikrofon der Tastatur übernimmt. ---- */
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  const mic = $('mic');
-  if (SR && mic && !navigator.standalone) {
-    let rec = null;
-    mic.hidden = false;
-    mic.onclick = () => {
-      if (rec) { rec.stop(); return; }
-      rec = new SR();
-      rec.lang = 'de-DE';
-      rec.onresult = e => { const i = $('qIn'); i.value = (i.value + ' ' + e.results[0][0].transcript).trim(); };
-      rec.onerror = e => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') mic.hidden = true; };
-      rec.onend = () => { rec = null; mic.classList.remove('on'); };
-      mic.classList.add('on');
-      try { rec.start(); } catch { rec.onend(); }
-    };
-  }
 
   navigator.storage?.persist?.().catch(() => {});
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});

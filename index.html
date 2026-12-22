@@ -121,10 +121,10 @@ input[type=range]{width:100%;accent-color:var(--acc);height:28px;grid-column:1/-
 .mic.on{background:var(--acc);color:#1a0d06}
 @media(prefers-reduced-motion:no-preference){.ring circle{transition:stroke-dashoffset .4s}}
 </style>
-<meta name="theme-color" content="#110d0b">
+<meta name="theme-color" content="#ffd9c2">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Planer">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
@@ -421,11 +421,13 @@ async function start(hot){
   try{await load()}catch(e){status('Laden fehlgeschlagen, bitte neu laden');render();rSliders();return}
   status();render();rSliders();loadTrain();initDict();
 }
+window.planer={S,day,itemsOn,habitsDue,streak,parse,saveItem,render,key,pk,addD,todayK};
 const hot=window.claude?.hot;
 hot?.ready?hot.ready(start):start(hot?.data??{});
 }
 </script>
 <script src="app.js"></script>
 <script src="kalender.js"></script>
+<script src="heute.js"></script>
 </body>
 </html>
