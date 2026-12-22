@@ -1,0 +1,31 @@
+// Baut index.html aus dem Planer-Artifact: node build.mjs <pfad/zur/artifact.html>
+// Der Planer selbst bleibt unverändert, die App-Schicht liegt in app.css / app.js.
+import { readFileSync, writeFileSync } from 'node:fs';
+
+const src = process.argv[2];
+if (!src) { console.error('Aufruf: node build.mjs <artifact.html>'); process.exit(1); }
+let html = readFileSync(src, 'utf8');
+
+function swap(re, to, name) {
+  if (!re.test(html)) throw new Error('Nicht gefunden: ' + name + ' (Planer-Aufbau geändert?)');
+  html = html.replace(re, () => to);
+}
+
+swap(/<meta name="viewport"[^>]*>/, '<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">', 'viewport');
+swap(/<\/head>/, `<meta name="theme-color" content="#110d0b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Planer">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="app.css">
+</head>`, 'head');
+swap(/<\/body>/, '<script src="app.js"></script>\n</body>', 'body');
+// Das Repo ist öffentlich: keine privaten Notion-IDs veröffentlichen
+html = html.replace(/<meta name="claude:search"[^>]*>\n?/, '')
+  .replace(/collection:\/\/[0-9a-f-]{36}/g, '');
+
+writeFileSync(new URL('index.html', import.meta.url), html);
+console.log('index.html gebaut');
