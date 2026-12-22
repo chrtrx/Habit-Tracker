@@ -21,6 +21,7 @@ swap(/<\/head>/, `<meta name="theme-color" content="#110d0b">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="app.css">
+<script src="intervals.js"></script>
 </head>`, 'head');
 swap(/<\/body>/, '<script src="app.js"></script>\n</body>', 'body');
 // Das Repo ist öffentlich: keine privaten Notion-IDs veröffentlichen

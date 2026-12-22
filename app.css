@@ -28,3 +28,7 @@ body{-webkit-tap-highlight-color:transparent;touch-action:manipulation;overscrol
   .toast{bottom:calc(84px + env(safe-area-inset-bottom));width:max-content;max-width:calc(100vw - 24px)}
   .metric{grid-template-columns:78px minmax(0,1fr) auto}
 }
+#cConnect .in{margin:0}
+#cConnect p{margin:0 0 12px}
+#cForm .stat{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:0}
+#cForm .stat b{font-size:30px}

@@ -4,5 +4,6 @@ Tages-, Wochen- und Jahresplaner als Homescreen-App (PWA), gehostet über GitHub
 
 - `index.html` wird erzeugt, nicht von Hand ändern: `node build.mjs <artifact.html>`
 - `app.css`, `app.js`, `sw.js`: App-Schicht (Tabs, Backup, Offline)
+- `intervals.js`: Training und Form aus intervals.icu, der Schlüssel bleibt auf dem Gerät
 - `fernweh.html`: der frühere Urlaubsplaner, weiterhin erreichbar
 - Daten liegen im `localStorage` des Geräts, Schlüssel beginnen mit `np:`
