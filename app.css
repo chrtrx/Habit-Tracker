@@ -140,6 +140,30 @@ body:not([data-tab=heute]) #heute,.editing #heute,.editing main{display:none}
 .rt{display:block;width:100%;margin-top:6px}.rt path{fill:none;stroke:var(--train);stroke-width:4;stroke-linecap:round;stroke-linejoin:round}.rt circle{fill:#fff;stroke:var(--ink);stroke-width:3}.rt .z{fill:var(--ink)}
 .t-route .tri{border-color:var(--line);margin-top:6px}.t-route .tri div+div{border-color:var(--line);padding-left:10px}.t-route .tri b{font-size:22px}.t-route .tri span{color:var(--mute)}.t-route h2{overflow-wrap:anywhere}.t-route .h small{flex:none}
 
+/* Zeitstrahl */
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--card2);border-radius:14px;padding:3px;margin:12px 0 4px}.seg button{min-height:42px;border-radius:11px;font-weight:500}.seg [aria-pressed=true]{background:#fff;font-weight:600;box-shadow:0 1px 4px #33244f26}
+.tile .zl{display:flex;justify-content:space-between;align-items:center;font-size:14px;color:var(--mute);margin:4px 0 0;min-height:36px}.zl button{min-height:44px;color:var(--acc2);font-weight:500;padding:0}
+.zt{display:flex;gap:8px;overflow-x:auto;margin:0 -18px;padding:0 18px 4px;scrollbar-width:none}.zt::-webkit-scrollbar{display:none}
+.zt button{flex:none;min-height:44px;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 14px;border-radius:14px;background:#e9e3f4;color:#33244f;font-weight:500;font-size:15px}.zt small{opacity:.75;font-weight:400}.zt .train{background:color-mix(in srgb,var(--train) 28%,#fff);color:var(--ink)}
+.zd{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.zd span{font-size:14px;font-weight:500;padding:5px 10px;border-radius:9px;background:color-mix(in srgb,var(--c) 22%,#fff)}
+.zs{height:min(480px,58vh);overflow-y:auto;margin:8px -10px 0;padding:10px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);outline:0}
+.zg{position:relative;cursor:copy;background:repeating-linear-gradient(var(--line) 0 1px,transparent 1px 56px) 52px 0/100% 100% no-repeat}
+.zh span{position:absolute;left:8px;transform:translateY(-50%);font-size:12px;color:var(--mute)}
+.zc{position:absolute;inset:0 8px 0 54px}
+.zb{position:absolute;z-index:2;overflow:hidden;border-radius:9px;padding:4px 8px;font-size:14px;line-height:1.25;cursor:grab;background:#e9e3f4;border-left:4px solid var(--plum);outline-offset:1px;border-right:2px solid #fff;background-clip:padding-box;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.zb b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.zb span{display:block;font-size:12px;color:#4a4154;white-space:nowrap}
+.zb.low{display:flex;gap:6px;align-items:center;padding:0 8px}.zb.low span{flex:none}
+.zb.cal{background-color:color-mix(in srgb,var(--c) 24%,#fff);border-left-color:var(--c)}.zb.train{background-color:color-mix(in srgb,var(--train) 30%,#fff);border-left-color:var(--train)}.zb.fix{cursor:pointer}
+.zb.done b{text-decoration:line-through;color:var(--mute)}
+.zb.sel{z-index:4;box-shadow:0 0 0 2px var(--ink);border-right-color:transparent}.zb.sel:not(.fix){touch-action:none}
+.zb.drag{z-index:6;cursor:grabbing;box-shadow:0 0 0 2px var(--ink),0 12px 26px #33244f59}
+.rs{position:absolute;left:0;right:0;bottom:0;height:16px;cursor:ns-resize;touch-action:none}.rs::after{content:"";position:absolute;left:50%;bottom:3px;width:30px;height:4px;margin-left:-15px;border-radius:4px;background:var(--ink)}
+.ghost{position:absolute;left:0;right:0;height:26px;border:2px dashed #8d83a0;border-radius:9px;font-size:13px;padding:1px 8px;color:var(--mute)}
+.zn{position:absolute;z-index:5;left:48px;right:0;height:2px;margin-top:-1px;background:#d92c1a;pointer-events:none}.zn span{position:absolute;right:100%;top:50%;transform:translateY(-50%);background:#d92c1a;color:#fff;font-size:12px;font-weight:600;border-radius:8px;padding:2px 5px}
+.zpast{position:absolute;inset:0 0 auto 52px;background:#33244f0d;pointer-events:none}
+.zf{display:flex;gap:8px;margin-top:12px}.zf input{flex:1;min-height:48px;border:0;border-radius:14px;background:var(--card2);padding:0 14px;font-size:16px}.zf button{width:48px;border-radius:14px;background:var(--ink);color:#fff;font-size:22px}
+.zp{margin-top:12px}.zp p{margin:0 0 8px;overflow-wrap:anywhere}.zp span{color:var(--mute)}.zp .acts button{min-height:44px;padding:0 14px;border-radius:14px;background:var(--card2);font-weight:500;font-size:15px}
+
 /* Gedankenraum */
 #cMind{background:radial-gradient(120% 70% at 50% 45%,#5b3b86,transparent 70%),var(--plum);color:#fff}
 #cMind .hd small,#cMind .mute{color:#e0d6ee}
