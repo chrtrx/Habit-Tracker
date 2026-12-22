@@ -1,1927 +1,429 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="de">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-  <meta name="theme-color" content="#0ea5e9">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="apple-mobile-web-app-title" content="Fernweh">
-  <link rel="manifest" href="manifest.json">
-  <link rel="apple-touch-icon" href="apple-touch-icon.png">
-  <title>Fernweh</title>
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&display=swap">
-  <script src="https://unpkg.com/globe.gl@2.34.5/dist/globe.gl.min.js" defer onload="if(typeof tab!=='undefined'&&tab==='karte')renderKarte()"></script>
-  <style>
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-    :root {
-      --sky: #0ea5e9;
-      --sky-d: #0369a1;
-      --sky-l: #e0f2fe;
-      --amber: #f59e0b;
-      --amber-l: #fef3c7;
-      --green: #10b981;
-      --green-l: #d1fae5;
-      --rose: #f43f5e;
-      --rose-l: #ffe4e6;
-      --bg: #f4f8fb;
-      --surface: #ffffff;
-      --border: #e5eaf0;
-      --text: #0f172a;
-      --text-2: #64748b;
-      --text-3: #94a3b8;
-      --radius: 18px;
-      --radius-sm: 12px;
-      --shadow: 0 1px 3px rgba(15,23,42,.07), 0 1px 2px rgba(15,23,42,.04);
-      --shadow-md: 0 8px 24px rgba(2,132,199,.12);
-      --tab-h: 64px;
-      --safe: env(safe-area-inset-bottom, 0px);
-    }
-    html, body { height: 100%; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 15px; line-height: 1.5; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
-
-    #app { display: flex; flex-direction: column; min-height: 100%; max-width: 480px; margin: 0 auto; }
-    #content { flex: 1; padding: 14px 16px calc(var(--tab-h) + var(--safe) + 24px); overflow-x: hidden; }
-
-    /* Tab bar */
-    nav { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 480px; height: calc(var(--tab-h) + var(--safe)); background: rgba(255,255,255,.92); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border-top: 1px solid var(--border); display: flex; z-index: 100; padding-bottom: var(--safe); }
-    nav button { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border: none; background: none; cursor: pointer; padding: 7px 4px; font-size: 10.5px; color: var(--text-3); font-weight: 600; transition: color .2s; font-family: inherit; }
-    nav button .ni { font-size: 21px; line-height: 1; padding: 3px 14px; border-radius: 14px; transition: background .25s, transform .25s; }
-    nav button.active { color: var(--sky-d); }
-    nav button.active .ni { background: var(--sky-l); transform: translateY(-1px); }
-
-    /* Page title */
-    .page-title { font-size: 22px; font-weight: 800; letter-spacing: -.02em; margin: 4px 2px 14px; display: flex; align-items: center; justify-content: space-between; }
-    .page-title .pt-sub { font-size: 12px; font-weight: 600; color: var(--text-2); }
-
-    /* Cards */
-    .card { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px; margin-bottom: 12px; animation: rise .35s ease both; }
-    @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-    .card-hd { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
-    .card-title { font-size: 12px; font-weight: 800; color: var(--text-2); text-transform: uppercase; letter-spacing: .07em; }
-
-    /* Buttons */
-    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 5px; border: none; border-radius: var(--radius-sm); cursor: pointer; font-size: 14px; font-weight: 700; padding: 12px 18px; transition: filter .15s, transform .1s; font-family: inherit; }
-    .btn:active { filter: brightness(.92); transform: scale(.98); }
-    .btn-primary { background: var(--sky); color: #fff; box-shadow: 0 3px 10px rgba(14,165,233,.35); }
-    .btn-ghost { background: transparent; color: var(--sky-d); border: 1.5px solid rgba(14,165,233,.4); }
-    .btn-sm { padding: 8px 13px; font-size: 13px; border-radius: 10px; }
-    .btn-danger { background: var(--rose-l); color: var(--rose); }
-    .btn-full { width: 100%; margin-top: 8px; }
-
-    /* Inputs */
-    input[type=text], input[type=number], input[type=date], select, textarea {
-      width: 100%; border: 1.5px solid var(--border); border-radius: var(--radius-sm); padding: 11px 12px; font-size: 16px; color: var(--text); background: var(--surface); outline: none; transition: border-color .15s, box-shadow .15s; font-family: inherit; appearance: none; -webkit-appearance: none;
-    }
-    input:focus, select:focus, textarea:focus { border-color: var(--sky); box-shadow: 0 0 0 3px rgba(14,165,233,.12); }
-    textarea { resize: vertical; min-height: 70px; line-height: 1.5; }
-    .label { display: block; font-size: 12px; font-weight: 700; color: var(--text-2); margin-bottom: 5px; }
-    .frow { margin-bottom: 13px; }
-    .fgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-
-    /* Progress bars */
-    .pbar-wrap { background: rgba(15,23,42,.08); border-radius: 8px; height: 8px; overflow: hidden; }
-    .pbar { height: 100%; border-radius: 8px; transition: width .6s cubic-bezier(.3,.8,.3,1); }
-
-    /* Chips */
-    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-    .chip { display: inline-flex; align-items: center; gap: 3px; background: var(--sky-l); border-radius: 20px; padding: 4px 11px; font-size: 13px; font-weight: 600; color: var(--sky-d); }
-    .chip .x { cursor: pointer; color: var(--text-3); margin-left: 2px; line-height: 1; }
-
-    /* Empty state */
-    .empty { text-align: center; padding: 46px 20px; color: var(--text-2); animation: rise .35s ease both; }
-    .empty .ei { font-size: 56px; margin-bottom: 14px; display: block; }
-    .empty .et { font-size: 18px; font-weight: 800; color: var(--text); margin-bottom: 6px; }
-    .empty p { font-size: 14px; }
-
-    /* Sheets */
-    .overlay { position: fixed; inset: 0; background: rgba(15,23,42,.45); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); z-index: 200; display: flex; align-items: flex-end; justify-content: center; opacity: 0; pointer-events: none; transition: opacity .22s; }
-    .overlay.open { opacity: 1; pointer-events: all; }
-    .sheet { background: var(--surface); border-radius: 26px 26px 0 0; width: 100%; max-width: 480px; max-height: 92vh; overflow-y: auto; transform: translateY(100%); transition: transform .32s cubic-bezier(.32,.72,0,1); }
-    .overlay.open .sheet { transform: translateY(0); }
-    .sheet-inner { padding: 22px 20px calc(22px + var(--safe)); }
-    .sheet-hd { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
-    .sheet-title { font-size: 18px; font-weight: 800; }
-    .close-btn { width: 30px; height: 30px; border-radius: 50%; background: var(--bg); border: none; font-size: 15px; cursor: pointer; display: flex; align-items: center; justify-content: center; color: var(--text-2); }
-
-    /* ═══ REISE: Hero ═══ */
-    .hero { position: relative; border-radius: 22px; padding: 26px 20px 24px; margin-bottom: 14px; overflow: hidden; color: #fff; background: linear-gradient(160deg, #0284c7 0%, #0ea5e9 42%, #38bdf8 75%, #7dd3fc 100%); box-shadow: var(--shadow-md); animation: rise .35s ease both; }
-    .hero::before { content: ''; position: absolute; top: -46px; right: -40px; width: 160px; height: 160px; background: rgba(255,255,255,.12); border-radius: 50%; }
-    .hero::after { content: ''; position: absolute; bottom: -60px; left: -30px; width: 140px; height: 140px; background: rgba(255,255,255,.08); border-radius: 50%; }
-    .hero-deco { position: absolute; top: 18px; right: 18px; font-size: 30px; opacity: .9; animation: floaty 4s ease-in-out infinite; }
-    @keyframes floaty { 0%,100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(-7px) rotate(5deg); } }
-    .hero-kicker { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .1em; opacity: .85; position: relative; }
-    .hero-dest { font-size: 30px; font-weight: 900; letter-spacing: -.02em; margin-top: 2px; position: relative; text-shadow: 0 2px 8px rgba(2,132,199,.3); }
-    .cd-units { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 20px; position: relative; }
-    .cd-unit { background: rgba(255,255,255,.17); border: 1px solid rgba(255,255,255,.25); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); border-radius: 14px; padding: 12px 4px 9px; text-align: center; }
-    .cd-val { font-size: 27px; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
-    .cd-key { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; opacity: .85; margin-top: 4px; }
-    .hero-big { font-size: 76px; font-weight: 900; line-height: 1; text-align: center; margin-top: 18px; position: relative; text-shadow: 0 3px 12px rgba(2,132,199,.35); }
-    .hero-sub { text-align: center; font-size: 14px; font-weight: 600; opacity: .92; margin-top: 8px; position: relative; }
-    .hero .pbar-wrap { background: rgba(255,255,255,.25); margin-top: 16px; position: relative; }
-    .hero .pbar { background: #fff; }
-
-    /* Boarding pass */
-    .bpass { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); margin-bottom: 12px; overflow: hidden; animation: rise .35s ease both; }
-    .bpass-top { padding: 16px 18px 14px; }
-    .bpass-route { display: flex; align-items: center; gap: 10px; }
-    .bpass-pt { flex-shrink: 0; }
-    .bpass-city { font-size: 17px; font-weight: 800; letter-spacing: -.01em; }
-    .bpass-lbl { font-size: 11px; font-weight: 700; color: var(--text-3); text-transform: uppercase; letter-spacing: .06em; }
-    .bpass-line { flex: 1; display: flex; align-items: center; gap: 4px; color: var(--sky); min-width: 40px; }
-    .bpass-line::before, .bpass-line::after { content: ''; flex: 1; border-top: 2px dashed rgba(14,165,233,.4); }
-    .bpass-mid { border-top: 2px dashed var(--border); position: relative; }
-    .bpass-mid::before, .bpass-mid::after { content: ''; position: absolute; top: -9px; width: 18px; height: 18px; background: var(--bg); border-radius: 50%; }
-    .bpass-mid::before { left: -9px; }
-    .bpass-mid::after { right: -9px; }
-    .bpass-bottom { padding: 13px 18px 15px; display: flex; gap: 18px; flex-wrap: wrap; }
-    .bpass-cell .bc-v { font-size: 14px; font-weight: 700; }
-    .bpass-cell .bc-l { font-size: 10.5px; font-weight: 700; color: var(--text-3); text-transform: uppercase; letter-spacing: .05em; }
-
-    .tool-row { display: flex; gap: 8px; margin-top: 4px; flex-wrap: wrap; }
-
-    /* ═══ PACKLISTE ═══ */
-    .pack-stat { display: flex; align-items: center; gap: 12px; background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); padding: 13px 16px; margin-bottom: 12px; animation: rise .35s ease both; }
-    .pack-stat .nums { font-size: 13px; color: var(--text-2); white-space: nowrap; font-weight: 700; }
-    .tpl-row { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 10px; scrollbar-width: none; }
-    .tpl-row::-webkit-scrollbar { display: none; }
-    .tpl-btn { flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; background: var(--surface); border: 1.5px solid var(--border); border-radius: 20px; padding: 8px 14px; font-size: 13px; font-weight: 700; color: var(--text); cursor: pointer; font-family: inherit; transition: border-color .15s, background .15s; }
-    .tpl-btn:active { border-color: var(--sky); background: var(--sky-l); }
-    .cat-hd { font-size: 12px; font-weight: 800; color: var(--text-2); text-transform: uppercase; letter-spacing: .07em; padding: 12px 2px 7px; display: flex; align-items: center; gap: 6px; }
-    .pack-item { display: flex; align-items: center; gap: 10px; background: var(--surface); border-radius: var(--radius-sm); padding: 11px 12px; margin-bottom: 6px; box-shadow: var(--shadow); cursor: pointer; transition: background .2s, opacity .2s; }
-    .pack-item.done { background: var(--green-l); }
-    .pi-check { width: 23px; height: 23px; border-radius: 50%; border: 2px solid var(--text-3); display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 12px; color: transparent; transition: all .2s; }
-    .pack-item.done .pi-check { background: var(--green); border-color: var(--green); color: #fff; }
-    .pi-name { flex: 1; font-size: 14.5px; font-weight: 500; }
-    .pack-item.done .pi-name { text-decoration: line-through; color: var(--text-2); }
-    .pi-qty { font-size: 12px; font-weight: 700; color: var(--sky-d); background: var(--sky-l); padding: 2px 8px; border-radius: 10px; }
-    .pi-del { color: var(--text-3); font-size: 15px; padding: 3px 4px; cursor: pointer; }
-
-    /* Confetti */
-    .confetti { position: fixed; top: -30px; z-index: 500; font-size: 22px; pointer-events: none; animation: cfall linear forwards; }
-    @keyframes cfall { to { transform: translateY(110vh) rotate(720deg); } }
-
-    /* ═══ KOSTEN ═══ */
-    .budget-card { background: linear-gradient(145deg, #fef3c7, #fff7ed); border-radius: var(--radius); padding: 15px 16px; margin-bottom: 12px; box-shadow: var(--shadow); animation: rise .35s ease both; }
-    .budget-top { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 8px; }
-    .budget-title { font-size: 12px; font-weight: 800; color: #92400e; text-transform: uppercase; letter-spacing: .07em; }
-    .budget-nums { font-size: 14px; font-weight: 800; color: #92400e; }
-    .budget-edit { background: none; border: none; font-size: 14px; cursor: pointer; padding: 2px 4px; }
-    .cost-stats { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; margin-bottom: 12px; }
-    .cs-box { background: var(--surface); border-radius: var(--radius-sm); padding: 13px 8px; text-align: center; box-shadow: var(--shadow); animation: rise .35s ease both; }
-    .cs-num { font-size: 17px; font-weight: 900; color: var(--sky-d); line-height: 1.2; }
-    .cs-lbl { font-size: 11px; font-weight: 600; color: var(--text-2); margin-top: 2px; }
-    .catbar-row { display: flex; align-items: center; gap: 10px; padding: 6px 0; }
-    .catbar-ico { font-size: 17px; width: 24px; text-align: center; flex-shrink: 0; }
-    .catbar-mid { flex: 1; min-width: 0; }
-    .catbar-name { font-size: 12.5px; font-weight: 700; display: flex; justify-content: space-between; margin-bottom: 3px; }
-    .catbar-name span:last-child { color: var(--text-2); font-weight: 600; }
-    .person-row { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--border); }
-    .person-row:last-child { border-bottom: none; }
-    .pr-ava { width: 34px; height: 34px; border-radius: 50%; background: var(--sky-l); color: var(--sky-d); font-weight: 800; font-size: 14px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
-    .pr-info { flex: 1; }
-    .pr-name { font-size: 14px; font-weight: 700; }
-    .pr-sub { font-size: 12px; color: var(--text-2); }
-    .pr-bal { font-weight: 800; font-size: 14px; white-space: nowrap; }
-    .pr-bal.pos { color: var(--green); }
-    .pr-bal.neg { color: var(--rose); }
-    .pr-bal.zero { color: var(--text-3); }
-    .exp-item { display: flex; align-items: flex-start; gap: 10px; background: var(--surface); border-radius: var(--radius-sm); padding: 12px; margin-bottom: 8px; box-shadow: var(--shadow); }
-    .exp-ava { width: 38px; height: 38px; border-radius: 12px; background: var(--sky-l); display: flex; align-items: center; justify-content: center; font-size: 17px; flex-shrink: 0; }
-    .exp-info { flex: 1; min-width: 0; }
-    .exp-desc { font-weight: 700; font-size: 14px; }
-    .exp-meta { font-size: 12px; color: var(--text-2); margin-top: 2px; }
-    .exp-right { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; flex-shrink: 0; }
-    .exp-amt { font-weight: 800; font-size: 15px; }
-    .exp-del { font-size: 14px; cursor: pointer; color: var(--text-3); }
-    .settle-card { border-radius: var(--radius-sm); padding: 11px 13px; background: var(--surface); box-shadow: var(--shadow); margin-bottom: 7px; display: flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 600; }
-    .settle-arrow { color: var(--rose); font-size: 16px; flex-shrink: 0; }
-    .settle-amt { font-weight: 800; color: var(--rose); margin-left: auto; white-space: nowrap; }
-    .settle-ok { width: 30px; height: 30px; border-radius: 50%; background: var(--green-l); color: var(--green); border: none; font-size: 14px; font-weight: 800; cursor: pointer; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
-    .exp-item.transfer { background: var(--green-l); }
-    .exp-item.transfer .exp-ava { background: rgba(255,255,255,.7); }
-    .psel { display: flex; flex-wrap: wrap; gap: 8px; }
-    .psel-chip { display: inline-flex; align-items: center; gap: 7px; border: 2px solid var(--border); background: var(--bg); border-radius: 22px; padding: 8px 14px 8px 9px; font-size: 14px; font-weight: 700; cursor: pointer; transition: border-color .15s, background .15s; font-family: inherit; color: var(--text); }
-    .psel-chip .pa { width: 22px; height: 22px; border-radius: 50%; background: var(--text-3); color: #fff; font-size: 10px; font-weight: 800; display: flex; align-items: center; justify-content: center; }
-    .psel-chip.sel { border-color: var(--sky); background: var(--sky-l); color: var(--sky-d); }
-    .psel-chip.sel .pa { background: var(--sky); }
-    .amount-row { position: relative; }
-    .amount-row .prefix { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--text-2); font-weight: 700; pointer-events: none; }
-    .amount-row input { padding-left: 25px; }
-
-    /* ═══ TAGEBUCH – Papier-Look ═══ */
-    :root { --paper: #fffdf6; --paper-line: #e7ddc2; --paper-edge: #efe6d0; --ink: #3d3524; --ink-soft: #8a7d5a; }
-    .diary-card { background: var(--paper); border: 1px solid var(--paper-edge); border-radius: var(--radius); box-shadow: 0 2px 6px rgba(120,95,40,.10); overflow: hidden; margin-bottom: 11px; animation: rise .35s ease both; }
-    .diary-hd { padding: 13px 16px; display: flex; align-items: center; cursor: pointer; gap: 11px; }
-    .diary-hd:active { background: #f7f1e0; }
-    .dh-num { width: 42px; height: 42px; border-radius: 12px; background: #fff; border: 1.5px solid var(--paper-edge); color: var(--rose); display: flex; flex-direction: column; align-items: center; justify-content: center; flex-shrink: 0; line-height: 1; box-shadow: 0 1px 3px rgba(120,95,40,.12); }
-    .dh-num b { font-size: 17px; font-weight: 900; }
-    .dh-num span { font-size: 8.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; margin-top: 1px; color: var(--ink-soft); }
-    .diary-card.today .dh-num { background: var(--sky); border-color: var(--sky); color: #fff; }
-    .diary-card.today .dh-num span { color: #e0f2fe; }
-    .dh-left { flex: 1; min-width: 0; }
-    .dh-date { font-family: 'Caveat', cursive; font-weight: 700; font-size: 21px; line-height: 1.1; color: var(--ink); display: flex; align-items: center; gap: 7px; }
-    .today-badge { background: var(--sky); color: #fff; font-size: 10px; font-weight: 800; padding: 1.5px 7px; border-radius: 10px; font-family: -apple-system, sans-serif; }
-    .dh-preview { font-size: 12px; color: var(--ink-soft); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .dh-mood { font-size: 24px; flex-shrink: 0; }
-    .dh-caret { font-size: 11px; color: var(--text-3); flex-shrink: 0; transition: transform .25s; }
-    .diary-card.open .dh-caret { transform: rotate(180deg); }
-    .diary-body { padding: 15px 16px 18px; border-top: 1.5px dashed var(--paper-line); display: none; }
-    .diary-card.open .diary-body { display: block; }
-    .df { margin-bottom: 17px; }
-    .df:last-child { margin-bottom: 0; }
-    .diary-body .label { font-family: 'Caveat', cursive; font-size: 20px; font-weight: 700; color: var(--ink-soft); text-transform: none; letter-spacing: 0; margin-bottom: 2px; }
-    .diary-body textarea {
-      background: transparent; border: none; border-radius: 0; padding: 0 2px 6px;
-      font-family: Georgia, 'Times New Roman', serif; font-size: 17px; color: var(--ink); line-height: 30px; min-height: 92px;
-      background-image: repeating-linear-gradient(transparent 0px, transparent 29px, var(--paper-line) 29px, var(--paper-line) 30px);
-      background-attachment: local; field-sizing: content; overflow: hidden; box-shadow: none;
-    }
-    .diary-body input[type=text] {
-      background: transparent; border: none; border-bottom: 1.5px dashed var(--paper-line); border-radius: 0; padding: 4px 2px;
-      font-family: Georgia, 'Times New Roman', serif; font-size: 17px; color: var(--ink); box-shadow: none;
-    }
-    .diary-body textarea:focus, .diary-body input[type=text]:focus { box-shadow: none; border-color: var(--ink-soft); }
-    .diary-body ::placeholder { color: #c4b78f; font-style: italic; }
-    .weather-grid { display: flex; gap: 7px; flex-wrap: wrap; margin-top: 6px; }
-    .wopt { width: 42px; height: 42px; border-radius: 12px; border: 2px solid var(--paper-edge); background: #fff; font-size: 20px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: border-color .15s, background .15s, transform .1s; }
-    .wopt:active { transform: scale(.9); }
-    .wopt.sel { border-color: var(--sky); background: var(--sky-l); }
-    .mood-grid { display: flex; gap: 7px; margin-top: 6px; }
-    .mopt { flex: 1; height: 44px; border-radius: 12px; border: 2px solid var(--paper-edge); background: #fff; font-size: 21px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: border-color .15s, background .15s, transform .1s; }
-    .mopt:active { transform: scale(.9); }
-    .mopt.sel { border-color: var(--amber); background: var(--amber-l); }
-    /* Fotos als Polaroids */
-    .photo-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 10px; padding: 4px 2px; }
-    .photo-cell { position: relative; aspect-ratio: 1; background: #fff; border: 5px solid #fff; border-bottom-width: 16px; border-radius: 3px; box-shadow: 0 3px 9px rgba(80,60,20,.22); transform: rotate(-2.2deg); }
-    .photo-cell:nth-child(even) { transform: rotate(1.8deg); }
-    .photo-cell img { width: 100%; height: 100%; object-fit: cover; display: block; cursor: pointer; }
-    .photo-x { position: absolute; top: -8px; right: -8px; width: 22px; height: 22px; border-radius: 50%; background: rgba(15,23,42,.65); color: #fff; border: none; font-size: 11px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
-    .file-btn { display: inline-flex; align-items: center; gap: 6px; background: #fff; color: var(--ink-soft); border: 1.5px dashed var(--paper-line); border-radius: 10px; padding: 8px 13px; font-size: 13px; font-weight: 700; cursor: pointer; margin-top: 10px; font-family: inherit; }
-    .lightbox { position: fixed; inset: 0; background: rgba(15,23,42,.92); z-index: 400; display: none; align-items: center; justify-content: center; padding: 20px; }
-    .lightbox.open { display: flex; }
-    .lightbox img { max-width: 100%; max-height: 90vh; border-radius: 12px; }
-
-    /* FAB */
-    .fab { position: fixed; right: 16px; bottom: calc(var(--tab-h) + var(--safe) + 14px); width: 54px; height: 54px; border-radius: 50%; background: var(--sky); color: #fff; border: none; box-shadow: 0 5px 16px rgba(14,165,233,.5); cursor: pointer; font-size: 28px; display: flex; align-items: center; justify-content: center; z-index: 90; transition: transform .15s, filter .15s; }
-    .fab:active { transform: scale(.9); filter: brightness(.9); }
-    @media (min-width: 480px) { .fab { right: calc((100vw - 480px) / 2 + 16px); } }
-
-    /* ═══ ROUTE / KARTE ═══ */
-    .map-card { background: #eaf4fb; border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); margin-bottom: 12px; animation: rise .35s ease both; }
-    #map { height: 360px; width: 100%; z-index: 1; position: relative; }
-    #map canvas { touch-action: none; }
-    .step-marker { width: 28px; height: 28px; border-radius: 50%; background: var(--sky); border: 2.5px solid #fff; color: #fff; font-weight: 800; font-size: 13px; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 6px rgba(2,132,199,.5); }
-    .step-item { display: flex; align-items: center; gap: 11px; background: var(--surface); border-radius: var(--radius-sm); padding: 11px 12px; margin-bottom: 7px; box-shadow: var(--shadow); cursor: pointer; }
-    .step-num { width: 28px; height: 28px; border-radius: 50%; background: var(--sky-l); color: var(--sky-d); font-weight: 800; font-size: 13px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
-    .step-name { font-weight: 700; font-size: 14px; }
-    .step-meta { font-size: 12px; color: var(--text-2); }
-    .geo-results { margin-top: 6px; }
-    .geo-item { padding: 9px 11px; background: var(--bg); border-radius: 9px; margin-bottom: 5px; font-size: 13px; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .geo-item:active { background: var(--sky-l); }
-
-    .views > div { display: none; }
-    .views > div.active { display: block; }
-    .section-label { font-size: 12px; font-weight: 800; color: var(--text-2); text-transform: uppercase; letter-spacing: .07em; margin: 16px 2px 8px; }
-    .chip-row { display: flex; gap: 8px; }
-    .chip-row input { flex: 1; }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>Planer 2027</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Condensed:wght@600;800&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#110d0b;--card:#1c1613;--card2:#241c18;--line:rgba(255,255,255,.08);--ink:#f4ede7;--mute:#a99a8e;--acc:#ff5b1f;--acc2:#ffb08a;--ok:#ff5b1f}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg) radial-gradient(1200px 600px at 85% -10%,rgba(255,91,31,.16),transparent 60%);background-attachment:fixed;color:var(--ink);font:16px/1.5 "Instrument Sans",system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+h1,h2,.big{font-family:"Sofia Sans Condensed","Arial Narrow",sans-serif;font-weight:800;line-height:1.05;margin:0}
+h2{font-size:22px;letter-spacing:.01em}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:8px}
+.wrap{max-width:1240px;margin:0 auto;padding:16px max(4vw,16px) 48px}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;padding:8px 0 20px}
+header h1{font-size:clamp(32px,5vw,46px)}
+header .sub{color:var(--mute);font-size:14px}
+.nav{display:flex;gap:6px;margin-left:auto;align-items:center}
+.pill{min-height:44px;padding:0 16px;border-radius:999px;background:var(--card2);border:1px solid var(--line)}
+.pill.on{background:var(--acc);color:#1a0d06;font-weight:600;border-color:transparent}
+.ib{width:44px;height:44px;border-radius:999px;background:var(--card2);border:1px solid var(--line);display:grid;place-items:center}
+.grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:14px}
+.card{grid-column:span 4;background:linear-gradient(160deg,rgba(255,255,255,.045),rgba(255,255,255,.01)) ,var(--card);border:1px solid var(--line);border-radius:22px;padding:18px;backdrop-filter:blur(8px)}
+.w8{grid-column:span 8}.w6{grid-column:span 6}.w12{grid-column:1/-1}
+@media(max-width:1000px){.card,.w8,.w6{grid-column:span 6}.w12,.wide{grid-column:1/-1}}
+@media(max-width:680px){.card,.w8,.w6{grid-column:1/-1}}
+.hd{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:12px}
+.hd small,.mute{color:var(--mute);font-size:14px}
+.today{display:grid;grid-template-columns:auto minmax(0,1fr);gap:18px;align-items:center}
+.dayname{font-size:clamp(54px,9vw,96px);color:var(--ink)}
+.dayname span{color:var(--acc)}
+.ring{width:132px;height:132px;position:relative}
+.ring b{position:absolute;inset:0;display:grid;place-items:center;font-family:"Sofia Sans Condensed",sans-serif;font-size:34px;font-weight:800}
+ul{list-style:none;margin:0;padding:0}
+.row{display:flex;align-items:center;gap:10px;min-height:44px;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.row .tx{flex:1;overflow-wrap:anywhere}
+.row.done .tx{color:var(--mute);text-decoration:line-through}
+.chk{width:26px;height:26px;flex:none;border-radius:8px;border:2px solid #6b5a4f;display:grid;place-items:center;position:relative}
+.chk::after{content:"";position:absolute;inset:-9px}
+.done .chk,.chk.on{background:var(--acc);border-color:var(--acc)}
+.done .chk::before,.chk.on::before{content:"";width:10px;height:6px;border:2.5px solid #1a0d06;border-top:0;border-right:0;transform:rotate(-45deg) translate(1px,-1px)}
+.x{width:36px;height:36px;border-radius:10px;color:var(--mute);font-size:20px;line-height:1}
+.x:hover{color:var(--ink);background:var(--card2)}
+.tag{font-size:13px;color:var(--acc2);white-space:nowrap}
+.in{display:flex;gap:8px;margin-bottom:10px}
+.in input{flex:1;min-height:44px;font-size:16px;background:#0f0b09;border:1px solid var(--line);border-radius:14px;padding:0 14px}
+.in input::placeholder{color:#7b6c61}
+.add{min-height:44px;padding:0 16px;border-radius:14px;background:var(--acc);color:#1a0d06;font-weight:600}
+.hint{font-size:13px;color:var(--mute);margin:-4px 0 8px}
+.week{display:grid;grid-template-columns:repeat(7,minmax(118px,1fr));gap:8px}
+.wscroll{overflow-x:auto;padding-bottom:4px}
+.wd{background:#0f0b09;border:1px solid var(--line);border-radius:16px;padding:10px;min-height:150px}
+.wd.now{border-color:var(--acc)}
+.wd h3{margin:0 0 6px;font:800 20px/1.1 "Sofia Sans Condensed",sans-serif;display:flex;justify-content:space-between}
+.wd h3 small{font:500 13px "Instrument Sans",sans-serif;color:var(--mute)}
+.ev{font-size:14px;padding:6px 8px;border-radius:10px;background:var(--card2);margin-top:5px;overflow-wrap:anywhere;cursor:pointer;text-align:left;width:100%}
+.ev.done{opacity:.5;text-decoration:line-through}
+.ev.tr{background:rgba(255,91,31,.16);border:1px solid rgba(255,91,31,.35);cursor:default}
+.ev time{color:var(--acc2);margin-right:4px}
+.dots{display:flex;gap:5px}
+.dot{width:34px;height:34px;border-radius:9px;background:#0f0b09;border:1px solid var(--line);font-size:12px;color:var(--mute);display:grid;place-items:center}
+.dot.due{border-color:#5a4a40;color:var(--ink)}
+.dot.hit{background:var(--acc);color:#1a0d06;border-color:var(--acc);font-weight:600}
+.dot.t{outline:1px solid var(--acc2);outline-offset:2px}
+.hab{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;padding:10px 0;border-top:1px solid var(--line);align-items:center}
+.hab:first-child{border-top:0}
+.hab .nm{font-weight:600}
+.streak{font:800 22px "Sofia Sans Condensed",sans-serif;color:var(--acc)}
+.chips{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:10px}
+.chip{min-width:40px;min-height:36px;border-radius:10px;background:var(--card2);border:1px solid var(--line);font-size:14px}
+.chip.on{background:rgba(255,91,31,.2);border-color:var(--acc);color:var(--acc2)}
+.metric{display:grid;grid-template-columns:96px minmax(0,1fr) auto;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.metric:first-of-type{border-top:0}
+.glasses{display:flex;gap:4px;flex-wrap:wrap}
+.gl{width:26px;height:34px;border-radius:4px 4px 8px 8px;border:2px solid #5a4a40;position:relative;overflow:hidden}
+.gl.on{border-color:var(--acc)}
+.gl.on::after{content:"";position:absolute;left:0;right:0;bottom:0;height:72%;background:linear-gradient(var(--acc2),var(--acc))}
+.step{display:flex;align-items:center;gap:6px}
+.step b{min-width:64px;text-align:center;font:800 24px "Sofia Sans Condensed",sans-serif}
+.bar{height:8px;border-radius:9px;background:#0f0b09;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--acc);border-radius:9px}
+.scale{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.scale button{min-height:44px;border-radius:12px;background:var(--card2);border:1px solid var(--line);font-weight:600}
+.scale button.on{background:var(--acc);color:#1a0d06;border-color:var(--acc)}
+.spark{display:flex;gap:6px;align-items:flex-end;height:54px;margin-top:10px}
+.spark div{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:12px;color:var(--mute)}
+.spark i{width:100%;border-radius:5px 5px 2px 2px;background:var(--acc);display:block;min-height:3px}
+.spark i.e{background:var(--acc2)}
+.wheel{display:grid;gap:14px}
+.wheel svg{width:100%;max-width:420px;justify-self:center}
+#sliders{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 18px}
+.sl{display:grid;grid-template-columns:minmax(0,1fr) 28px;gap:2px 8px;align-items:center;font-size:14px}
+.sl label{grid-column:1/-1;display:flex;justify-content:space-between;color:var(--mute)}
+input[type=range]{width:100%;accent-color:var(--acc);height:28px;grid-column:1/-1}
+.goal{padding:12px 0;border-top:1px solid var(--line)}
+.goal:first-child{border-top:0}
+.goal .gh{display:flex;align-items:center;gap:10px}
+.goal .gh b{flex:1;font:800 22px "Sofia Sans Condensed",sans-serif}
+.goal .pct{font-weight:600;color:var(--acc2)}
+.goal .row{min-height:40px}
+.goal .in{margin:6px 0 0}
+.year{display:grid;grid-template-columns:repeat(54,minmax(11px,1fr));gap:3px;min-width:700px}.year .mo{font-size:13px;color:var(--mute);white-space:nowrap;line-height:1.6}
+.yd{aspect-ratio:1;border-radius:3px;background:#2a211c}
+.yd.l1{background:rgba(255,91,31,.32)}.yd.l2{background:rgba(255,91,31,.55)}.yd.l3{background:rgba(255,91,31,.8)}.yd.l4{background:var(--acc);box-shadow:0 0 8px rgba(255,91,31,.6)}
+.yd.fut{background:#1a1411;border:1px solid #2a211c}
+.yd.now{outline:2px solid var(--ink);outline-offset:1px}
+.months{display:flex;justify-content:space-between;color:var(--mute);font-size:13px;margin-top:6px}
+.stat{display:flex;gap:28px;flex-wrap:wrap;margin-bottom:12px}
+.stat b{display:block;font:800 36px/1 "Sofia Sans Condensed",sans-serif;color:var(--acc)}
+.stat span{font-size:13px;color:var(--mute)}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#2b211c;border:1px solid var(--line);border-radius:14px;padding:8px 8px 8px 16px;display:flex;gap:12px;align-items:center;box-shadow:0 10px 30px rgba(0,0,0,.5);z-index:9}
+.toast[hidden]{display:none}
+.toast button{min-height:40px;padding:0 14px;border-radius:10px;background:var(--acc);color:#1a0d06;font-weight:600}
+.empty{color:var(--mute);font-size:14px;padding:8px 0}
+.mic.on{background:var(--acc);color:#1a0d06}
+@media(prefers-reduced-motion:no-preference){.ring circle{transition:stroke-dashoffset .4s}}
+</style>
+<meta name="theme-color" content="#110d0b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Planer">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="app.css">
 </head>
 <body>
-<div id="app">
-  <div id="content">
-    <div class="views" id="views">
-      <div id="v-reise" class="active"></div>
-      <div id="v-karte"></div>
-      <div id="v-pack"></div>
-      <div id="v-kosten"></div>
-      <div id="v-diary"></div>
+<div class="wrap">
+<claude-header>
+<header>
+  <div><h1>Planer 2027</h1><div class="sub" id="status">Lädt …</div></div>
+  <div class="nav">
+    <button class="ib" id="prev" aria-label="Vorheriger Tag">‹</button>
+    <button class="pill" id="todayBtn">Heute</button>
+    <button class="ib" id="next" aria-label="Nächster Tag">›</button>
+  </div>
+</header>
+</claude-header>
+
+<main class="grid">
+  <section class="card w6" id="cToday">
+    <div class="today">
+      <svg class="ring" viewBox="0 0 132 132" id="ring" aria-hidden="true"></svg>
+      <div><div class="mute" id="tDate"></div><div class="big dayname" id="tName"></div><div class="mute" id="tSum"></div></div>
     </div>
-  </div>
-  <nav>
-    <button class="active" data-tab="reise" onclick="go('reise')"><span class="ni">🏝️</span>Reise</button>
-    <button data-tab="karte" onclick="go('karte')"><span class="ni">🌍</span>Route</button>
-    <button data-tab="pack" onclick="go('pack')"><span class="ni">🧳</span>Packen</button>
-    <button data-tab="kosten" onclick="go('kosten')"><span class="ni">💰</span>Kosten</button>
-    <button data-tab="diary" onclick="go('diary')"><span class="ni">📔</span>Tagebuch</button>
-  </nav>
+    <ul id="tList" style="margin-top:12px"></ul>
+  </section>
+
+  <section class="card w6" id="cHead">
+    <div class="hd"><h2>Kopf frei</h2><small>Tippen oder sprechen</small></div>
+    <form class="in" id="qForm">
+      <input id="qIn" autocomplete="off" placeholder="z. B. Zahnarzt Di 16 Uhr" aria-label="Neuer Eintrag">
+      <button type="button" class="ib mic" id="mic" hidden aria-label="Diktieren">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+      </button>
+      <button class="add">Rein</button>
+    </form>
+    <p class="hint">Mit Tag oder Datum („morgen“, „Fr“, „24.12.“) landet es im Kalender, sonst auf der Liste.</p>
+    <ul id="inbox"></ul>
+  </section>
+
+  <section class="card w12" id="cWeek">
+    <div class="hd"><h2 id="wTitle">Woche</h2><small id="wNote"></small></div>
+    <div class="wscroll"><div class="week" id="week"></div></div>
+  </section>
+
+  <section class="card" id="cHab">
+    <div class="hd"><h2>Gewohnheiten</h2><small>Diese Woche</small></div>
+    <ul id="habits"></ul>
+    <form class="in" id="hForm" style="margin-top:12px"><input id="hIn" placeholder="Neue Gewohnheit" autocomplete="off" aria-label="Neue Gewohnheit"><button class="add">+</button></form>
+    <div class="chips" id="hDays"></div>
+  </section>
+
+  <section class="card" id="cBody">
+    <div class="hd"><h2>Körper</h2><small id="bDate"></small></div>
+    <div id="body"></div>
+  </section>
+
+  <section class="card" id="cCheck">
+    <div class="hd"><h2>Check-in</h2><small id="cDate"></small></div>
+    <div class="mute" style="margin-bottom:6px">Stimmung</div><div class="scale" id="mood"></div>
+    <div class="mute" style="margin:12px 0 6px">Energie</div><div class="scale" id="energy"></div>
+    <div class="spark" id="spark"></div>
+  </section>
+
+  <section class="card w6" id="cWheel">
+    <div class="hd"><h2>Lebensrad</h2><small id="wAvg"></small></div>
+    <div class="wheel"><svg viewBox="0 0 320 320" id="radar" role="img" aria-label="Lebensrad"></svg><div id="sliders"></div></div>
+  </section>
+
+  <section class="card w6" id="cGoals">
+    <div class="hd"><h2>Ziele 2027</h2><small id="gSum"></small></div>
+    <div id="goals"></div>
+    <form class="in" id="gForm" style="margin-top:10px"><input id="gIn" placeholder="Neues Ziel" autocomplete="off" aria-label="Neues Ziel"><button class="add">+</button></form>
+  </section>
+
+  <section class="card w12" id="cYear">
+    <div class="hd"><h2 id="yTitle">Jahr in Tagen</h2>
+      <div class="nav"><button class="pill" data-y="2026">2026</button><button class="pill" data-y="2027">2027</button></div></div>
+    <div class="stat" id="yStat"></div>
+    <div class="wscroll"><div class="year" id="year"></div></div>
+  </section>
+</main>
 </div>
-
-<button class="fab" id="fab" onclick="fabAction()" style="display:none">+</button>
-
-<!-- Lightbox -->
-<div class="lightbox" id="lightbox" onclick="this.classList.remove('open')"><img id="lightboxImg" alt=""></div>
-
-<!-- Trip Sheet -->
-<div class="overlay" id="tripSheet" onclick="bgClose(event,'tripSheet')">
-  <div class="sheet">
-    <div class="sheet-inner">
-      <div class="sheet-hd">
-        <span class="sheet-title">Reise planen ✈️</span>
-        <button class="close-btn" onclick="closeSheet('tripSheet')">✕</button>
-      </div>
-      <div class="frow">
-        <label class="label">Reisename</label>
-        <input id="ts-name" type="text" placeholder="z.B. Sommerurlaub 2026" />
-      </div>
-      <div class="frow">
-        <label class="label">Reiseziel 📍</label>
-        <input id="ts-dest" type="text" placeholder="z.B. Mallorca" />
-      </div>
-      <div class="fgrid">
-        <div class="frow">
-          <label class="label">Abreise</label>
-          <input id="ts-start" type="date" />
-        </div>
-        <div class="frow">
-          <label class="label">Rückkehr</label>
-          <input id="ts-end" type="date" />
-        </div>
-      </div>
-      <div class="frow">
-        <label class="label">Mitreisende 👥</label>
-        <div class="chip-row">
-          <input id="ts-person" type="text" placeholder="Name eingeben" onkeydown="if(event.key==='Enter'){addP();event.preventDefault()}" />
-          <button class="btn btn-primary btn-sm" onclick="addP()">+</button>
-        </div>
-        <div class="chips" id="ts-chips"></div>
-      </div>
-      <button class="btn btn-primary btn-full" onclick="saveTrip()">Reise speichern</button>
-    </div>
-  </div>
-</div>
-
-<!-- Pack Sheet -->
-<div class="overlay" id="packSheet" onclick="bgClose(event,'packSheet')">
-  <div class="sheet">
-    <div class="sheet-inner">
-      <div class="sheet-hd">
-        <span class="sheet-title">Artikel hinzufügen 🧳</span>
-        <button class="close-btn" onclick="closeSheet('packSheet')">✕</button>
-      </div>
-      <div class="frow">
-        <label class="label">Artikel</label>
-        <input id="pi-name" type="text" placeholder="z.B. Sonnencreme" onkeydown="if(event.key==='Enter'){savePack();event.preventDefault()}" />
-      </div>
-      <div class="fgrid">
-        <div class="frow">
-          <label class="label">Anzahl</label>
-          <input id="pi-qty" type="number" min="1" value="1" />
-        </div>
-        <div class="frow">
-          <label class="label">Kategorie</label>
-          <select id="pi-cat">
-            <option>Kleidung</option>
-            <option>Hygiene</option>
-            <option>Dokumente</option>
-            <option>Technik</option>
-            <option>Medizin</option>
-            <option>Unterhaltung</option>
-            <option>Sonstiges</option>
-          </select>
-        </div>
-      </div>
-      <button class="btn btn-primary btn-full" onclick="savePack()">Hinzufügen</button>
-    </div>
-  </div>
-</div>
-
-<!-- Expense Sheet -->
-<div class="overlay" id="expSheet" onclick="bgClose(event,'expSheet')">
-  <div class="sheet">
-    <div class="sheet-inner">
-      <div class="sheet-hd">
-        <span class="sheet-title" id="ex-title">Ausgabe eintragen 💶</span>
-        <button class="close-btn" onclick="closeSheet('expSheet')">✕</button>
-      </div>
-      <div class="frow">
-        <label class="label">Beschreibung</label>
-        <input id="ex-desc" type="text" placeholder="z.B. Tankfüllung, Dinner, ..." />
-      </div>
-      <div class="fgrid">
-        <div class="frow">
-          <label class="label">Betrag</label>
-          <div class="amount-row">
-            <span class="prefix">€</span>
-            <input id="ex-amt" type="number" step="0.01" min="0" placeholder="0.00" />
-          </div>
-        </div>
-        <div class="frow">
-          <label class="label">Datum</label>
-          <input id="ex-date" type="date" />
-        </div>
-      </div>
-      <div class="frow">
-        <label class="label">💳 Wer hat bezahlt? <span style="font-weight:500;color:var(--text-3)">(1 antippen)</span></label>
-        <div class="psel" id="ex-paid"></div>
-      </div>
-      <div class="frow">
-        <label class="label">🤝 Für wen war das? <span style="font-weight:500;color:var(--text-3)">(alle antippen, die mitzahlen)</span></label>
-        <div class="psel" id="ex-split"></div>
-      </div>
-      <div class="frow">
-        <label class="label">Kategorie</label>
-        <select id="ex-cat">
-          <option>Essen &amp; Trinken</option>
-          <option>Transport</option>
-          <option>Unterkunft</option>
-          <option>Aktivitäten</option>
-          <option>Einkaufen</option>
-          <option>Sonstiges</option>
-        </select>
-      </div>
-      <button class="btn btn-primary btn-full" onclick="saveExp()">Speichern</button>
-    </div>
-  </div>
-</div>
-
-<!-- Budget Sheet -->
-<div class="overlay" id="budgetSheet" onclick="bgClose(event,'budgetSheet')">
-  <div class="sheet">
-    <div class="sheet-inner">
-      <div class="sheet-hd">
-        <span class="sheet-title">Reisebudget 🎯</span>
-        <button class="close-btn" onclick="closeSheet('budgetSheet')">✕</button>
-      </div>
-      <div class="frow">
-        <label class="label">Budget für die gesamte Reise</label>
-        <div class="amount-row">
-          <span class="prefix">€</span>
-          <input id="bu-amt" type="number" step="1" min="0" placeholder="z.B. 1500" />
-        </div>
-      </div>
-      <button class="btn btn-primary btn-full" onclick="saveBudget()">Speichern</button>
-    </div>
-  </div>
-</div>
-
-<!-- News Sheet (Was ist neu) -->
-<div class="overlay" id="newsSheet" onclick="bgClose(event,'newsSheet')">
-  <div class="sheet">
-    <div class="sheet-inner" id="newsBody"></div>
-  </div>
-</div>
-
-<!-- Memory Sheet (Erinnerungen) -->
-<div class="overlay" id="memSheet" onclick="bgClose(event,'memSheet')">
-  <div class="sheet">
-    <div class="sheet-inner" id="memBody"></div>
-  </div>
-</div>
-
-<!-- Step Sheet (Route) -->
-<div class="overlay" id="stepSheet" onclick="bgClose(event,'stepSheet')">
-  <div class="sheet">
-    <div class="sheet-inner">
-      <div class="sheet-hd">
-        <span class="sheet-title">Ort zur Route hinzufügen 📍</span>
-        <button class="close-btn" onclick="closeSheet('stepSheet')">✕</button>
-      </div>
-      <div class="frow">
-        <label class="label">Ort suchen</label>
-        <input id="st-q" type="text" placeholder="z.B. Palma de Mallorca" autocomplete="off" oninput="stepSearchDebounced()" />
-        <div id="st-results" class="geo-results"></div>
-      </div>
-      <button class="file-btn" style="margin-top:0" onclick="useMyLocation()">📡 Aktuellen Standort verwenden</button>
-      <div id="st-sel" style="margin:10px 2px;font-size:13.5px;font-weight:700;color:var(--sky-d);min-height:18px"></div>
-      <div class="fgrid">
-        <div class="frow">
-          <label class="label">Datum</label>
-          <input id="st-date" type="date" />
-        </div>
-        <div class="frow">
-          <label class="label">Notiz (optional)</label>
-          <input id="st-note" type="text" placeholder="z.B. Hotel, Strandtag" />
-        </div>
-      </div>
-      <button class="btn btn-primary btn-full" onclick="saveStep()">Zur Route hinzufügen</button>
-    </div>
-  </div>
-</div>
+<div class="toast" id="toast" hidden><span id="tMsg"></span><button id="undo">Rückgängig</button></div>
 
 <script>
-// ═══ State ═══
-const SKEY = 'urlaub-v1';
-let S = { trip: null, budget: 0, packing: [], expenses: [], diary: {}, steps: [], archive: [] };
+{
+const DS='';
+const WD=['Mo','Di','Mi','Do','Fr','Sa','So'];
+const WDL=['Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag','Sonntag'];
+const MON=['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+const AREAS=['Training','Gesundheit','Beruf','Finanzen','Beziehung','Familie & Freunde','Kreatives','Erholung'];
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const key=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const pk=k=>{const[y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
+const dow=d=>(d.getDay()+6)%7;
+const addD=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const todayK=()=>key(new Date());
 
-// Foto-Cache: Bilddaten bleiben lokal, in S stehen nur kleine Referenzen {id, bin}
-const PCKEY = 'urlaub-photos';
-let PC = {};
-function loadPC() { try { PC = JSON.parse(localStorage.getItem(PCKEY)) || {}; } catch { PC = {}; } }
-function savePC() {
-  try { localStorage.setItem(PCKEY, JSON.stringify(PC)); }
-  catch { alert('Fotospeicher voll! Bitte lösche alte Fotos.'); }
+const S={items:[],days:{},habits:[],goals:[],wheel:{},view:todayK(),year:new Date().getFullYear(),hDays:[0,1,2,3,4,5,6],train:[],trainState:'wait'};
+let db=null,base='local',dict=null;
+
+/* ---------- storage ---------- */
+const LS='np:';
+const cp=o=>JSON.parse(JSON.stringify(o));
+async function dset(p,v){if(db)return db.doc(p).set(v);try{localStorage.setItem(LS+p,JSON.stringify(v))}catch(e){}}
+async function ddel(p){if(db)return db.doc(p).delete();try{localStorage.removeItem(LS+p)}catch(e){}}
+async function dget(p){if(db){const s=await db.doc(p).get();return s.exists?cp(s.data()):null}try{return JSON.parse(localStorage.getItem(LS+p))}catch(e){return null}}
+async function dlist(c){
+  if(db){const s=await db.collection(c).get();return s.docs.map(d=>Object.assign({id:d.id},cp(d.data())))}
+  const out=[],pre=LS+c+'/';try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith(pre)&&!k.slice(pre.length).includes('/'))out.push(Object.assign({id:k.slice(pre.length)},JSON.parse(localStorage.getItem(k))))}}catch(e){}return out}
+const P={items:()=>base+'/lists/items',days:()=>base+'/lists/days',habits:()=>base+'/lists/habits',goals:()=>base+'/lists/goals',cfg:()=>base+'/lists/meta/config'};
+const timers={},chain={};
+function save(p,obj){clearTimeout(timers[p]);timers[p]=setTimeout(()=>{const v=cp(obj);chain[p]=(chain[p]||Promise.resolve()).then(()=>dset(p,v)).then(()=>status(),()=>status('Speichern fehlgeschlagen, bitte neu laden'))},300)}
+function del(p){clearTimeout(timers[p]);chain[p]=(chain[p]||Promise.resolve()).then(()=>ddel(p)).catch(()=>status('Löschen fehlgeschlagen'))}
+const saveItem=it=>save(P.items()+'/'+it.id,it);
+const saveHabit=h=>save(P.habits()+'/'+h.id,h);
+const saveGoal=g=>save(P.goals()+'/'+g.id,g);
+function day(k){return S.days[k]||(S.days[k]={id:k,water:0,sleep:0,move:0,mood:0,energy:0,hab:{}})}
+const saveDay=k=>save(P.days()+'/'+k,day(k));
+function status(m){$('status').textContent=m||(db?'Gespeichert in deinem Konto · auf allen Geräten':'Nur in diesem Browser gespeichert')}
+
+/* ---------- undo ---------- */
+let undoFn=null,tt=null;
+function toast(msg,fn){undoFn=fn;$('tMsg').textContent=msg;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>{$('toast').hidden=true;undoFn=null},6000)}
+$('undo').onclick=()=>{if(undoFn)undoFn();undoFn=null;$('toast').hidden=true};
+
+/* ---------- parsing ---------- */
+function parse(s){
+  let t=' '+s.trim()+' ',date=null,time='';const now=new Date();now.setHours(0,0,0,0);
+  const cut=re=>{const m=t.match(re);if(m)t=t.replace(m[0],' ');return m};
+  let m=cut(/\s(?:am\s+)?(\d{1,2})\.(\d{1,2})\.(\d{2,4})?(?=\s)/);
+  if(m){let y=m[3]?+m[3]:now.getFullYear();if(y<100)y+=2000;let d=new Date(y,+m[2]-1,+m[1]);if(!m[3]&&d<now)d=new Date(y+1,+m[2]-1,+m[1]);date=key(d)}
+  if(!date&&(m=cut(/\s(übermorgen|uebermorgen|morgen|heute)(?=\s)/i))){const w=m[1].toLowerCase();date=key(addD(now,w==='heute'?0:w==='morgen'?1:2))}
+  if(!date){m=cut(/\s(?:am\s+)?(montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag)(?=\s)/i);let i=m?WDL.map(x=>x.toLowerCase()).indexOf(m[1].toLowerCase()):-1;
+    if(i<0&&(m=cut(/\s(?:am\s+)?(Mo|Di|Mi|Do|Fr|Sa|So)\.?(?=\s)/)))i=WD.indexOf(m[1]);
+    if(i>=0)date=key(addD(now,(i-dow(now)+7)%7))}
+  if((m=cut(/\s(?:um\s+)?(\d{1,2})(?:[:.](\d{2}))?\s*uhr(?=\s)/i))||(m=cut(/\s(?:um\s+)?(\d{1,2}):(\d{2})(?=\s)/)))if(+m[1]<24)time=pad(m[1])+':'+(m[2]||'00');
+  return{text:t.replace(/\s+/g,' ').trim()||s.trim(),date,time};
 }
 
-function migratePhotos() {
-  let touched = false;
-  const fix = e => {
-    if (!e) return;
-    if (e.photo) { e.photos = e.photos || []; e.photos.push(e.photo); delete e.photo; touched = true; }
-    if (e.photos) e.photos = e.photos.map(p => {
-      if (typeof p === 'string') { const id = 'p' + uid(); PC[id] = p; touched = true; return { id, bin: null }; }
-      return p;
-    });
-  };
-  Object.values(S.diary || {}).forEach(fix);
-  (S.archive || []).forEach(a => Object.values(a.diary || {}).forEach(fix));
-  if (touched) savePC();
+/* ---------- renders ---------- */
+const viewD=()=>pk(S.view);
+function habitsDue(k){const d=dow(pk(k));return S.habits.filter(h=>(h.days||[]).includes(d))}
+function itemsOn(k){return S.items.filter(i=>i.date===k).sort((a,b)=>(a.time||'99').localeCompare(b.time||'99'))}
+function itemRow(i,showDate){return `<li class="row${i.done?' done':''}"><button class="chk" data-a="tog" data-id="${esc(i.id)}" aria-label="Erledigt"></button><span class="tx">${i.time?`<span class="tag">${esc(i.time)}</span> `:''}${esc(i.text)}</span>${showDate?`<button class="tag" data-a="today" data-id="${esc(i.id)}" style="min-height:36px">→ heute</button>`:''}<button class="x" data-a="del" data-id="${esc(i.id)}" aria-label="Löschen">×</button></li>`}
+
+function rToday(){
+  const k=S.view,d=pk(k),its=itemsOn(k),hd=habitsDue(k),dd=day(k);
+  const tot=its.length+hd.length,dn=its.filter(i=>i.done).length+hd.filter(h=>dd.hab[h.id]).length,f=tot?dn/tot:0,C=2*Math.PI*56;
+  $('ring').innerHTML=`<circle cx="66" cy="66" r="56" fill="none" stroke="#2a211c" stroke-width="12"/><circle cx="66" cy="66" r="56" fill="none" stroke="var(--acc)" stroke-width="12" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-f)}" transform="rotate(-90 66 66)"/><text x="66" y="76" text-anchor="middle" fill="var(--ink)" font-family="Sofia Sans Condensed,sans-serif" font-weight="800" font-size="34">${Math.round(f*100)}%</text>`;
+  const isT=k===todayK();
+  $('tDate').textContent=(isT?'Heute · ':'')+WDL[dow(d)]+', '+d.getDate()+'. '+MON[d.getMonth()]+' '+d.getFullYear();
+  $('tName').innerHTML=WD[dow(d)].toUpperCase()+' <span>'+d.getDate()+'</span>';
+  $('tSum').textContent=tot?`${dn} von ${tot} erledigt · ${hd.length} Gewohnheiten fällig`:'Noch nichts geplant';
+  const tr=S.train.filter(t=>t.d===k).map(t=>`<li class="row"><span class="chk${t.done?' on':''}" aria-hidden="true"></span><span class="tx"><span class="tag">Training</span> ${esc(t.n)}${t.dur&&t.dur!=='–'?' · '+esc(t.dur):''}</span></li>`).join('');
+  $('tList').innerHTML=tr+its.map(i=>itemRow(i)).join('')+(!tr&&!its.length?'<li class="empty">Keine Termine. Oben bei „Kopf frei“ etwas eintragen.</li>':'');
+}
+function rInbox(){const l=S.items.filter(i=>!i.date).sort((a,b)=>(a.done-b.done)||(b.created||0)-(a.created||0));
+  $('inbox').innerHTML=l.length?l.map(i=>itemRow(i,true)).join(''):'<li class="empty">Liste ist leer.</li>'}
+function rWeek(){
+  const v=viewD(),mon=addD(v,-dow(v)),tk=todayK();
+  const kw=(()=>{const t=new Date(Date.UTC(v.getFullYear(),v.getMonth(),v.getDate()));const n=t.getUTCDay()||7;t.setUTCDate(t.getUTCDate()+4-n);const y=new Date(Date.UTC(t.getUTCFullYear(),0,1));return Math.ceil(((t-y)/864e5+1)/7)})();
+  const sun=addD(mon,6);
+  $('wTitle').textContent=`Woche ${kw} · ${mon.getDate()}.–${sun.getDate()}. ${MON[sun.getMonth()]}`;
+  $('wNote').textContent=S.trainState==='ok'?'Training aus Notion':S.trainState==='off'?'Notion nicht verbunden':S.trainState==='err'?'Notion gerade nicht erreichbar':'Training lädt …';
+  $('week').innerHTML=[...Array(7)].map((_,i)=>{const d=addD(mon,i),k=key(d);
+    const tr=S.train.filter(t=>t.d===k).map(t=>`<div class="ev tr${t.done?' done':''}">${esc(t.n)}${t.dur&&t.dur!=='–'?` <span class="mute">${esc(t.dur)}</span>`:''}</div>`).join('');
+    const ev=itemsOn(k).map(it=>`<button class="ev${it.done?' done':''}" data-a="tog" data-id="${esc(it.id)}">${it.time?`<time>${esc(it.time)}</time>`:''}${esc(it.text)}</button>`).join('');
+    return `<div class="wd${k===tk?' now':''}" data-a="go" data-k="${k}"><h3>${WD[i]} ${d.getDate()}<small>${habitsDue(k).filter(h=>day(k).hab[h.id]).length}/${habitsDue(k).length}</small></h3>${tr}${ev}</div>`}).join('');
+}
+function streak(h){let d=new Date(),n=0;d.setHours(0,0,0,0);if(!(S.days[key(d)]?.hab||{})[h.id])d=addD(d,-1);
+  for(let i=0;i<730;i++){if((h.days||[]).includes(dow(d))){if((S.days[key(d)]?.hab||{})[h.id])n++;else break}d=addD(d,-1)}return n}
+function rHabits(){const v=viewD(),mon=addD(v,-dow(v)),tk=todayK();
+  $('habits').innerHTML=S.habits.length?S.habits.map(h=>`<li class="hab"><div><div class="nm">${esc(h.name)}</div><div class="dots">${[...Array(7)].map((_,i)=>{const k=key(addD(mon,i)),hit=(S.days[k]?.hab||{})[h.id];return `<button class="dot${(h.days||[]).includes(i)?' due':''}${hit?' hit':''}${k===tk?' t':''}" data-a="hab" data-id="${esc(h.id)}" data-k="${k}" aria-label="${WDL[i]}">${WD[i]}</button>`}).join('')}</div></div><div style="text-align:right"><div class="streak">${streak(h)}</div><span class="mute">in Folge</span><br><button class="x" data-a="hdel" data-id="${esc(h.id)}" aria-label="Gewohnheit löschen">×</button></div></li>`).join(''):'<li class="empty">Noch keine Gewohnheit. Unten anlegen und Wochentage wählen.</li>';
+  $('hDays').innerHTML=WD.map((w,i)=>`<button type="button" class="chip${S.hDays.includes(i)?' on':''}" data-a="hd" data-i="${i}">${w}</button>`).join('');
+}
+function rBody(){const k=S.view,d=day(k);
+  $('bDate').textContent=k===todayK()?'Heute':pk(k).getDate()+'. '+MON[pk(k).getMonth()];
+  $('body').innerHTML=`<div class="metric"><span>Wasser</span><div class="glasses">${[...Array(8)].map((_,i)=>`<button class="gl${i<d.water?' on':''}" data-a="water" data-n="${i+1}" aria-label="${i+1} Gläser"></button>`).join('')}</div><span class="mute">${d.water}/8</span></div>
+  <div class="metric"><span>Schlaf</span><div class="step"><button class="ib" data-a="sleep" data-n="-0.5" aria-label="Weniger">−</button><b>${String(d.sleep).replace('.',',')} h</b><button class="ib" data-a="sleep" data-n="0.5" aria-label="Mehr">+</button></div><div class="bar" style="width:48px"><i style="width:${Math.min(100,d.sleep/8*100)}%"></i></div></div>
+  <div class="metric"><span>Bewegung</span><div class="step"><button class="ib" data-a="move" data-n="-15" aria-label="Weniger">−</button><b>${d.move} min</b><button class="ib" data-a="move" data-n="15" aria-label="Mehr">+</button></div><div class="bar" style="width:48px"><i style="width:${Math.min(100,d.move/60*100)}%"></i></div></div>`;
+}
+function rCheck(){const k=S.view,d=day(k);
+  $('cDate').textContent=k===todayK()?'Heute':pk(k).getDate()+'. '+MON[pk(k).getMonth()];
+  const sc=(f,l)=>[1,2,3,4,5].map(n=>`<button class="${d[f]===n?'on':''}" data-a="${f}" data-n="${n}" aria-label="${l} ${n}">${n}</button>`).join('');
+  $('mood').innerHTML=sc('mood','Stimmung');$('energy').innerHTML=sc('energy','Energie');
+  const v=viewD();$('spark').innerHTML=[...Array(7)].map((_,i)=>{const dd=addD(v,i-6),x=S.days[key(dd)]||{};return `<div><span style="display:flex;gap:2px;width:100%;align-items:flex-end;height:36px"><i style="height:${(x.mood||0)*20}%"></i><i class="e" style="height:${(x.energy||0)*20}%"></i></span>${WD[dow(dd)]}</div>`}).join('');
+}
+function rRadar(){const W=S.wheel,c=160,R=110,n=AREAS.length;const pt=(i,r)=>{const a=-Math.PI/2+i*2*Math.PI/n;return[c+Math.cos(a)*r,c+Math.sin(a)*r]};
+  let g='';for(const s of[2,4,6,8,10])g+=`<polygon points="${AREAS.map((_,i)=>pt(i,R*s/10).join(',')).join(' ')}" fill="none" stroke="#3a2e27" stroke-width="1"/>`;
+  AREAS.forEach((a,i)=>{const[x,y]=pt(i,R);g+=`<line x1="${c}" y1="${c}" x2="${x}" y2="${y}" stroke="#3a2e27"/>`;const[lx,ly]=pt(i,R+26);g+=`<text x="${lx}" y="${ly+4}" text-anchor="${Math.abs(lx-c)<8?'middle':lx<c?'end':'start'}" fill="var(--mute)" font-size="15">${esc(a)}</text>`});
+  g+=`<polygon points="${AREAS.map((a,i)=>pt(i,R*(W[a]||0)/10).join(',')).join(' ')}" fill="rgba(255,91,31,.3)" stroke="var(--acc)" stroke-width="2.5" stroke-linejoin="round"/>`;
+  AREAS.forEach((a,i)=>{const[x,y]=pt(i,R*(W[a]||0)/10);g+=`<circle cx="${x}" cy="${y}" r="4" fill="var(--acc)"/>`});
+  $('radar').setAttribute('viewBox','-80 -10 480 340');$('radar').innerHTML=g;
+  const vals=AREAS.map(a=>W[a]||0).filter(Boolean);$('wAvg').textContent=vals.length?'Schnitt '+(vals.reduce((a,b)=>a+b,0)/vals.length).toFixed(1).replace('.',','):'Bewerte jeden Bereich von 1 bis 10';
+}
+function rSliders(){$('sliders').innerHTML=AREAS.map((a,i)=>`<div class="sl"><label for="ar${i}"><span>${esc(a)}</span><b id="arv${i}">${S.wheel[a]||0}</b></label><input type="range" id="ar${i}" min="0" max="10" value="${S.wheel[a]||0}" data-area="${esc(a)}" data-i="${i}"></div>`).join('')}
+function rGoals(){const gs=S.goals.slice().sort((a,b)=>(a.created||0)-(b.created||0));
+  let all=0,dn=0;
+  $('goals').innerHTML=gs.length?gs.map(g=>{const st=g.steps||[],d=st.filter(s=>s.done).length,p=st.length?Math.round(d/st.length*100):0;all+=st.length;dn+=d;
+    return `<div class="goal"><div class="gh"><b>${esc(g.title)}</b><span class="pct">${p}%</span><button class="x" data-a="gdel" data-id="${esc(g.id)}" aria-label="Ziel löschen">×</button></div><div class="bar" style="margin:6px 0"><i style="width:${p}%"></i></div><ul>${st.map((s,j)=>`<li class="row${s.done?' done':''}"><button class="chk" data-a="stog" data-id="${esc(g.id)}" data-j="${j}" aria-label="Schritt erledigt"></button><span class="tx">${esc(s.t)}</span><button class="x" data-a="sdel" data-id="${esc(g.id)}" data-j="${j}" aria-label="Schritt löschen">×</button></li>`).join('')}</ul><form class="in" data-g="${esc(g.id)}"><input id="st-${esc(g.id)}" placeholder="Nächster Schritt" autocomplete="off" aria-label="Neuer Schritt"><button class="add">+</button></form></div>`}).join(''):'<div class="empty">Noch keine Ziele. Leg eins an und zerleg es in Schritte.</div>';
+  $('gSum').textContent=all?`${dn} von ${all} Schritten`:'';
+}
+function score(k){const d=S.days[k]||{};return S.items.filter(i=>i.date===k&&i.done).length+Object.values(d.hab||{}).filter(Boolean).length+(d.mood?1:0)+(d.water>=8?1:0)+(d.move>=30?1:0)}
+function rYear(){const y=S.year,tk=todayK();let h='',act=0,best=0,cur=0,run=0;
+  const off=dow(new Date(y,0,1));let i=0;
+  for(let d=new Date(y,0,1);d.getFullYear()===y;d=addD(d,1),i++){const k=key(d),s=score(k),fut=k>tk;const l=fut?0:Math.min(4,Math.ceil(s/2));
+    if(!fut){if(s>0){act++;run++;best=Math.max(best,run)}else run=0}
+    const col=Math.floor((i+off)/7)+1;
+    if(d.getDate()===1)h+=`<span class="mo" style="grid-column:${col}/span 4;grid-row:1">${MON[d.getMonth()].slice(0,3)}</span>`;
+    h+=`<div class="yd${fut?' fut':l?' l'+l:''}${k===tk?' now':''}" style="grid-column:${col};grid-row:${dow(d)+2}" title="${d.getDate()}. ${MON[d.getMonth()]}: ${s} Punkte"></div>`}
+  $('year').innerHTML=h;
+  $('yStat').innerHTML=`<div><b>${act}</b><span>aktive Tage</span></div><div><b>${best}</b><span>längste Serie</span></div><div><b>${S.goals.reduce((a,g)=>a+(g.steps||[]).filter(s=>s.done).length,0)}</b><span>Zielschritte erledigt</span></div>`;
+  document.querySelectorAll('[data-y]').forEach(b=>b.classList.toggle('on',+b.dataset.y===y));
+}
+function render(){rToday();rInbox();rWeek();rHabits();rBody();rCheck();rRadar();rGoals();rYear()}
+
+/* ---------- actions ---------- */
+const findI=id=>S.items.find(i=>i.id===id);
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-a],[data-y]');if(!b)return;
+  if(b.dataset.y){S.year=+b.dataset.y;rYear();return}
+  const a=b.dataset.a,id=b.dataset.id;
+  if(a==='tog'){const i=findI(id);if(!i)return;i.done=!i.done;saveItem(i);rToday();rInbox();rWeek();rYear();e.stopPropagation()}
+  else if(a==='del'){const i=findI(id);if(!i)return;S.items=S.items.filter(x=>x!==i);del(P.items()+'/'+i.id);render();toast('Eintrag gelöscht',()=>{S.items.push(i);saveItem(i);render()})}
+  else if(a==='today'){const i=findI(id);i.date=S.view;saveItem(i);render()}
+  else if(a==='go'){S.view=b.dataset.k;render()}
+  else if(a==='hab'){const d=day(b.dataset.k);d.hab[id]=!d.hab[id];saveDay(b.dataset.k);render()}
+  else if(a==='hd'){const i=+b.dataset.i;S.hDays=S.hDays.includes(i)?S.hDays.filter(x=>x!==i):[...S.hDays,i].sort();rHabits()}
+  else if(a==='hdel'){const h=S.habits.find(x=>x.id===id);S.habits=S.habits.filter(x=>x!==h);del(P.habits()+'/'+id);render();toast('Gewohnheit gelöscht',()=>{S.habits.push(h);saveHabit(h);render()})}
+  else if(a==='water'){const d=day(S.view),n=+b.dataset.n;d.water=d.water===n?n-1:n;saveDay(S.view);rBody();rYear()}
+  else if(a==='sleep'){const d=day(S.view);d.sleep=Math.max(0,Math.min(14,d.sleep+ +b.dataset.n));saveDay(S.view);rBody()}
+  else if(a==='move'){const d=day(S.view);d.move=Math.max(0,d.move+ +b.dataset.n);saveDay(S.view);rBody();rYear()}
+  else if(a==='mood'||a==='energy'){const d=day(S.view),n=+b.dataset.n;d[a]=d[a]===n?0:n;saveDay(S.view);rCheck();rYear()}
+  else if(a==='stog'){const g=S.goals.find(x=>x.id===id),s=g.steps[+b.dataset.j];s.done=!s.done;saveGoal(g);rGoals();rYear()}
+  else if(a==='sdel'){const g=S.goals.find(x=>x.id===id),j=+b.dataset.j,s=g.steps.splice(j,1)[0];saveGoal(g);rGoals();toast('Schritt gelöscht',()=>{g.steps.splice(j,0,s);saveGoal(g);rGoals()})}
+  else if(a==='gdel'){const g=S.goals.find(x=>x.id===id);S.goals=S.goals.filter(x=>x!==g);del(P.goals()+'/'+id);rGoals();rYear();toast('Ziel gelöscht',()=>{S.goals.push(g);saveGoal(g);rGoals();rYear()})}
+});
+$('prev').onclick=()=>{S.view=key(addD(viewD(),-1));render();loadTrain()};
+$('next').onclick=()=>{S.view=key(addD(viewD(),1));render();loadTrain()};
+$('todayBtn').onclick=()=>{S.view=todayK();render();loadTrain()};
+$('qForm').addEventListener('submit',e=>{e.preventDefault();const v=$('qIn').value.trim();if(!v)return;const p=parse(v);const it={id:uid(),text:p.text,date:p.date,time:p.time,done:false,created:Date.now()};S.items.push(it);saveItem(it);$('qIn').value='';render()});
+$('hForm').addEventListener('submit',e=>{e.preventDefault();const v=$('hIn').value.trim();if(!v)return;const h={id:uid(),name:v,days:S.hDays.slice(),created:Date.now()};S.habits.push(h);saveHabit(h);$('hIn').value='';render()});
+$('gForm').addEventListener('submit',e=>{e.preventDefault();const v=$('gIn').value.trim();if(!v)return;const g={id:uid(),title:v,steps:[],created:Date.now()};S.goals.push(g);saveGoal(g);$('gIn').value='';rGoals()});
+$('goals').addEventListener('submit',e=>{e.preventDefault();const f=e.target,g=S.goals.find(x=>x.id===f.dataset.g),inp=f.querySelector('input'),v=inp.value.trim();if(!g||!v)return;g.steps=g.steps||[];g.steps.push({t:v,done:false});saveGoal(g);rGoals();rYear();const ni=$('st-'+g.id);ni&&ni.focus()});
+$('sliders').addEventListener('input',e=>{const r=e.target;if(!r.dataset.area)return;S.wheel[r.dataset.area]=+r.value;$('arv'+r.dataset.i).textContent=r.value;rRadar()});
+$('sliders').addEventListener('change',e=>{if(e.target.dataset.area)save(P.cfg(),{wheel:S.wheel})});
+
+/* ---------- training from Notion ---------- */
+let trW=null;
+function parseRows(res){let p=res?.payload;if(typeof p==='string'){try{p=JSON.parse(p)}catch(e){p=null}}
+  if(!p||!Array.isArray(p.results)){for(const c of res?.content||[]){if(c.type==='text'){try{const j=JSON.parse(c.text);if(Array.isArray(j.results)){p=j;break}}catch(e){}}}}
+  return(p?.results||[]).map(r=>({n:String(r.Einheit??''),d:String(r.d??'').slice(0,10),dur:String(r.Dauer??''),art:String(r.Art??''),done:r.Erledigt==='__YES__'})).filter(r=>r.n&&r.d)}
+async function loadTrain(){
+  const v=viewD(),mon=key(addD(v,-dow(v))),sun=key(addD(v,6-dow(v)));
+  if(!window.claude?.use){S.trainState='off';rWeek();return}
+  const mcp=await window.claude.use('mcp');
+  if(!mcp){S.trainState='off';rWeek();return}
+  try{trW&&trW.unsubscribe&&trW.unsubscribe()}catch(e){}try{typeof trW==='function'&&trW()}catch(e){}
+  const input={data:{mode:'sql',data_source_urls:[DS],query:`SELECT Einheit, "date:Datum:start" AS d, Dauer, Art, Erledigt FROM "${DS}" WHERE "date:Datum:start" >= ? AND "date:Datum:start" <= ? ORDER BY "date:Datum:start"`,params:[mon,sun+'T23:59']}};
+  try{trW=mcp.watchTool('Notion','notion-query-data-sources',input,ev=>{
+    if(ev.type==='data'){S.train=parseRows(ev.result);S.trainState='ok';rToday();rWeek()}
+    else if(ev.type==='error'){S.trainState='err';rWeek()}},{staleTime:15*60e3})}catch(e){S.trainState='err';rWeek()}
 }
 
-function load() {
-  try { const d = localStorage.getItem(SKEY); if (d) S = Object.assign({ trip: null, budget: 0, packing: [], expenses: [], diary: {}, steps: [], archive: [] }, JSON.parse(d)); } catch {}
-  loadPC();
-  migratePhotos();
+/* ---------- dictation ---------- */
+$('mic').onclick=()=>{if(!dict)return;if($('mic').classList.contains('on')){dict.stop().catch(()=>{});return}
+  dict.start().catch(err=>{if(err&&(err.code==='not_granted'||err.message==='not_granted'))$('mic').hidden=true})};
+async function initDict(){if(!window.claude?.use)return;dict=await window.claude.use('dictation');if(!dict)return;$('mic').hidden=false;
+  dict.onFinal(({text})=>{const i=$('qIn');i.value=(i.value?i.value+' ':'')+text});
+  dict.onState(({state})=>$('mic').classList.toggle('on',state==='listening'))}
+
+/* ---------- boot ---------- */
+async function load(){
+  const [it,dy,hb,gl,cf]=await Promise.all([dlist(P.items()),dlist(P.days()),dlist(P.habits()),dlist(P.goals()),dget(P.cfg())]);
+  S.items=it;S.days={};dy.forEach(d=>{d.hab=d.hab||{};S.days[d.id]=Object.assign({water:0,sleep:0,move:0,mood:0,energy:0},d)});S.habits=hb;S.goals=gl;S.wheel=(cf&&cf.wheel)||{};
 }
-function save() {
-  if (!applyingRemote) S.updatedAt = Date.now();
-  try { localStorage.setItem(SKEY, JSON.stringify(S)); }
-  catch { alert('Speicher voll! Bitte lösche einige Fotos im Tagebuch.'); }
-  if (sync && !applyingRemote) {
-    clearTimeout(pushTimer);
-    pushTimer = setTimeout(syncPush, 1500);
+async function start(hot){
+  if(hot&&hot.draft)$('qIn').value=hot.draft;
+  render();rSliders();
+  const h=window.claude?.hot;h?.snapshot?.(()=>({draft:$('qIn').value}));
+  let usedDb=false;
+  if(window.claude?.use){
+    const to=new Promise(r=>setTimeout(()=>r(null),12000));
+    const got=await Promise.race([(async()=>{const d=await window.claude.use('db');const u=await window.claude.use('user');const id=d&&u?await u.id():null;return d&&id?{d,id}:null})().catch(()=>null),to]);
+    if(got){db=got.d;base='data/users/'+got.id;usedDb=true}
   }
+  try{await load()}catch(e){status('Laden fehlgeschlagen, bitte neu laden');render();rSliders();return}
+  status();render();rSliders();loadTrain();initDict();
 }
-
-// ═══ Was ist neu? ═══
-const APP_VERSION = '2.2';
-const CHANGELOG = [
-  {
-    v: '2.2', title: 'Stabiler & schneller', items: [
-      '💾 <b>Backup enthält jetzt auch alle Fotos</b> – vorher gingen sie beim Umzug verloren',
-      '⚡ Weltkugel & Schriften werden gecacht: schnellerer Start, funktioniert offline',
-      '📶 Sync aktualisiert sofort, sobald das Internet zurückkommt',
-      '📝 Tagebuch-Felder wachsen beim Schreiben automatisch mit (auch auf dem iPhone)',
-      '🔧 Kleinere Fehlerbehebungen'
-    ]
-  },
-  {
-    v: '2.1', title: 'Gemeinsame Kasse & Tagebuch-Look', items: [
-      '👫 <b>Gemeinsame Kasse</b> bei den Kosten: vom gemeinsamen Konto bezahlt = niemand schuldet niemandem etwas',
-      '📖 Tagebuch im echten <b>Papier-Look</b> mit linierten Seiten, Handschrift und Polaroid-Fotos',
-      '🏝️ Aufgeräumte Startseite mit kompakter Sync-Zeile',
-      '✈️ Neuer Name <b>Fernweh</b> und neues App-Icon',
-      '✨ Diese „Was ist neu?"-Liste'
-    ]
-  },
-  {
-    v: '2.0', title: 'Weltkugel, Foto-Sync & Erinnerungen', items: [
-      '🌍 <b>3D-Weltkugel</b> mit Flugbögen statt flacher Karte',
-      '📷 <b>Fotos synchronisieren</b> jetzt auf beide Handys',
-      '💳 Kosten: Personen-Chips für „Wer hat bezahlt?"',
-      '🎞️ <b>Erinnerungs-Album</b>: beendete Reisen bleiben ansehbar',
-      '🔒 Zoom-Wackeln behoben'
-    ]
-  },
-  {
-    v: '1.5', title: 'Gemeinsam planen & Route', items: [
-      '👫 <b>Live-Sync</b>: Reise per Link teilen, ohne Konto',
-      '🗺️ Route-Tab mit Stopps, Ortssuche und GPS',
-      '💸 Schulden per Tap als beglichen markieren'
-    ]
-  },
-  {
-    v: '1.0', title: 'Der Urlaubsplaner ist da', items: [
-      '⏳ Countdown bis zum Urlaub',
-      '🧳 Packliste mit Vorlagen und Konfetti',
-      '💰 Kosten teilen mit Ausgleichsrechner',
-      '📔 Urlaubstagebuch mit Fotos'
-    ]
-  }
-];
-function openNews() {
-  document.getElementById('newsBody').innerHTML = `
-    <div class="sheet-hd">
-      <span class="sheet-title">✨ Was ist neu?</span>
-      <button class="close-btn" onclick="closeSheet('newsSheet')">✕</button>
-    </div>` +
-    CHANGELOG.map((c, idx) => `<div class="card" style="padding:14px 16px${idx === 0 ? ';border:2px solid var(--sky-l)' : ''}">
-      <div style="display:flex;align-items:baseline;gap:8px;margin-bottom:8px">
-        <span style="background:${idx === 0 ? 'var(--sky)' : 'var(--border)'};color:${idx === 0 ? '#fff' : 'var(--text-2)'};font-size:11px;font-weight:800;padding:2px 8px;border-radius:10px">v${c.v}</span>
-        <span style="font-weight:800;font-size:14.5px">${c.title}</span>
-      </div>
-      ${c.items.map(i => `<div style="font-size:13.5px;padding:3px 0;line-height:1.45">${i}</div>`).join('')}
-    </div>`).join('');
-  openSheet('newsSheet');
-  localStorage.setItem('urlaub-seenver', APP_VERSION);
+const hot=window.claude?.hot;
+hot?.ready?hot.ready(start):start(hot?.data??{});
 }
-
-// ═══ Navigation ═══
-let tab = 'reise';
-function go(t) {
-  tab = t;
-  if (t !== 'reise') clearInterval(cdTimer);
-  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b.dataset.tab === t));
-  document.querySelectorAll('.views > div').forEach(v => v.classList.remove('active'));
-  document.getElementById('v-' + t).classList.add('active');
-  document.getElementById('fab').style.display = (t === 'pack' || t === 'kosten' || t === 'karte') ? 'flex' : 'none';
-  render();
-}
-function fabAction() {
-  if (tab === 'pack') { resetPackForm(); openSheet('packSheet'); setTimeout(() => document.getElementById('pi-name').focus(), 350); }
-  else if (tab === 'kosten') {
-    if (!S.trip?.persons?.length) { alert('Bitte füge zuerst Mitreisende im Reise-Tab hinzu.'); return; }
-    resetExpForm(); openSheet('expSheet');
-  }
-  else if (tab === 'karte') { resetStepSheet(); openSheet('stepSheet'); setTimeout(() => document.getElementById('st-q').focus(), 350); }
-}
-
-// ═══ Sheets ═══
-function openSheet(id) { document.getElementById(id).classList.add('open'); }
-function closeSheet(id) { document.getElementById(id).classList.remove('open'); }
-function bgClose(e, id) { if (e.target === document.getElementById(id)) closeSheet(id); }
-
-// ═══ Utils ═══
-function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
-function today() { return new Date().toISOString().slice(0, 10); }
-function fmtDate(d) { return new Date(d + 'T12:00:00').toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' }); }
-function fmtLong(d) { return new Date(d + 'T12:00:00').toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' }); }
-function fmtEur(n) { return n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €'; }
-function daysBetween(a, b) { return Math.round((new Date(b + 'T12:00:00') - new Date(a + 'T12:00:00')) / 86400000); }
-function esc(s) { return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
-
-// ═══ Render ═══
-function render() {
-  if (tab === 'reise') renderReise();
-  else if (tab === 'karte') renderKarte();
-  else if (tab === 'pack') renderPack();
-  else if (tab === 'kosten') renderKosten();
-  else renderDiary();
-}
-
-// ═══ TAB: ROUTE / KARTE (Polarsteps-Style) ═══
-let map = null;
-let stepSel = null, stepSearchTimer = null, geoResults = [];
-
-function sortedSteps() {
-  return (S.steps || []).slice().sort((a, b) => (a.date || '').localeCompare(b.date || ''));
-}
-function haversineKm(a, b) {
-  const R = 6371, rad = x => x * Math.PI / 180;
-  const dLat = rad(b.lat - a.lat), dLon = rad(b.lon - a.lon);
-  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(+a.lat)) * Math.cos(rad(+b.lat)) * Math.sin(dLon / 2) ** 2;
-  return 2 * R * Math.asin(Math.sqrt(h));
-}
-function routeKm(steps) {
-  let km = 0;
-  for (let i = 1; i < steps.length; i++) km += haversineKm(steps[i - 1], steps[i]);
-  return Math.round(km);
-}
-
-function renderKarte() {
-  const el = document.getElementById('v-karte');
-  const steps = sortedSteps();
-  const km = routeKm(steps);
-  const countries = new Set(steps.map(s => s.country).filter(Boolean)).size;
-
-  let html = `<div class="page-title">Route 🌍${steps.length ? `<span class="pt-sub">${steps.length} Stopps</span>` : ''}</div>
-  <div class="cost-stats">
-    <div class="cs-box"><div class="cs-num">${steps.length}</div><div class="cs-lbl">📍 Orte</div></div>
-    <div class="cs-box"><div class="cs-num">${km}</div><div class="cs-lbl">🛣️ Kilometer</div></div>
-    <div class="cs-box"><div class="cs-num">${countries || '–'}</div><div class="cs-lbl">🌍 Länder</div></div>
-  </div>
-  <div class="map-card"><div id="map"></div></div>`;
-
-  if (!steps.length) {
-    html += `<div class="empty" style="padding-top:16px"><span class="ei">🧭</span><div class="et">Noch keine Stopps</div><p>Tippe auf <b>+</b> und füge euren<br>ersten Ort zur Route hinzu.</p></div>`;
-  } else {
-    html += `<div class="section-label">Eure Stopps</div>`;
-    html += steps.map((s, i) => `<div class="step-item" onclick="focusStep('${s.id}')">
-      <div class="step-num">${i + 1}</div>
-      <div style="flex:1;min-width:0">
-        <div class="step-name">${esc(s.name)}${s.country ? ` <span style="font-weight:600;color:var(--text-3);font-size:12px">· ${esc(s.country)}</span>` : ''}</div>
-        <div class="step-meta">${s.date ? fmtDate(s.date) : ''}${s.note ? (s.date ? ' · ' : '') + esc(s.note) : ''}</div>
-      </div>
-      <span class="pi-del" onclick="event.stopPropagation();deleteStep('${s.id}')">🗑</span>
-    </div>`).join('');
-  }
-  el.innerHTML = html;
-  initMap(steps);
-}
-
-function initMap(steps) {
-  const div = document.getElementById('map');
-  if (!div) return;
-  if (!window.Globe) {
-    div.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100%;color:var(--text-2);font-size:13px;text-align:center;padding:20px">🌐 Für die Weltkugel wird Internet gebraucht.<br>Deine Stopps-Liste funktioniert trotzdem.</div>';
-    return;
-  }
-  if (map) { try { map._destructor(); } catch {} map = null; }
-  div.innerHTML = '';
-  const pts = steps.map((s, i) => ({ lat: +s.lat, lng: +s.lon, i, name: s.name }));
-  const arcs = [];
-  for (let i = 1; i < pts.length; i++) {
-    arcs.push({ startLat: pts[i - 1].lat, startLng: pts[i - 1].lng, endLat: pts[i].lat, endLng: pts[i].lng });
-  }
-  try {
-    map = Globe()(div)
-      .width(div.clientWidth)
-      .height(360)
-      .backgroundColor('#eaf4fb')
-      .globeImageUrl('https://unpkg.com/three-globe/example/img/earth-blue-marble.jpg')
-      .atmosphereColor('#7dd3fc')
-      .atmosphereAltitude(0.18)
-      .pointsData(pts)
-      .pointColor(() => '#f59e0b')
-      .pointAltitude(0.015)
-      .pointRadius(0.45)
-      .arcsData(arcs)
-      .arcColor(() => '#0ea5e9')
-      .arcStroke(0.6)
-      .arcAltitudeAutoScale(0.4)
-      .arcDashLength(0.5)
-      .arcDashGap(0.2)
-      .arcDashAnimateTime(2200)
-      .htmlElementsData(pts)
-      .htmlElement(d => {
-        const el = document.createElement('div');
-        el.className = 'step-marker';
-        el.textContent = d.i + 1;
-        el.title = d.name;
-        return el;
-      })
-      .htmlAltitude(0.02);
-    const ctl = map.controls();
-    ctl.autoRotate = pts.length === 0;
-    ctl.autoRotateSpeed = 0.7;
-    ctl.enableZoom = true;
-    if (pts.length) {
-      const cLat = pts.reduce((s, p) => s + p.lat, 0) / pts.length;
-      const cLng = pts.reduce((s, p) => s + p.lng, 0) / pts.length;
-      map.pointOfView({ lat: cLat, lng: cLng, altitude: pts.length > 1 ? 1.2 : 1.0 }, 0);
-    } else {
-      map.pointOfView({ lat: 30, lng: 10, altitude: 2.2 }, 0);
-    }
-  } catch {
-    map = null;
-    div.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100%;color:var(--text-2);font-size:13px;text-align:center;padding:20px">Die Weltkugel kann auf diesem Gerät nicht angezeigt werden.</div>';
-  }
-}
-
-function focusStep(id) {
-  const steps = sortedSteps();
-  const s = steps.find(x => x.id === id);
-  if (!s || !map) return;
-  map.pointOfView({ lat: +s.lat, lng: +s.lon, altitude: 0.5 }, 900);
-  window.scrollTo({ top: 0, behavior: 'smooth' });
-}
-function deleteStep(id) {
-  S.steps = (S.steps || []).filter(s => s.id !== id);
-  save(); renderKarte();
-}
-
-function resetStepSheet() {
-  stepSel = null; geoResults = [];
-  document.getElementById('st-q').value = '';
-  document.getElementById('st-results').innerHTML = '';
-  document.getElementById('st-sel').textContent = '';
-  document.getElementById('st-date').value = today();
-  document.getElementById('st-note').value = '';
-}
-function stepSearchDebounced() {
-  clearTimeout(stepSearchTimer);
-  stepSearchTimer = setTimeout(stepSearch, 600);
-}
-async function stepSearch() {
-  const q = document.getElementById('st-q').value.trim();
-  const box = document.getElementById('st-results');
-  if (q.length < 2) { box.innerHTML = ''; return; }
-  box.innerHTML = '<div class="geo-item" style="color:var(--text-3)">Suche…</div>';
-  try {
-    const r = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&addressdetails=1&q=' + encodeURIComponent(q));
-    geoResults = await r.json();
-    box.innerHTML = geoResults.length
-      ? geoResults.map((p, i) => `<div class="geo-item" onclick="pickPlace(${i})">📍 ${esc(p.display_name)}</div>`).join('')
-      : '<div class="geo-item" style="color:var(--text-3)">Nichts gefunden</div>';
-  } catch {
-    box.innerHTML = '<div class="geo-item" style="color:var(--text-3)">Suche fehlgeschlagen – bist du online?</div>';
-  }
-}
-function pickPlace(i) {
-  const p = geoResults[i];
-  if (!p) return;
-  stepSel = { name: p.name || (p.display_name || '').split(',')[0], lat: +p.lat, lon: +p.lon, country: p.address?.country || '' };
-  document.getElementById('st-sel').textContent = '✓ ' + stepSel.name + (stepSel.country ? ' · ' + stepSel.country : '');
-  document.getElementById('st-results').innerHTML = '';
-  document.getElementById('st-q').value = stepSel.name;
-}
-function useMyLocation() {
-  if (!navigator.geolocation) { alert('Standort ist auf diesem Gerät nicht verfügbar.'); return; }
-  document.getElementById('st-sel').textContent = '📡 Ermittle Standort…';
-  navigator.geolocation.getCurrentPosition(async pos => {
-    const lat = pos.coords.latitude, lon = pos.coords.longitude;
-    let name = 'Mein Standort', country = '';
-    try {
-      const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}`);
-      const j = await r.json();
-      name = j.name || j.address?.city || j.address?.town || j.address?.village || (j.display_name || '').split(',')[0] || name;
-      country = j.address?.country || '';
-    } catch {}
-    stepSel = { name, lat, lon, country };
-    document.getElementById('st-sel').textContent = '✓ ' + name + (country ? ' · ' + country : '');
-    document.getElementById('st-q').value = name;
-  }, () => {
-    document.getElementById('st-sel').textContent = '';
-    alert('Standort konnte nicht ermittelt werden.');
-  }, { enableHighAccuracy: true, timeout: 10000 });
-}
-function saveStep() {
-  if (!stepSel) { alert('Bitte zuerst einen Ort suchen und antippen.'); return; }
-  S.steps = S.steps || [];
-  S.steps.push({ id: uid(), name: stepSel.name, lat: stepSel.lat, lon: stepSel.lon, country: stepSel.country, date: document.getElementById('st-date').value, note: document.getElementById('st-note').value.trim() });
-  save(); closeSheet('stepSheet'); renderKarte();
-}
-
-// ═══ TAB 1: REISE ═══
-let cdTimer = null;
-
-function renderReise() {
-  clearInterval(cdTimer);
-  const el = document.getElementById('v-reise');
-  if (!S.trip) {
-    el.innerHTML = `<div class="empty">
-      <span class="ei">🏖️</span>
-      <div class="et">Noch kein Urlaub geplant</div>
-      <p>Lege deine Reise an und<br>zähle die Tage!</p>
-      <button class="btn btn-primary" style="margin-top:20px" onclick="openTripSheet()">Reise anlegen ✈️</button>
-      <p style="margin-top:16px"><button class="btn btn-ghost btn-sm" onclick="joinPrompt()">🔗 Geteilte Reise beitreten</button></p>
-    </div>${memoriesHtml()}`;
-    return;
-  }
-  const t = S.trip;
-  const now = today();
-  const toStart = daysBetween(now, t.startDate);
-  const totalDays = daysBetween(t.startDate, t.endDate);
-  const started = toStart <= 0;
-  const ended = daysBetween(now, t.endDate) < 0;
-
-  let heroInner = '';
-  if (ended) {
-    heroInner = `
-      <div class="hero-kicker">Willkommen zurück</div>
-      <div class="hero-dest">${esc(t.destination)}</div>
-      <div class="hero-big">🏠</div>
-      <div class="hero-sub">Der Urlaub ist vorbei – schau ins Tagebuch für die Erinnerungen! 🌟</div>`;
-  } else if (started) {
-    const dayOn = -toStart + 1;
-    const toEnd = daysBetween(now, t.endDate);
-    const progress = Math.min(100, Math.round((dayOn / Math.max(1, totalDays)) * 100));
-    heroInner = `
-      <div class="hero-kicker">Mitten im Urlaub</div>
-      <div class="hero-dest">${esc(t.destination)}</div>
-      <div class="hero-big">Tag ${dayOn}</div>
-      <div class="hero-sub">${toEnd <= 1 ? 'Letzter Urlaubstag – genieß ihn! 😢' : `Noch ${toEnd} Tage bis zur Rückkehr`}</div>
-      <div class="pbar-wrap"><div class="pbar" style="width:${progress}%"></div></div>`;
-  } else {
-    heroInner = `
-      <div class="hero-kicker">Countdown läuft</div>
-      <div class="hero-dest">${esc(t.destination)}</div>
-      <div class="cd-units">
-        <div class="cd-unit"><div class="cd-val" id="cd-d">–</div><div class="cd-key">Tage</div></div>
-        <div class="cd-unit"><div class="cd-val" id="cd-h">–</div><div class="cd-key">Std</div></div>
-        <div class="cd-unit"><div class="cd-val" id="cd-m">–</div><div class="cd-key">Min</div></div>
-        <div class="cd-unit"><div class="cd-val" id="cd-s">–</div><div class="cd-key">Sek</div></div>
-      </div>
-      <div class="hero-sub" id="cd-sub"></div>`;
-  }
-
-  const packTotal = S.packing.length;
-  const packDone = S.packing.filter(i => i.packed).length;
-  const spent = S.expenses.filter(e => !e.transfer).reduce((s, e) => s + +e.amount, 0);
-  const diaryFilled = tripDays().filter(d => hasEntry(S.diary[d])).length;
-
-  el.innerHTML = `
-    <div class="hero">
-      <span class="hero-deco">${started && !ended ? '🌊' : ended ? '📸' : '✈️'}</span>
-      ${heroInner}
-    </div>
-
-    <div class="bpass">
-      <div class="bpass-top">
-        <div class="bpass-route">
-          <div class="bpass-pt"><div class="bpass-lbl">Von</div><div class="bpass-city">Zuhause</div></div>
-          <div class="bpass-line">✈️</div>
-          <div class="bpass-pt" style="text-align:right"><div class="bpass-lbl">Nach</div><div class="bpass-city">${esc(t.destination)}</div></div>
-        </div>
-      </div>
-      <div class="bpass-mid"></div>
-      <div class="bpass-bottom">
-        <div class="bpass-cell"><div class="bc-v">${fmtDate(t.startDate)}</div><div class="bc-l">Abreise</div></div>
-        <div class="bpass-cell"><div class="bc-v">${fmtDate(t.endDate)}</div><div class="bc-l">Rückkehr</div></div>
-        <div class="bpass-cell"><div class="bc-v">${totalDays} Nächte</div><div class="bc-l">Dauer</div></div>
-        ${t.persons?.length ? `<div class="bpass-cell"><div class="bc-v">${t.persons.length} 👥</div><div class="bc-l">Reisende</div></div>` : ''}
-      </div>
-    </div>
-
-    <div class="cost-stats">
-      <div class="cs-box" style="cursor:pointer" onclick="go('pack')"><div class="cs-num">${packDone}/${packTotal}</div><div class="cs-lbl">🧳 Gepackt</div></div>
-      <div class="cs-box" style="cursor:pointer" onclick="go('kosten')"><div class="cs-num">${fmtEur(spent)}</div><div class="cs-lbl">💰 Ausgaben</div></div>
-      <div class="cs-box" style="cursor:pointer" onclick="go('diary')"><div class="cs-num">${diaryFilled}/${totalDays + 1}</div><div class="cs-lbl">📔 Tagebuch</div></div>
-    </div>
-
-    ${syncCardHtml()}
-
-    ${ended ? `<button class="btn btn-primary btn-full" style="margin-bottom:10px" onclick="archiveTrip()">🎞️ Reise als Erinnerung speichern</button>` : ''}
-
-    <div class="tool-row">
-      <button class="btn btn-ghost btn-sm" onclick="openTripSheet()">✏️ Bearbeiten</button>
-      <button class="btn btn-ghost btn-sm" onclick="exportData()">💾 Backup</button>
-      <button class="btn btn-ghost btn-sm" onclick="document.getElementById('importFile').click()">📥 Import</button>
-      <input type="file" id="importFile" accept=".json,application/json" style="display:none" onchange="importData(this)" />
-    </div>
-
-    ${memoriesHtml()}
-
-    <div style="text-align:center;margin-top:20px;font-size:12px;color:var(--text-3)">
-      ✈️ Fernweh v${APP_VERSION} · <a style="color:var(--sky-d);font-weight:700;cursor:pointer" onclick="openNews()">Was ist neu?</a>
-    </div>
-  `;
-
-  if (!started && !ended) {
-    const target = new Date(t.startDate + 'T00:00:00');
-    const tick = () => {
-      const diff = target - new Date();
-      if (diff <= 0) { clearInterval(cdTimer); renderReise(); return; }
-      const d = Math.floor(diff / 86400000);
-      const h = Math.floor(diff / 3600000) % 24;
-      const m = Math.floor(diff / 60000) % 60;
-      const s = Math.floor(diff / 1000) % 60;
-      const set = (id, v) => { const n = document.getElementById(id); if (n) n.textContent = v; };
-      set('cd-d', d); set('cd-h', String(h).padStart(2, '0')); set('cd-m', String(m).padStart(2, '0')); set('cd-s', String(s).padStart(2, '0'));
-      const sub = document.getElementById('cd-sub');
-      if (sub) sub.textContent = d === 0 ? 'Morgen geht es los! 🎉' : `bis zum Urlaub in ${t.destination}`;
-    };
-    tick();
-    cdTimer = setInterval(tick, 1000);
-  }
-}
-
-// ═══ Erinnerungen (abgeschlossene Reisen) ═══
-function archiveTrip() {
-  if (!S.trip) return;
-  if (!confirm('Reise ins Erinnerungs-Album verschieben?\nTagebuch, Fotos, Route und Kosten bleiben dort für immer ansehbar – danach kannst du eine neue Reise anlegen.')) return;
-  S.archive = S.archive || [];
-  S.archive.unshift({ id: uid(), trip: S.trip, budget: S.budget, expenses: S.expenses, diary: S.diary, steps: S.steps, savedAt: Date.now() });
-  S.trip = null; S.budget = 0; S.expenses = []; S.diary = {}; S.steps = [];
-  S.packing.forEach(i => { i.packed = false; });
-  save();
-  renderReise();
-}
-
-function memoriesHtml() {
-  const arch = S.archive || [];
-  if (!arch.length) return '';
-  return `<div class="section-label" style="margin-top:18px">🎞️ Erinnerungen</div>` + arch.map(a => {
-    const days = daysBetween(a.trip.startDate, a.trip.endDate) + 1;
-    const photos = Object.values(a.diary || {}).reduce((n, e) => n + (e.photos?.length || 0), 0);
-    return `<div class="card" style="display:flex;align-items:center;gap:13px;cursor:pointer;padding:14px 16px;margin-bottom:9px" onclick="openMemory('${a.id}')">
-      <div style="font-size:30px">📸</div>
-      <div style="flex:1;min-width:0">
-        <div style="font-weight:800;font-size:15px">${esc(a.trip.destination)}</div>
-        <div style="font-size:12px;color:var(--text-2)">${fmtDate(a.trip.startDate)} – ${fmtDate(a.trip.endDate)} · ${days} Tage${photos ? ' · ' + photos + ' Fotos' : ''}</div>
-      </div>
-      <span style="font-size:12px;color:var(--text-3)">▶</span>
-    </div>`;
-  }).join('');
-}
-
-function openMemory(id) {
-  const a = (S.archive || []).find(x => x.id === id);
-  if (!a) return;
-  const t = a.trip;
-  const days = daysBetween(t.startDate, t.endDate) + 1;
-  const steps = (a.steps || []).slice().sort((x, y) => (x.date || '').localeCompare(y.date || ''));
-  const km = routeKm(steps);
-  const spent = (a.expenses || []).filter(e => !e.transfer).reduce((s, e) => s + +e.amount, 0);
-  const allPhotos = [];
-  Object.keys(a.diary || {}).sort().forEach(d => (a.diary[d].photos || []).forEach(p => allPhotos.push(p)));
-  const diaryDays = Object.keys(a.diary || {}).sort().filter(d => {
-    const e = a.diary[d];
-    return e.weather || e.mood || e.activities || e.food || e.highlight || e.photos?.length;
-  });
-
-  let html = `
-    <div class="sheet-hd">
-      <span class="sheet-title">📸 ${esc(t.destination)}</span>
-      <button class="close-btn" onclick="closeSheet('memSheet')">✕</button>
-    </div>
-    <div class="hero" style="padding:20px;margin-bottom:12px">
-      <div class="hero-kicker">Erinnerung</div>
-      <div class="hero-dest" style="font-size:24px">${esc(t.name)}</div>
-      <div class="hero-sub" style="text-align:left;margin-top:4px">${fmtDate(t.startDate)} – ${fmtDate(t.endDate)}</div>
-    </div>
-    <div class="cost-stats" style="grid-template-columns:repeat(4,1fr)">
-      <div class="cs-box"><div class="cs-num">${days}</div><div class="cs-lbl">Tage</div></div>
-      <div class="cs-box"><div class="cs-num">${steps.length}</div><div class="cs-lbl">Orte</div></div>
-      <div class="cs-box"><div class="cs-num">${km}</div><div class="cs-lbl">km</div></div>
-      <div class="cs-box"><div class="cs-num">${fmtEur(spent)}</div><div class="cs-lbl">Kosten</div></div>
-    </div>`;
-
-  if (allPhotos.length) {
-    html += `<div class="section-label">📷 Alle Fotos</div>
-      <div class="photo-grid" style="margin-bottom:14px">${allPhotos.map(p => memPhotoCell(p)).join('')}</div>`;
-  }
-  if (steps.length) {
-    html += `<div class="section-label">🗺️ Route</div>` + steps.map((s, i) =>
-      `<div class="step-item" style="cursor:default"><div class="step-num">${i + 1}</div>
-        <div style="flex:1;min-width:0"><div class="step-name">${esc(s.name)}</div><div class="step-meta">${s.date ? fmtDate(s.date) : ''}${s.note ? ' · ' + esc(s.note) : ''}</div></div>
-      </div>`).join('');
-  }
-  if (diaryDays.length) {
-    html += `<div class="section-label">📔 Tagebuch</div>` + diaryDays.map(d => {
-      const e = a.diary[d];
-      return `<div class="card" style="padding:14px 16px">
-        <div style="font-weight:800;font-size:13.5px;margin-bottom:5px">${e.weather || ''} ${e.mood || ''} ${fmtLong(d)}</div>
-        ${e.activities ? `<div style="font-size:13px;margin-bottom:4px">🎯 ${esc(e.activities)}</div>` : ''}
-        ${e.food ? `<div style="font-size:13px;margin-bottom:4px">🍽️ ${esc(e.food)}</div>` : ''}
-        ${e.highlight ? `<div style="font-size:13px;color:var(--sky-d);font-weight:700">✨ ${esc(e.highlight)}</div>` : ''}
-        ${e.photos?.length ? `<div class="photo-grid" style="margin-top:8px">${e.photos.map(p => memPhotoCell(p)).join('')}</div>` : ''}
-      </div>`;
-    }).join('');
-  }
-  html += `<button class="btn btn-danger btn-full" style="margin-top:14px" onclick="deleteMemory('${a.id}')">🗑 Erinnerung löschen</button>`;
-  document.getElementById('memBody').innerHTML = html;
-  openSheet('memSheet');
-}
-
-function memPhotoCell(p) {
-  if (PC[p.id]) return `<div class="photo-cell"><img loading="lazy" src="${PC[p.id]}" alt="" onclick="openLightboxP('${p.id}')" /></div>`;
-  fetchPhoto(p);
-  return `<div class="photo-cell photo-ph" data-pid="${p.id}" style="display:flex;align-items:center;justify-content:center;background:var(--bg);font-size:22px">⏳</div>`;
-}
-
-function deleteMemory(id) {
-  if (!confirm('Diese Erinnerung endgültig löschen?')) return;
-  S.archive = (S.archive || []).filter(a => a.id !== id);
-  save();
-  closeSheet('memSheet');
-  renderReise();
-}
-
-let tempPersons = [];
-function openTripSheet() {
-  const t = S.trip || {};
-  document.getElementById('ts-name').value = t.name || '';
-  document.getElementById('ts-dest').value = t.destination || '';
-  document.getElementById('ts-start').value = t.startDate || '';
-  document.getElementById('ts-end').value = t.endDate || '';
-  tempPersons = [...(t.persons || [])];
-  renderTempChips();
-  openSheet('tripSheet');
-}
-function renderTempChips() {
-  document.getElementById('ts-chips').innerHTML = tempPersons.map((p, i) =>
-    `<span class="chip">${esc(p)}<span class="x" onclick="removeP(${i})">✕</span></span>`).join('');
-}
-function addP() {
-  const inp = document.getElementById('ts-person');
-  const v = inp.value.trim();
-  if (!v) return;
-  tempPersons.push(v); inp.value = '';
-  renderTempChips(); inp.focus();
-}
-function removeP(i) { tempPersons.splice(i, 1); renderTempChips(); }
-function saveTrip() {
-  const name = document.getElementById('ts-name').value.trim();
-  const dest = document.getElementById('ts-dest').value.trim();
-  const start = document.getElementById('ts-start').value;
-  const end = document.getElementById('ts-end').value;
-  if (!dest || !start || !end) { alert('Bitte Reiseziel und Daten eingeben.'); return; }
-  if (end < start) { alert('Rückkehr darf nicht vor Abreise liegen.'); return; }
-  S.trip = { name: name || dest, destination: dest, startDate: start, endDate: end, persons: [...tempPersons] };
-  save(); closeSheet('tripSheet'); renderReise();
-}
-
-// ═══ Backup / Restore ═══
-function exportData() {
-  // Fotos (PC) müssen mit ins Backup – in S stehen nur Referenzen
-  const payload = { app: 'fernweh-backup', version: 2, data: S, photos: PC };
-  const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = 'fernweh-backup-' + today() + '.json';
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-}
-function importData(input) {
-  const file = input.files[0];
-  if (!file) return;
-  const r = new FileReader();
-  r.onload = () => {
-    try {
-      const d = JSON.parse(r.result);
-      if (typeof d !== 'object' || d === null) throw 0;
-      const isNew = d.app === 'fernweh-backup' && d.data;
-      if (!isNew && !('trip' in d)) throw 0;
-      if (!confirm('Backup importieren? Aktuelle Daten werden ersetzt.')) return;
-      S = Object.assign({ trip: null, budget: 0, packing: [], expenses: [], diary: {}, steps: [], archive: [] }, isNew ? d.data : d);
-      if (isNew && d.photos) { PC = Object.assign({}, PC, d.photos); savePC(); }
-      migratePhotos(); save(); render();
-    } catch { alert('Ungültige Backup-Datei.'); }
-  };
-  r.readAsText(file);
-  input.value = '';
-}
-
-// ═══ TAB 2: PACKLISTE ═══
-const CAT_ICONS = { Kleidung: '👕', Hygiene: '🧴', Dokumente: '📄', Technik: '💻', Medizin: '💊', Unterhaltung: '🎮', Sonstiges: '📦' };
-const PACK_TEMPLATES = {
-  '🏖️ Strand': [
-    ['Badehose / Bikini', 2, 'Kleidung'], ['Strandtuch', 1, 'Kleidung'], ['Flip-Flops', 1, 'Kleidung'],
-    ['Sonnencreme', 1, 'Hygiene'], ['After-Sun', 1, 'Hygiene'], ['Sonnenbrille', 1, 'Sonstiges'],
-    ['Sonnenhut', 1, 'Kleidung'], ['Strandtasche', 1, 'Sonstiges'], ['Buch / E-Reader', 1, 'Unterhaltung']
-  ],
-  '🏙️ Städtetrip': [
-    ['Bequeme Schuhe', 1, 'Kleidung'], ['Tagesrucksack', 1, 'Sonstiges'], ['Powerbank', 1, 'Technik'],
-    ['Stadtplan / Offline-Karten', 1, 'Technik'], ['Regenjacke', 1, 'Kleidung'], ['Kamera', 1, 'Technik'],
-    ['Trinkflasche', 1, 'Sonstiges']
-  ],
-  '🚗 Roadtrip': [
-    ['Führerschein', 1, 'Dokumente'], ['Fahrzeugschein', 1, 'Dokumente'], ['Handyhalterung', 1, 'Technik'],
-    ['Ladekabel fürs Auto', 1, 'Technik'], ['Snacks', 1, 'Sonstiges'], ['Kühlbox', 1, 'Sonstiges'],
-    ['Playlist / Hörbücher', 1, 'Unterhaltung'], ['Warnweste', 1, 'Sonstiges']
-  ],
-  '⛷️ Winter': [
-    ['Skijacke', 1, 'Kleidung'], ['Skihose', 1, 'Kleidung'], ['Thermounterwäsche', 3, 'Kleidung'],
-    ['Handschuhe', 1, 'Kleidung'], ['Mütze', 1, 'Kleidung'], ['Skibrille', 1, 'Sonstiges'],
-    ['Skisocken', 3, 'Kleidung'], ['Lippenbalsam', 1, 'Hygiene'], ['Sonnencreme', 1, 'Hygiene']
-  ],
-  '📋 Basics': [
-    ['Reisepass / Ausweis', 1, 'Dokumente'], ['Buchungsunterlagen', 1, 'Dokumente'], ['Krankenkassenkarte', 1, 'Dokumente'],
-    ['Ladekabel', 1, 'Technik'], ['Kopfhörer', 1, 'Technik'], ['Zahnbürste & Zahnpasta', 1, 'Hygiene'],
-    ['Deo', 1, 'Hygiene'], ['Duschgel & Shampoo', 1, 'Hygiene'], ['Reiseapotheke', 1, 'Medizin'],
-    ['Unterwäsche', 5, 'Kleidung'], ['Socken', 5, 'Kleidung'], ['T-Shirts', 5, 'Kleidung']
-  ]
-};
-
-function renderPack() {
-  const el = document.getElementById('v-pack');
-  const items = S.packing;
-
-  const tplHtml = `<div class="tpl-row">${Object.keys(PACK_TEMPLATES).map(k =>
-    `<button class="tpl-btn" onclick="applyTemplate('${k.replace(/'/g, "\\'")}')">${k} +</button>`).join('')}</div>`;
-
-  if (!items.length) {
-    el.innerHTML = `<div class="page-title">Packliste 🧳</div>
-      ${tplHtml}
-      <div class="empty"><span class="ei">🧳</span><div class="et">Packliste ist leer</div><p>Nutze eine Vorlage oben oder<br>tippe auf <b>+</b> für eigene Artikel.</p></div>`;
-    return;
-  }
-  const packed = items.filter(i => i.packed).length;
-  const pct = Math.round((packed / items.length) * 100);
-  const byCat = {};
-  items.forEach(i => { (byCat[i.category] = byCat[i.category] || []).push(i); });
-
-  let html = `<div class="page-title">Packliste 🧳<span class="pt-sub">${pct} %</span></div>
-    ${tplHtml}
-    <div class="pack-stat">
-      <div class="pbar-wrap" style="flex:1"><div class="pbar" style="width:${pct}%;background:${pct === 100 ? 'var(--green)' : 'var(--sky)'}"></div></div>
-      <span class="nums">${packed}/${items.length} ${pct === 100 ? '🎉' : 'gepackt'}</span>
-    </div>`;
-  for (const [cat, list] of Object.entries(byCat)) {
-    const done = list.filter(i => i.packed).length;
-    html += `<div>
-      <div class="cat-hd">${CAT_ICONS[cat] || '📦'} ${esc(cat)} <span style="color:var(--text-3);font-weight:600">(${done}/${list.length})</span></div>
-      ${list.map(i => `
-        <div class="pack-item${i.packed ? ' done' : ''}" onclick="togglePack('${i.id}')">
-          <div class="pi-check">✓</div>
-          <span class="pi-name">${esc(i.name)}</span>
-          ${i.qty > 1 ? `<span class="pi-qty">×${i.qty}</span>` : ''}
-          <span class="pi-del" onclick="event.stopPropagation();deletePack('${i.id}')">🗑</span>
-        </div>`).join('')}
-    </div>`;
-  }
-  el.innerHTML = html;
-}
-
-function applyTemplate(key) {
-  const tpl = PACK_TEMPLATES[key];
-  if (!tpl) return;
-  const existing = new Set(S.packing.map(i => i.name.toLowerCase()));
-  let added = 0;
-  tpl.forEach(([name, qty, cat]) => {
-    if (existing.has(name.toLowerCase())) return;
-    S.packing.push({ id: uid(), name, qty, category: cat, packed: false });
-    added++;
-  });
-  save(); renderPack();
-  if (!added) alert('Alle Artikel dieser Vorlage sind schon auf der Liste.');
-}
-
-function togglePack(id) {
-  const item = S.packing.find(i => i.id === id);
-  if (!item) return;
-  const wasComplete = S.packing.every(i => i.packed);
-  item.packed = !item.packed;
-  save(); renderPack();
-  if (!wasComplete && item.packed && S.packing.every(i => i.packed)) confetti();
-}
-function deletePack(id) { S.packing = S.packing.filter(i => i.id !== id); save(); renderPack(); }
-function resetPackForm() { document.getElementById('pi-name').value = ''; document.getElementById('pi-qty').value = '1'; }
-function savePack() {
-  const name = document.getElementById('pi-name').value.trim();
-  if (!name) { alert('Bitte Artikelname eingeben.'); return; }
-  S.packing.push({ id: uid(), name, qty: parseInt(document.getElementById('pi-qty').value) || 1, category: document.getElementById('pi-cat').value, packed: false });
-  save(); closeSheet('packSheet'); renderPack();
-}
-
-function confetti() {
-  const emo = ['🎉', '🎊', '🧳', '☀️', '🏖️', '✨'];
-  for (let i = 0; i < 36; i++) {
-    const s = document.createElement('span');
-    s.className = 'confetti';
-    s.textContent = emo[Math.floor(Math.random() * emo.length)];
-    s.style.left = Math.random() * 100 + 'vw';
-    s.style.animationDuration = (2.2 + Math.random() * 1.6) + 's';
-    s.style.animationDelay = (Math.random() * .5) + 's';
-    document.body.appendChild(s);
-    setTimeout(() => s.remove(), 4600);
-  }
-}
-
-// ═══ TAB 3: KOSTEN ═══
-const EXP_ICONS = { 'Essen & Trinken': '🍽️', Transport: '🚗', Unterkunft: '🏨', Aktivitäten: '🎡', Einkaufen: '🛍️', Sonstiges: '📦', Ausgleich: '🤝' };
-
-function renderKosten() {
-  const el = document.getElementById('v-kosten');
-  const exps = S.expenses;
-  const spends = exps.filter(e => !e.transfer);
-  const persons = S.trip?.persons || [];
-  const total = spends.reduce((s, e) => s + +e.amount, 0);
-  const perPerson = persons.length ? total / persons.length : 0;
-  const settlements = calcSettlements();
-
-  let html = `<div class="page-title">Kosten 💰</div>
-  <button class="btn btn-primary" style="width:100%;margin-bottom:12px" onclick="fabAction()">＋ Neue Ausgabe eintragen</button>`;
-
-  // Budget
-  if (S.budget > 0) {
-    const pct = Math.min(100, Math.round((total / S.budget) * 100));
-    const over = total > S.budget;
-    const barColor = over ? 'var(--rose)' : pct > 80 ? 'var(--amber)' : 'var(--green)';
-    html += `<div class="budget-card">
-      <div class="budget-top">
-        <span class="budget-title">🎯 Budget</span>
-        <span class="budget-nums">${fmtEur(total)} / ${fmtEur(S.budget)} <button class="budget-edit" onclick="openBudgetSheet()">✏️</button></span>
-      </div>
-      <div class="pbar-wrap"><div class="pbar" style="width:${pct}%;background:${barColor}"></div></div>
-      <div style="font-size:12px;font-weight:700;color:#92400e;margin-top:6px">${over ? '⚠️ ' + fmtEur(total - S.budget) + ' über Budget' : 'Noch ' + fmtEur(S.budget - total) + ' übrig'}</div>
-    </div>`;
-  } else {
-    html += `<button class="btn btn-ghost btn-sm" style="margin-bottom:12px" onclick="openBudgetSheet()">🎯 Budget festlegen</button>`;
-  }
-
-  html += `<div class="cost-stats">
-    <div class="cs-box"><div class="cs-num">${fmtEur(total)}</div><div class="cs-lbl">Gesamt</div></div>
-    <div class="cs-box"><div class="cs-num">${spends.length}</div><div class="cs-lbl">Ausgaben</div></div>
-    <div class="cs-box"><div class="cs-num">${persons.length ? fmtEur(perPerson) : '–'}</div><div class="cs-lbl">Pro Person</div></div>
-  </div>`;
-
-  if (settlements.length) {
-    html += `<div class="card" style="padding:14px">
-      <div class="card-hd" style="margin-bottom:8px"><span class="card-title">💸 Wer schuldet wem?</span></div>
-      ${settlements.map((s, i) => `<div class="settle-card" style="box-shadow:none;background:var(--bg)">
-        <span>${esc(s.from)}</span><span class="settle-arrow">→</span><span>${esc(s.to)}</span>
-        <span class="settle-amt">${fmtEur(s.amount)}</span>
-        <button class="settle-ok" title="Als beglichen markieren" onclick="settleUp(${i})">✓</button>
-      </div>`).join('')}
-      <div style="font-size:11.5px;color:var(--text-3);margin-top:4px">Tippe auf ✓, sobald der Betrag zurückgezahlt wurde.</div>
-    </div>`;
-  } else if (persons.length >= 2 && exps.length) {
-    html += `<div class="card" style="padding:14px;text-align:center">
-      <div style="font-size:15px;font-weight:800;color:var(--green)">✅ Alles ausgeglichen!</div>
-      <div style="font-size:12.5px;color:var(--text-2);margin-top:2px">Niemand schuldet niemandem etwas.</div>
-    </div>`;
-  }
-
-  // Per-person balances
-  if (persons.length >= 2 && exps.length) {
-    const bal = calcBalances();
-    html += `<div class="card" style="padding:14px 16px">
-      <div class="card-hd" style="margin-bottom:4px"><span class="card-title">👥 Pro Person</span></div>
-      ${persons.map(p => {
-      const b = bal[p] || { paid: 0, share: 0 };
-      let diff = b.paid - b.share;
-      if (Math.abs(diff) < 0.015) diff = 0;
-      const cls = diff > 0 ? 'pos' : diff < 0 ? 'neg' : 'zero';
-      const sign = diff > 0 ? '+' : '';
-      return `<div class="person-row">
-        <div class="pr-ava">${esc(p.slice(0, 2).toUpperCase())}</div>
-        <div class="pr-info"><div class="pr-name">${esc(p)}</div><div class="pr-sub">${fmtEur(b.paid)} gezahlt · Anteil ${fmtEur(b.share)}</div></div>
-        <div class="pr-bal ${cls}">${sign}${fmtEur(diff)}</div>
-      </div>`;
-    }).join('')}
-    </div>`;
-  }
-
-  // Category breakdown
-  if (spends.length) {
-    const byCat = {};
-    spends.forEach(e => { byCat[e.category] = (byCat[e.category] || 0) + +e.amount; });
-    const sorted = Object.entries(byCat).sort((a, b) => b[1] - a[1]);
-    const max = sorted[0][1];
-    html += `<div class="card" style="padding:14px 16px">
-      <div class="card-hd" style="margin-bottom:6px"><span class="card-title">📊 Nach Kategorie</span></div>
-      ${sorted.map(([cat, sum]) => `<div class="catbar-row">
-        <span class="catbar-ico">${EXP_ICONS[cat] || '💶'}</span>
-        <div class="catbar-mid">
-          <div class="catbar-name"><span>${esc(cat)}</span><span>${fmtEur(sum)}</span></div>
-          <div class="pbar-wrap" style="height:6px"><div class="pbar" style="width:${Math.round((sum / max) * 100)}%;background:var(--sky)"></div></div>
-        </div>
-      </div>`).join('')}
-    </div>`;
-  }
-
-  if (!exps.length) {
-    html += `<div class="empty" style="padding-top:20px"><span class="ei">💰</span><p>Noch keine Ausgaben.<br>Tippe auf <b>+</b> zum Eintragen.</p></div>`;
-  } else {
-    html += `<div class="section-label">Alle Ausgaben</div>`;
-    html += exps.slice().reverse().map(e => {
-      const ds = e.date ? new Date(e.date + 'T12:00:00').toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' }) : '';
-      const split = (e.splitWith || []).join(', ') || 'alle';
-      const payer = e.paidBy === JOINT ? JOINT_LABEL : esc(e.paidBy);
-      return `<div class="exp-item${e.transfer ? ' transfer' : ''}"${e.transfer ? '' : ` onclick="editExp('${e.id}')" style="cursor:pointer"`}>
-        <div class="exp-ava">${EXP_ICONS[e.category] || '💶'}</div>
-        <div class="exp-info">
-          <div class="exp-desc">${esc(e.desc)}</div>
-          <div class="exp-meta">${e.transfer ? 'Ausgleichszahlung' : payer}${ds ? ' · ' + ds : ''}${e.transfer ? '' : ' · ' + esc(e.category)}</div>
-          ${e.transfer || e.paidBy === JOINT ? '' : `<div class="exp-meta">Aufgeteilt: ${esc(split)}</div>`}
-        </div>
-        <div class="exp-right">
-          <span class="exp-amt">${fmtEur(+e.amount)}</span>
-          <span class="exp-del" onclick="event.stopPropagation();deleteExp('${e.id}')">🗑</span>
-        </div>
-      </div>`;
-    }).join('');
-  }
-  el.innerHTML = html;
-}
-
-function calcBalances() {
-  const persons = S.trip?.persons || [];
-  const bal = {};
-  persons.forEach(p => (bal[p] = { paid: 0, share: 0 }));
-  S.expenses.forEach(e => {
-    if (e.paidBy === JOINT) return; // Gemeinsame Kasse: niemand schuldet niemandem etwas
-    const split = e.splitWith?.length ? e.splitWith : persons;
-    const share = +e.amount / split.length;
-    if (bal[e.paidBy]) bal[e.paidBy].paid += +e.amount;
-    split.forEach(p => { if (bal[p]) bal[p].share += share; });
-  });
-  return bal;
-}
-
-function calcSettlements() {
-  const persons = S.trip?.persons || [];
-  if (persons.length < 2) return [];
-  const bals = calcBalances();
-  const cred = [], debt = [];
-  persons.forEach(p => {
-    const b = bals[p].paid - bals[p].share;
-    if (b > 0.005) cred.push([p, b]);
-    else if (b < -0.005) debt.push([p, -b]);
-  });
-  const txns = [];
-  let ci = 0, di = 0;
-  while (ci < cred.length && di < debt.length) {
-    const amt = Math.min(cred[ci][1], debt[di][1]);
-    txns.push({ from: debt[di][0], to: cred[ci][0], amount: Math.round(amt * 100) / 100 });
-    cred[ci][1] -= amt; debt[di][1] -= amt;
-    if (cred[ci][1] < 0.005) ci++;
-    if (debt[di][1] < 0.005) di++;
-  }
-  return txns;
-}
-
-function openBudgetSheet() {
-  document.getElementById('bu-amt').value = S.budget || '';
-  openSheet('budgetSheet');
-}
-function saveBudget() {
-  S.budget = Math.max(0, parseFloat(document.getElementById('bu-amt').value) || 0);
-  save(); closeSheet('budgetSheet'); renderKosten();
-}
-
-let editingExpId = null;
-let expPersons = [], expPayer = -1, expSplit = new Set();
-const JOINT = '__gemeinsam__';
-const JOINT_LABEL = '👫 Gemeinsame Kasse';
-
-function pInitials(p) { return p.trim().slice(0, 2).toUpperCase(); }
-function renderPayerChips() {
-  const jointIdx = expPersons.length;
-  document.getElementById('ex-paid').innerHTML = expPersons.map((p, i) =>
-    `<button type="button" class="psel-chip${expPayer === i ? ' sel' : ''}" onclick="setPayer(${i})"><span class="pa">${esc(pInitials(p))}</span>${esc(p)}${expPayer === i ? ' ✓' : ''}</button>`).join('')
-    + `<button type="button" class="psel-chip${expPayer === jointIdx ? ' sel' : ''}" onclick="setPayer(${jointIdx})">${JOINT_LABEL}${expPayer === jointIdx ? ' ✓' : ''}</button>`
-    + `<div style="width:100%;font-size:11.5px;color:var(--text-3);margin-top:2px">Gemeinsame Kasse = vom gemeinsamen Konto bezahlt, niemand schuldet niemandem etwas.</div>`;
-}
-function renderSplitChips() {
-  document.getElementById('ex-split').innerHTML = expPersons.map((p, i) =>
-    `<button type="button" class="psel-chip${expSplit.has(i) ? ' sel' : ''}" onclick="toggleSplit(${i})"><span class="pa">${esc(pInitials(p))}</span>${esc(p)}${expSplit.has(i) ? ' ✓' : ''}</button>`).join('')
-    + `<button type="button" class="psel-chip${expSplit.size === expPersons.length ? ' sel' : ''}" onclick="splitAll()">👥 Alle</button>`;
-}
-function setPayer(i) { expPayer = i; renderPayerChips(); }
-function toggleSplit(i) { expSplit.has(i) ? expSplit.delete(i) : expSplit.add(i); renderSplitChips(); }
-function splitAll() {
-  if (expSplit.size === expPersons.length) expSplit.clear();
-  else expPersons.forEach((_, i) => expSplit.add(i));
-  renderSplitChips();
-}
-
-function resetExpForm(exp) {
-  expPersons = S.trip?.persons || [];
-  editingExpId = exp ? exp.id : null;
-  document.getElementById('ex-title').textContent = exp ? 'Ausgabe bearbeiten ✏️' : 'Ausgabe eintragen 💶';
-  document.getElementById('ex-desc').value = exp ? exp.desc : '';
-  document.getElementById('ex-amt').value = exp ? exp.amount : '';
-  document.getElementById('ex-date').value = exp?.date || today();
-  expPayer = exp ? (exp.paidBy === JOINT ? expPersons.length : expPersons.indexOf(exp.paidBy)) : -1;
-  const splitNames = exp ? (exp.splitWith?.length ? exp.splitWith : expPersons) : expPersons;
-  expSplit = new Set(expPersons.map((p, i) => splitNames.includes(p) ? i : -1).filter(i => i >= 0));
-  renderPayerChips();
-  renderSplitChips();
-  document.getElementById('ex-cat').value = exp?.category && EXP_ICONS[exp.category] ? exp.category : 'Essen & Trinken';
-}
-function editExp(id) {
-  const exp = S.expenses.find(e => e.id === id);
-  if (!exp || exp.transfer) return;
-  resetExpForm(exp);
-  openSheet('expSheet');
-}
-function saveExp() {
-  const desc = document.getElementById('ex-desc').value.trim();
-  const amount = parseFloat(document.getElementById('ex-amt').value);
-  if (!desc || isNaN(amount) || amount <= 0) { alert('Bitte Beschreibung und Betrag eingeben.'); return; }
-  if (expPayer < 0) { alert('Bitte antippen, wer bezahlt hat. 💳'); return; }
-  if (!expSplit.size) { alert('Bitte auswählen, für wen die Ausgabe war. 🤝'); return; }
-  const splitWith = [...expSplit].sort().map(i => expPersons[i]);
-  const data = { desc, amount, date: document.getElementById('ex-date').value, paidBy: expPayer === expPersons.length ? JOINT : expPersons[expPayer], splitWith, category: document.getElementById('ex-cat').value };
-  if (editingExpId) {
-    const exp = S.expenses.find(e => e.id === editingExpId);
-    if (exp) Object.assign(exp, data);
-  } else {
-    S.expenses.push(Object.assign({ id: uid() }, data));
-  }
-  save(); closeSheet('expSheet'); renderKosten();
-}
-function settleUp(i) {
-  const s = calcSettlements()[i];
-  if (!s) return;
-  if (!confirm(`${s.from} hat ${fmtEur(s.amount)} an ${s.to} zurückgezahlt?`)) return;
-  S.expenses.push({ id: uid(), desc: `${s.from} → ${s.to}`, amount: s.amount, date: today(), paidBy: s.from, splitWith: [s.to], category: 'Ausgleich', transfer: true });
-  save(); renderKosten();
-}
-function deleteExp(id) {
-  if (!confirm('Ausgabe löschen?')) return;
-  S.expenses = S.expenses.filter(e => e.id !== id);
-  save(); renderKosten();
-}
-
-// ═══ TAB 4: TAGEBUCH ═══
-const WEATHERS = ['☀️', '⛅', '🌤️', '🌧️', '⛈️', '❄️'];
-const MOODS = ['🥳', '😃', '😊', '😐', '😔', '😴'];
-
-function hasEntry(e) {
-  return !!(e && (e.weather || e.mood || e.activities || e.food || e.highlight || e.photos?.length));
-}
-
-function renderDiary() {
-  const el = document.getElementById('v-diary');
-  if (!S.trip) {
-    el.innerHTML = `<div class="page-title">Tagebuch 📔</div><div class="empty"><span class="ei">📔</span><div class="et">Kein Urlaub geplant</div><p>Lege zuerst eine Reise<br>im Reise-Tab an.</p></div>`;
-    return;
-  }
-  const days = tripDays();
-  if (!days.length) {
-    el.innerHTML = `<div class="page-title">Tagebuch 📔</div><div class="empty"><span class="ei">📔</span><p>Keine Urlaubstage gefunden.</p></div>`;
-    return;
-  }
-  const now = today();
-  const filled = days.filter(d => hasEntry(S.diary[d])).length;
-  let html = `<div class="page-title">Tagebuch 📔<span class="pt-sub">${filled}/${days.length} Tage</span></div>`;
-
-  html += days.map((d, idx) => {
-    const entry = S.diary[d] || {};
-    const isToday = d === now;
-    const dt = new Date(d + 'T12:00:00');
-    const dayPlaces = (S.steps || []).filter(s => s.date === d).map(s => s.name).join(', ');
-    const preview = [dayPlaces ? '📍 ' + dayPlaces : '', entry.weather, entry.activities ? entry.activities.slice(0, 40) : ''].filter(Boolean).join(' ');
-
-    return `<div class="diary-card${isToday ? ' today open' : ''}" id="card-${d}">
-      <div class="diary-hd" onclick="toggleDay('${d}')">
-        <div class="dh-num"><b>${dt.getDate()}</b><span>${dt.toLocaleDateString('de-DE', { month: 'short' }).replace('.', '')}</span></div>
-        <div class="dh-left">
-          <div class="dh-date">Tag ${idx + 1}${isToday ? ' <span class="today-badge">Heute</span>' : ''}</div>
-          <div class="dh-preview">${esc(preview) || fmtLong(d)}</div>
-        </div>
-        <span class="dh-mood">${entry.mood || (hasEntry(entry) ? '✅' : '📔')}</span>
-        <span class="dh-caret">▼</span>
-      </div>
-      <div class="diary-body">
-        <div class="df">
-          <label class="label">🌤 Wetter</label>
-          <div class="weather-grid">${WEATHERS.map(w =>
-      `<button class="wopt${entry.weather === w ? ' sel' : ''}" onclick="setDF('${d}','weather','${w}')">${w}</button>`).join('')}
-          </div>
-        </div>
-        <div class="df">
-          <label class="label">😊 Stimmung</label>
-          <div class="mood-grid">${MOODS.map(m =>
-      `<button class="mopt${entry.mood === m ? ' sel' : ''}" onclick="setDF('${d}','mood','${m}')">${m}</button>`).join('')}
-          </div>
-        </div>
-        <div class="df">
-          <label class="label">🎯 Was haben wir gemacht?</label>
-          <textarea placeholder="Aktivitäten des Tages..." oninput="autoGrow(this);setDF('${d}','activities',this.value)">${esc(entry.activities)}</textarea>
-        </div>
-        <div class="df">
-          <label class="label">🍽️ Was haben wir gegessen?</label>
-          <textarea placeholder="Leckeres Essen & Restaurants..." oninput="autoGrow(this);setDF('${d}','food',this.value)">${esc(entry.food)}</textarea>
-        </div>
-        <div class="df">
-          <label class="label">✨ Highlight des Tages</label>
-          <input type="text" placeholder="Das Schönste heute war..." value="${esc(entry.highlight)}" oninput="setDF('${d}','highlight',this.value)" />
-        </div>
-        <div class="df">
-          <label class="label">📷 Fotos des Tages</label>
-          <div class="photo-grid" id="pg-${d}">${photoGridHtml(d)}</div>
-          <label class="file-btn">📷 Fotos hinzufügen<input type="file" accept="image/*" multiple style="display:none" onchange="addPhotos('${d}',this)" /></label>
-        </div>
-      </div>
-    </div>`;
-  }).join('');
-  el.innerHTML = html;
-  requestAnimationFrame(() => document.querySelectorAll('.diary-card.open').forEach(growAllIn));
-}
-
-function photoCell(d, p, i) {
-  if (PC[p.id]) {
-    return `<div class="photo-cell"><img loading="lazy" src="${PC[p.id]}" alt="" onclick="openLightboxP('${p.id}')" /><button class="photo-x" onclick="removePhoto('${d}',${i})">✕</button></div>`;
-  }
-  fetchPhoto(p);
-  return `<div class="photo-cell photo-ph" data-pid="${p.id}" data-day="${d}" style="display:flex;align-items:center;justify-content:center;background:var(--bg);font-size:22px">⏳</div>`;
-}
-function photoGridHtml(d) {
-  return (S.diary[d]?.photos || []).map((p, i) => photoCell(d, p, i)).join('');
-}
-
-function openLightboxP(pid) {
-  if (!PC[pid]) return;
-  document.getElementById('lightboxImg').src = PC[pid];
-  document.getElementById('lightbox').classList.add('open');
-}
-
-// Fehlende Fotos vom Sync-Speicher nachladen
-const photoFetching = new Set();
-async function fetchPhoto(p) {
-  if (!sync || !p.bin || PC[p.id] || photoFetching.has(p.id)) return;
-  photoFetching.add(p.id);
-  try {
-    const r = await fetch(SYNC_API + '/' + p.bin, { headers: { 'Security-key': sync.key } });
-    if (r.ok) {
-      const j = await r.json();
-      if (j && j.d) { PC[p.id] = j.d; savePC(); photoLoaded(p); }
-    }
-  } catch {}
-  photoFetching.delete(p.id);
-}
-function photoLoaded(p) {
-  document.querySelectorAll(`.photo-ph[data-pid="${p.id}"]`).forEach(el => {
-    const d = el.dataset.day;
-    if (d) {
-      const g = document.getElementById('pg-' + d);
-      if (g) { g.innerHTML = photoGridHtml(d); return; }
-    }
-    el.outerHTML = `<div class="photo-cell"><img src="${PC[p.id]}" alt="" onclick="openLightboxP('${p.id}')" /></div>`;
-  });
-}
-
-// Eigene Fotos hochladen, damit der Partner sie sehen kann (je Foto ein eigenes Bin)
-let uploadingPhotos = false;
-async function uploadPendingPhotos() {
-  if (!sync || uploadingPhotos) return;
-  uploadingPhotos = true;
-  let changed = false;
-  try {
-    const entries = [...Object.values(S.diary || {}), ...(S.archive || []).flatMap(a => Object.values(a.diary || {}))];
-    for (const e of entries) {
-      for (const p of (e.photos || [])) {
-        if (!p || p.bin || !PC[p.id]) continue;
-        const r = await fetch(SYNC_API, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Security-key': sync.key, 'Private': 'true' }, body: JSON.stringify({ d: PC[p.id] }) });
-        const j = await r.json().catch(() => null);
-        if (r.ok && j?.id) { p.bin = j.id; changed = true; }
-      }
-    }
-  } catch {}
-  uploadingPhotos = false;
-  if (changed) save();
-}
-
-function tripDays() {
-  if (!S.trip) return [];
-  const days = [];
-  const cur = new Date(S.trip.startDate + 'T12:00:00');
-  const end = new Date(S.trip.endDate + 'T12:00:00');
-  while (cur <= end) {
-    days.push(cur.toISOString().slice(0, 10));
-    cur.setDate(cur.getDate() + 1);
-  }
-  return days;
-}
-
-// iOS kennt kein field-sizing:content – Textfelder wachsen per JS mit
-function autoGrow(el) {
-  el.style.height = 'auto';
-  el.style.height = Math.max(92, el.scrollHeight) + 'px';
-}
-function growAllIn(card) {
-  card?.querySelectorAll('textarea').forEach(t => autoGrow(t));
-}
-function toggleDay(d) {
-  const card = document.getElementById('card-' + d);
-  if (!card) return;
-  card.classList.toggle('open');
-  if (card.classList.contains('open')) growAllIn(card);
-}
-
-function setDF(d, field, val) {
-  if (!S.diary[d]) S.diary[d] = {};
-  S.diary[d][field] = val;
-  save();
-  const entry = S.diary[d];
-  const card = document.getElementById('card-' + d);
-  if (card) {
-    const prev = card.querySelector('.dh-preview');
-    if (prev) {
-      const dayPlaces = (S.steps || []).filter(s => s.date === d).map(s => s.name).join(', ');
-      const p = [dayPlaces ? '📍 ' + dayPlaces : '', entry.weather, entry.activities ? entry.activities.slice(0, 40) : ''].filter(Boolean).join(' ');
-      prev.textContent = p || fmtLong(d);
-    }
-    const moodEl = card.querySelector('.dh-mood');
-    if (moodEl) moodEl.textContent = entry.mood || (hasEntry(entry) ? '✅' : '📔');
-    if (field === 'weather') card.querySelectorAll('.wopt').forEach(b => b.classList.toggle('sel', b.textContent.trim() === val));
-    if (field === 'mood') card.querySelectorAll('.mopt').forEach(b => b.classList.toggle('sel', b.textContent.trim() === val));
-  }
-}
-
-function addPhotos(d, input) {
-  const files = [...input.files];
-  input.value = '';
-  if (!files.length) return;
-  files.forEach(file => {
-    const imgEl = new Image();
-    const objUrl = URL.createObjectURL(file);
-    imgEl.onload = () => {
-      const MAX = 800;
-      let w = imgEl.width, h = imgEl.height;
-      if (w > MAX) { h = Math.round(h * MAX / w); w = MAX; }
-      const c = document.createElement('canvas');
-      c.width = w; c.height = h;
-      c.getContext('2d').drawImage(imgEl, 0, 0, w, h);
-      URL.revokeObjectURL(objUrl);
-      // Unter ~90 KB bleiben, damit jedes Foto in ein Sync-Paket passt
-      let q = 0.62, data = c.toDataURL('image/jpeg', q);
-      while (data.length > 90000 && q > 0.32) { q -= 0.1; data = c.toDataURL('image/jpeg', q); }
-      const id = 'p' + uid();
-      PC[id] = data;
-      savePC();
-      if (!S.diary[d]) S.diary[d] = {};
-      S.diary[d].photos = S.diary[d].photos || [];
-      S.diary[d].photos.push({ id, bin: null });
-      save();
-      const grid = document.getElementById('pg-' + d);
-      if (grid) grid.innerHTML = photoGridHtml(d);
-    };
-    imgEl.src = objUrl;
-  });
-}
-
-function removePhoto(d, i) {
-  const photos = S.diary[d]?.photos;
-  if (!photos) return;
-  const [p] = photos.splice(i, 1);
-  if (p) {
-    delete PC[p.id];
-    savePC();
-    if (p.bin && sync) fetch(SYNC_API + '/' + p.bin, { method: 'DELETE', headers: { 'Security-key': sync.key } }).catch(() => {});
-  }
-  save();
-  const grid = document.getElementById('pg-' + d);
-  if (grid) grid.innerHTML = photoGridHtml(d);
-}
-
-// ═══ LIVE-SYNC (gemeinsam planen) ═══
-const SYNC_KEY = 'urlaub-sync';
-const SYNC_API = 'https://extendsclass.com/api/json-storage/bin';
-let sync = null;            // { bin, key }
-let pushTimer = null;
-let applyingRemote = false;
-let syncBusy = false;
-
-function loadSyncCfg() { try { const d = localStorage.getItem(SYNC_KEY); if (d) sync = JSON.parse(d); } catch {} }
-function saveSyncCfg() { sync ? localStorage.setItem(SYNC_KEY, JSON.stringify(sync)) : localStorage.removeItem(SYNC_KEY); }
-function syncCode() { return sync ? sync.bin + '.' + sync.key : ''; }
-
-function setSyncStatus(st) {
-  const el = document.getElementById('syncDot');
-  if (!el) return;
-  el.textContent = st === 'ok' ? '🟢 Synchron' : st === 'sync' ? '🔄 Synchronisiere…' : '⚠️ Offline';
-}
-
-// Payload enthält nur Foto-Referenzen ({id, bin}), die Bilddaten liegen in eigenen Bins
-function syncPayload() {
-  return JSON.stringify(S);
-}
-function applyRemote(remote) {
-  applyingRemote = true;
-  // Eigene, noch nicht hochgeladene Fotos dürfen nicht verloren gehen
-  const localPending = {};
-  Object.entries(S.diary || {}).forEach(([d, e]) => {
-    (e.photos || []).forEach(p => {
-      if (p && typeof p === 'object' && !p.bin && PC[p.id]) (localPending[d] = localPending[d] || []).push(p);
-    });
-  });
-  S = Object.assign({ trip: null, budget: 0, packing: [], expenses: [], diary: {}, steps: [], archive: [] }, remote);
-  migratePhotos();
-  Object.entries(localPending).forEach(([d, list]) => {
-    S.diary[d] = S.diary[d] || {};
-    S.diary[d].photos = S.diary[d].photos || [];
-    list.forEach(p => { if (!S.diary[d].photos.some(q => q.id === p.id)) S.diary[d].photos.push(p); });
-  });
-  // Verwaiste Cache-Einträge aufräumen (z. B. vom Partner gelöschte Fotos)
-  const refIds = new Set();
-  const collect = e => (e?.photos || []).forEach(p => p?.id && refIds.add(p.id));
-  Object.values(S.diary || {}).forEach(collect);
-  (S.archive || []).forEach(a => Object.values(a.diary || {}).forEach(collect));
-  let purged = false;
-  Object.keys(PC).forEach(k => { if (!refIds.has(k)) { delete PC[k]; purged = true; } });
-  if (purged) savePC();
-  save();
-  applyingRemote = false;
-  render();
-  uploadPendingPhotos();
-}
-
-async function syncApi(method, body) {
-  const r = await fetch(SYNC_API + '/' + sync.bin, {
-    method,
-    headers: Object.assign({ 'Security-key': sync.key }, body ? { 'Content-Type': 'application/json' } : {}),
-    body
-  });
-  if (!r.ok) throw new Error('HTTP ' + r.status);
-  return r.json();
-}
-
-async function syncPush() {
-  if (!sync) return;
-  setSyncStatus('sync');
-  try {
-    await uploadPendingPhotos();
-    await syncApi('PUT', syncPayload());
-    setSyncStatus('ok');
-  }
-  catch { setSyncStatus('err'); }
-}
-
-async function syncPull() {
-  if (!sync || syncBusy) return;
-  syncBusy = true;
-  setSyncStatus('sync');
-  try {
-    const remote = await syncApi('GET');
-    if ((remote.updatedAt || 0) > (S.updatedAt || 0)) applyRemote(remote);
-    setSyncStatus('ok');
-  } catch { setSyncStatus('err'); }
-  syncBusy = false;
-}
-
-async function startSync() {
-  const key = [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(16).padStart(2, '0')).join('');
-  try {
-    const r = await fetch(SYNC_API, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Security-key': key, 'Private': 'true' },
-      body: syncPayload()
-    });
-    const j = await r.json();
-    if (!r.ok || !j.id) throw 0;
-    sync = { bin: j.id, key };
-    saveSyncCfg();
-    renderReise();
-    shareSync();
-  } catch {
-    alert('Sync konnte nicht gestartet werden. Bitte Internetverbindung prüfen und erneut versuchen.');
-  }
-}
-
-async function joinSync(code) {
-  code = (code || '').trim();
-  const m = code.match(/^([a-zA-Z0-9]+)\.([a-f0-9]+)$/);
-  if (!m) { alert('Ungültiger Code. Format: xxxxxxx.xxxxxxxxxxxx'); return; }
-  const prev = sync;
-  sync = { bin: m[1], key: m[2] };
-  try {
-    const remote = await syncApi('GET');
-    saveSyncCfg();
-    applyRemote(remote);
-    go('reise');
-    alert('Verbunden! Ihr plant jetzt gemeinsam. 🎉');
-  } catch {
-    sync = prev;
-    alert('Code nicht gefunden oder falsch geschrieben.');
-  }
-}
-
-function joinPrompt() {
-  const c = prompt('Sync-Code eingeben (z.B. aus dem geteilten Link hinter #join=):');
-  if (c) joinSync(c);
-}
-
-function stopSync() {
-  if (!confirm('Live-Sync beenden? Deine Daten bleiben auf diesem Handy erhalten.')) return;
-  sync = null;
-  saveSyncCfg();
-  renderReise();
-}
-
-async function shareSync() {
-  const url = location.origin + location.pathname + '#join=' + syncCode();
-  const text = 'Plane unseren Urlaub mit! 🏝️ Öffne den Link, dann teilen wir Packliste, Kosten & Tagebuch: ';
-  if (navigator.share) {
-    try { await navigator.share({ title: 'Urlaubsplaner', text, url }); return; } catch {}
-  }
-  try { await navigator.clipboard.writeText(text + url); alert('Link kopiert! Schick ihn deiner Freundin. 💌'); }
-  catch { prompt('Diesen Link teilen:', text + url); }
-}
-
-let syncDetailsOpen = false;
-function toggleSyncDetails() {
-  syncDetailsOpen = !syncDetailsOpen;
-  const d = document.getElementById('syncDetails');
-  const c = document.getElementById('syncCaret');
-  if (d) d.style.display = syncDetailsOpen ? 'block' : 'none';
-  if (c) c.style.transform = syncDetailsOpen ? 'rotate(180deg)' : '';
-}
-function syncCardHtml() {
-  if (sync) {
-    return `<div class="card" style="padding:11px 14px">
-      <div style="display:flex;align-items:center;gap:10px;cursor:pointer" onclick="toggleSyncDetails()">
-        <span style="font-size:19px">👫</span>
-        <div style="flex:1;min-width:0">
-          <div style="font-weight:800;font-size:13.5px">Gemeinsam planen</div>
-          <div id="syncDot" style="font-size:11.5px;font-weight:700;color:var(--text-2)">🟢 Synchron</div>
-        </div>
-        <button class="btn btn-primary btn-sm" onclick="event.stopPropagation();shareSync()">💌</button>
-        <span id="syncCaret" class="dh-caret" style="transition:transform .25s${syncDetailsOpen ? ';transform:rotate(180deg)' : ''}">▼</span>
-      </div>
-      <div id="syncDetails" style="display:${syncDetailsOpen ? 'block' : 'none'};margin-top:10px">
-        <p style="font-size:12px;color:var(--text-2);margin-bottom:8px">Reise, Route, Packliste, Kosten &amp; Tagebuch – inklusive Fotos – landen automatisch auf beiden Handys.</p>
-        <div style="font-size:12px;background:var(--bg);border-radius:8px;padding:7px 10px;margin-bottom:9px;word-break:break-all"><b>Code:</b> <span style="font-family:monospace">${esc(syncCode())}</span></div>
-        <div class="tool-row" style="margin-top:0">
-          <button class="btn btn-ghost btn-sm" onclick="syncPull()">🔄 Aktualisieren</button>
-          <button class="btn btn-danger btn-sm" onclick="stopSync()">Beenden</button>
-        </div>
-      </div>
-    </div>`;
-  }
-  return `<div class="card" style="padding:12px 14px">
-    <div style="display:flex;align-items:center;gap:10px">
-      <span style="font-size:19px">👫</span>
-      <div style="flex:1;min-width:0">
-        <div style="font-weight:800;font-size:13.5px">Gemeinsam planen</div>
-        <div style="font-size:11.5px;color:var(--text-2)">Alles live auf beiden Handys – ohne Konto</div>
-      </div>
-      <button class="btn btn-primary btn-sm" onclick="startSync()">🔗 Starten</button>
-      <button class="btn btn-ghost btn-sm" onclick="joinPrompt()">Code</button>
-    </div>
-  </div>`;
-}
-
-// ═══ Init ═══
-load();
-loadSyncCfg();
-render();
-
-// Beitritt über geteilten Link (#join=CODE)
-const joinMatch = location.hash.match(/#join=([a-zA-Z0-9.]+)/);
-if (joinMatch) {
-  history.replaceState(null, '', location.pathname + location.search);
-  if (confirm('Geteilte Reise laden? Deine aktuellen Daten auf diesem Gerät werden ersetzt.')) joinSync(joinMatch[1]);
-}
-
-// „Was ist neu?" einmalig nach jedem Update zeigen (nicht beim allerersten Start)
-if (localStorage.getItem('urlaub-seenver') !== APP_VERSION) {
-  if (S.trip || S.packing.length || Object.keys(S.diary).length) setTimeout(openNews, 600);
-  else localStorage.setItem('urlaub-seenver', APP_VERSION);
-}
-
-if (sync) syncPull();
-setInterval(() => { if (sync && document.visibilityState === 'visible') syncPull(); }, 45000);
-document.addEventListener('visibilitychange', () => { if (sync && document.visibilityState === 'visible') syncPull(); });
-window.addEventListener('online', () => { if (sync) { syncPull(); syncPush(); } });
-window.addEventListener('offline', () => setSyncStatus('err'));
-
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
 </script>
+<script src="app.js"></script>
 </body>
 </html>
