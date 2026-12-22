@@ -1,10 +1,11 @@
 // App-Schicht: Tabs, Tageswechsel, Backup, Offline. Greift nur über IDs auf den Planer zu.
 (() => {
   const $ = id => document.getElementById(id);
+  let tab;
   const TABS = [
     ['heute', 'Heute', ['cToday', 'cHead', 'cHab'], '<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>'],
     ['woche', 'Woche', ['cWeek'], '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>'],
-    ['koerper', 'Körper', ['cBody', 'cCheck'], '<path d="M12 20s-8-4.6-8-10.4A4.4 4.4 0 0 1 12 7a4.4 4.4 0 0 1 8 2.6C20 15.4 12 20 12 20z"/>'],
+    ['koerper', 'Körper', ['cBody', 'cForm', 'cCheck'], '<path d="M12 20s-8-4.6-8-10.4A4.4 4.4 0 0 1 12 7a4.4 4.4 0 0 1 8 2.6C20 15.4 12 20 12 20z"/>'],
     ['ziele', 'Ziele', ['cGoals', 'cWheel'], '<path d="M5 21V4h13l-3 4 3 4H5"/>'],
     ['jahr', 'Jahr', [], '<path d="M4 4h4v4H4zM10 4h4v4h-4zM16 4h4v4h-4zM4 10h4v4H4zM10 10h4v4h-4zM16 10h4v4h-4zM4 16h4v4H4zM10 16h4v4h-4z"/>']
   ];
@@ -54,18 +55,70 @@
     location.reload();
   };
 
+  /* ---- intervals.icu ---- */
+  const iv = window.intervals;
+  const con = document.createElement('section');
+  con.className = 'card w12';
+  con.id = 'cConnect';
+  con.innerHTML = `<div class="hd"><h2>Verbindungen</h2></div><div class="conn"><div class="hd"><h3>intervals.icu</h3><small id="ivState">${iv.connected() ? 'Verbunden' : 'Nicht verbunden'}</small></div>` + (iv.connected()
+    ? `<p class="mute">intervals.icu liefert dein Training und deine Form.</p><button class="pill" id="ivOff">Trennen</button>`
+    : `<p class="mute">Hol dir Training und Form aus intervals.icu: dort unter Einstellungen bei „Developer Settings“ einen API-Key erstellen und hier einfügen. Er bleibt auf diesem Gerät.</p>
+      <form class="in" id="ivForm"><input id="ivKey" type="password" autocomplete="off" autocapitalize="off" placeholder="API-Key" aria-label="API-Key von intervals.icu"><button class="add">Verbinden</button></form>`) + '</div>';
+  box.before(con);
+  con.addEventListener('submit', async e => {
+    if (e.target.id !== 'ivForm') return;
+    e.preventDefault();
+    const key = $('ivKey').value.trim();
+    if (!key) return;
+    $('ivState').textContent = 'Prüfe …';
+    try { await iv.connect(key); location.reload(); }
+    catch (err) { $('ivState').textContent = err.status === 401 || err.status === 403 ? 'Schlüssel stimmt nicht' : 'Keine Verbindung, bitte erneut versuchen'; }
+  });
+  con.addEventListener('click', e => {
+    if (e.target.id === 'ivOff' && confirm('intervals.icu trennen?')) { iv.disconnect(); location.reload(); }
+  });
+
+  const note = document.createElement('small');
+  note.id = 'ivNote';
+  $('wNote').after(note);
+  if (iv.connected()) {
+    addEventListener('intervals', ({ detail: { week: w, error } }) => {
+      const sum = w?.count ? `${iv.dur(w.secs) || '0 min'} Training · Load ${Math.round(w.load)}` : '';
+      note.textContent = error === 'key' ? 'API-Key ungültig, bitte neu verbinden'
+        : error ? 'intervals.icu nicht erreichbar' + (w ? ', letzter Stand' : '')
+        : w.hidden ? `${w.hidden} Strava-${w.hidden > 1 ? 'Einheiten' : 'Einheit'} nicht lesbar` : sum;
+    });
+    iv.form().then(f => {
+      if (!f || !Object.values(f).some(Boolean)) return;
+      const c = document.createElement('section');
+      c.className = 'card';
+      c.id = 'cForm';
+      const day = Object.values(f).filter(Boolean).map(x => x.d).sort().pop().split('-');
+      const cell = (l, v) => v == null ? '' : `<div><b>${v}</b><span>${l}</span></div>`;
+      const r = x => x && Math.round(x.v);
+      c.innerHTML = `<div class="hd"><h2>Form</h2><small>Stand ${+day[2]}.${+day[1]}.</small></div><div class="stat">${
+        cell('Fitness', r(f.ctl)) + cell('Ermüdung', r(f.atl)) + cell('Form', f.ctl && f.atl ? Math.round(f.ctl.v - f.atl.v) : null)
+        + cell('Ruhepuls', r(f.restingHR)) + cell('HRV', r(f.hrv)) + cell('Schlaf', f.sleepSecs ? iv.dur(f.sleepSecs.v) : null)}</div>`;
+      $('cBody').after(c);
+      show(tab, true);
+    });
+  } else {
+    note.innerHTML = '<button class="tag" style="min-height:36px">Training verbinden</button>';
+    note.onclick = () => { show('jahr'); con.scrollIntoView({ block: 'center' }); };
+  }
+
   /* ---- Tabs ---- */
   const nav = document.createElement('nav');
   nav.id = 'tabs';
   nav.setAttribute('aria-label', 'Bereiche');
   nav.innerHTML = TABS.map(([t, l, , p]) => `<button data-t="${t}"><svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>${l}</button>`).join('');
   document.body.append(nav);
-  let tab;
-  function show(t) {
+  function show(t, stay) {
     tab = t;
     // Neue, noch unbekannte Karten landen unter „Jahr“, damit nichts verschwindet
     document.querySelectorAll('main .card').forEach(c => c.classList.toggle('show', (known[c.id] || 'jahr') === t));
     nav.querySelectorAll('button').forEach(b => b.dataset.t === t ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+    if (stay) return;
     scrollTo(0, 0);
     if (t === 'jahr') {
       const s = $('year')?.parentElement, n = $('year')?.querySelector('.now');
@@ -98,7 +151,7 @@
      dort bleibt der Knopf weg und das Mikrofon der Tastatur übernimmt. ---- */
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   const mic = $('mic');
-  if (SR && mic && !navigator.standalone && !window.claude) {
+  if (SR && mic && !navigator.standalone) {
     let rec = null;
     mic.hidden = false;
     mic.onclick = () => {
