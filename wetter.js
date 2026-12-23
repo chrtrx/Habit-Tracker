@@ -1,12 +1,14 @@
-// Wetter von heute als eine Zeile Laufschrift. Quelle: Open-Meteo, ohne Anmeldung.
+// Wetter von heute als eine Zeile Laufschrift. Messwerte und Vorhersage vom Deutschen
+// Wetterdienst über Bright Sky, ohne Anmeldung. Open-Meteo sucht nur den Ort.
 // Übertragen wird nur der gewählte Ort, auf rund einen Kilometer gerundet.
 window.wetter = (() => {
-  const ORT = 'np:wetter-ort', CACHE = 'planer:wetter';
+  const ORT = 'np:wetter-ort', CACHE = 'planer:wetter-dwd';
   const read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const DIR = ['Nord', 'Nordost', 'Ost', 'Südost', 'Süd', 'Südwest', 'West', 'Nordwest'];
-  const sky = c => c === 0 ? 'klar' : c === 1 ? 'fast klar' : c === 2 ? 'leicht bewölkt' : c === 3 ? 'bedeckt' : c < 50 ? 'neblig' : c < 58 ? 'Nieselregen' : c === 66 || c === 67 || c < 60 ? 'gefrierender Regen' : c < 70 ? 'Regen' : c < 80 ? 'Schnee' : c < 83 ? 'Schauer' : c < 90 ? 'Schneeschauer' : 'Gewitter';
-  const deg = n => String(Math.round(n) || 0).replace('-', '−') + '°', clock = s => s.slice(11, 16).replace(/^0/, '');
+  // Himmel nach den Symbolnamen des Dienstes: [Wort, Symbol am Tag, Symbol in der Nacht]
+  const SKY = { clear: ['klar', 'sonne', 'mond'], 'partly-cloudy': ['leicht bewölkt', 'heiter', 'wolke'], cloudy: ['bedeckt', 'wolke'], wind: ['windig', 'wolke'], fog: ['neblig', 'nebel'], rain: ['Regen', 'regen'], sleet: ['Schneeregen', 'schnee'], snow: ['Schnee', 'schnee'], hail: ['Hagel', 'regen'], thunderstorm: ['Gewitter', 'gewitter'] };
+  const deg = n => String(Math.round(n) || 0).replace('-', '−') + '°', clock = ms => { const d = new Date(ms); return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); };
   const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
   let failed = false, busy = false;
 
@@ -25,21 +27,27 @@ window.wetter = (() => {
     pfeil: '....#....|...###...|..#.#.#..|.#..#..#.|....#....|....#....|....#....|....#....|....#....'
   };
   const pic = (n, turn) => `<svg viewBox="0 0 9 9"${turn ? ` style="rotate:${turn}deg"` : ''}>${PIX[n].split('|').flatMap((r, y) => [...r].map((c, x) => c === '#' ? `<circle cx="${x + .5}" cy="${y + .5}" r=".43"/>` : '')).join('')}</svg>`;
-  const skyPic = (c, night) => c < 2 ? night ? 'mond' : 'sonne' : c === 2 ? night ? 'wolke' : 'heiter' : c === 3 ? 'wolke' : c < 50 ? 'nebel' : c < 70 || c >= 80 && c < 83 ? 'regen' : c < 90 ? 'schnee' : 'gewitter';
 
-  // Wann es heute nass wird, ab der laufenden Stunde
-  function rain({ hourly: h, current: c }) {
-    const now = +c.time.slice(11, 13), wet = [], snow = [];
-    h.time.forEach((t, i) => {
-      const n = +t.slice(11, 13);
-      if (t.slice(0, 10) !== c.time.slice(0, 10) || n < now) return;
-      if (h.precipitation_probability[i] >= 50 && h.precipitation[i] >= .1) { wet.push(n); if (h.weather_code[i] >= 71 && h.weather_code[i] <= 77 || h.weather_code[i] === 85 || h.weather_code[i] === 86) snow.push(n); }
-    });
-    if (!wet.length) return c.weather_code >= 51 ? '' : 'Es bleibt trocken';
-    const what = snow.length > wet.length / 2 ? 'Schnee' : 'Regen';
-    let end = wet[0];
-    while (wet.includes(end + 1)) end++;
-    return wet[0] === now ? end >= 23 ? `${what} bis in die Nacht` : `${what} bis ${end + 1} Uhr` : `${what} ab ${wet[0]} Uhr`;
+
+  // Sonnenauf- und -untergang für heute, auf etwa eine Minute genau
+  function sun(lat, lon) {
+    const R = Math.PI / 180, noon = new Date(); noon.setHours(12, 0, 0, 0);
+    const J = Math.round(noon / 864e5 - 10957.5 + lon / 360) - lon / 360, M = (357.5291 + .98560028 * J) * R;
+    const L = M + (1.9148 * Math.sin(M) + .02 * Math.sin(2 * M) + .0003 * Math.sin(3 * M) + 282.9372) * R;
+    const top = J + .0053 * Math.sin(M) - .0069 * Math.sin(2 * L), dec = Math.asin(Math.sin(L) * Math.sin(23.44 * R));
+    const c = (Math.sin(-.833 * R) - Math.sin(lat * R) * Math.sin(dec)) / (Math.cos(lat * R) * Math.cos(dec));
+    if (Math.abs(c) > 1) return null; // Polartag oder Polarnacht
+    const half = Math.acos(c) / R / 360, ms = j => (j + 10957.5) * 864e5;
+    return [ms(top - half), ms(top + half)];
+  }
+  // Wann es heute nass wird, ab der laufenden Stunde. Je Stunde: [Beginn, mm, Wahrscheinlichkeit, Schnee]
+  function rain(w) {
+    const now = new Date().getHours(), rest = w.hours.filter(h => h[0] >= now), wet = rest.filter(h => h[1] >= .1 && (h[2] == null || h[2] >= 50)), at = wet.map(h => h[0]);
+    if (!wet.length) return w.wet ? '' : rest.some(h => h[2] >= 30) ? 'Regen möglich' : 'Es bleibt trocken';
+    const what = wet.filter(h => h[3]).length > wet.length / 2 ? 'Schnee' : 'Regen';
+    let end = at[0];
+    while (at.includes(end + 1)) end++;
+    return at[0] === now || w.wet && at[0] === now + 1 ? end >= 23 ? `${what} bis in die Nacht` : `${what} bis ${end + 1} Uhr` : `${what} ab ${at[0]} Uhr`;
   }
   // Nur Werte von heute und höchstens drei Stunden alt
   function data() {
@@ -48,19 +56,19 @@ window.wetter = (() => {
   }
   // Kurzfassung mit Symbolen. Der Pfeil zeigt, wohin der Wind weht.
   function short() {
-    const { o, d: w } = data(), c = w.current, d = w.daily, wet = rain(w), dir = Math.round(c.wind_direction_10m / 45) % 8, night = c.time < d.sunrise[0] || c.time > d.sunset[0];
-    return [esc(o.n), `${pic(skyPic(c.weather_code, night))} ${deg(c.temperature_2m)}`, `${deg(d.temperature_2m_min[0])} bis ${deg(d.temperature_2m_max[0])}`,
+    const { o, d: w } = data(), wet = rain(w), dir = Math.round(w.dir / 45) % 8, night = w.sun && (Date.now() < w.sun[0] || Date.now() > w.sun[1]), k = SKY[w.sky];
+    return [esc(o.n), `${k ? pic(night && k[2] || k[1]) + ' ' : ''}${deg(w.t)}`, `${deg(w.lo)} bis ${deg(w.hi)}`,
       /^(Regen|Schnee)/.test(wet) ? wet.replace(/^(\S+) /, (_, a) => pic(a.toLowerCase()) + ' ') : wet && 'trocken',
-      c.wind_speed_10m < 2 ? 'windstill' : `${pic('pfeil', (dir * 45 + 180) % 360)} ${['N', 'NO', 'O', 'SO', 'S', 'SW', 'W', 'NW'][dir]} ${Math.round(c.wind_speed_10m)} km/h`,
-      `${pic('auf')} ${clock(d.sunrise[0])}`, `${pic('unter')} ${clock(d.sunset[0])}`].filter(Boolean).map(x => `<b>${x}</b>`).join('');
+      w.wind == null ? '' : w.wind < 2 ? 'windstill' : `${pic('pfeil', (dir * 45 + 180) % 360)} ${['N', 'NO', 'O', 'SO', 'S', 'SW', 'W', 'NW'][dir]} ${Math.round(w.wind)} km/h`,
+      w.sun && `${pic('auf')} ${clock(w.sun[0])}`, w.sun && `${pic('unter')} ${clock(w.sun[1])}`].filter(Boolean).map(x => `<b>${x}</b>`).join('');
   }
   function text() {
     const x = data();
     if (!x) return '';
-    const { o, d: { current: c, daily: d } } = x, w = x;
-    return [`${o.n}: jetzt ${deg(c.temperature_2m)}, ${sky(c.weather_code)}`, `heute ${deg(d.temperature_2m_min[0])} bis ${deg(d.temperature_2m_max[0])}`, rain(w.d),
-      c.wind_speed_10m < 2 ? 'Windstill' : `Wind aus ${DIR[Math.round(c.wind_direction_10m / 45) % 8]}, ${Math.round(c.wind_speed_10m)} km/h`,
-      `Sonne ${clock(d.sunrise[0])} bis ${clock(d.sunset[0])}`].filter(Boolean).join(' · ');
+    const { o, d: w } = x, k = SKY[w.sky];
+    return [`${o.n}: ${clock(w.time)} Uhr ${deg(w.t)}${k ? ', ' + k[0] : ''}`, `heute ${deg(w.lo)} bis ${deg(w.hi)}`, rain(w),
+      w.wind == null ? '' : w.wind < 2 ? 'Windstill' : `Wind aus ${DIR[Math.round(w.dir / 45) % 8]}, ${Math.round(w.wind)} km/h`,
+      w.sun && `Sonne ${clock(w.sun[0])} bis ${clock(w.sun[1])}`].filter(Boolean).join(' · ');
   }
   function html() {
     if (!read(ORT)) return '<button class="lk" data-go="jahr">Ort fürs Wetter eingeben</button>';
@@ -78,12 +86,25 @@ window.wetter = (() => {
   }
   async function load(force) {
     const o = read(ORT), w = read(CACHE);
-    if (!o || busy || !force && w?.ort === o.n && w.day === today() && Date.now() - w.at < 30 * 60e3) return;
+    if (!o || busy || !force && w?.ort === o.n && w.day === today() && Date.now() - w.at < 15 * 60e3) return;
     busy = true;
     try {
-      const d = await get(`https://api.open-meteo.com/v1/forecast?latitude=${o.lat}&longitude=${o.lon}&current=temperature_2m,weather_code,wind_speed_10m,wind_direction_10m&hourly=precipitation_probability,precipitation,weather_code&daily=temperature_2m_max,temperature_2m_min,sunrise,sunset&timezone=auto&forecast_days=1`);
-      if (!d.current?.time || !d.hourly?.time || !d.daily?.sunrise) throw new Error('Format');
-      localStorage.setItem(CACHE, JSON.stringify({ ort: o.n, day: today(), at: Date.now(), d }));
+      const at = `lat=${o.lat}&lon=${o.lon}`, a = new Date(), b = new Date(); a.setHours(0, 0, 0, 0); b.setHours(24, 0, 0, 0);
+      const [now, all] = await Promise.all([get('https://api.brightsky.dev/current_weather?' + at).catch(() => null), get(`https://api.brightsky.dev/weather?${at}&date=${a.toISOString()}&last_date=${b.toISOString()}`)]);
+      const list = all.weather.filter(h => h.temperature != null), hour = h => new Date(h.timestamp), past = list.filter(h => hour(h) <= Date.now());
+      if (!list.length) throw new Error('leer');
+      // Messwert der nächsten Station, im Ausland der letzte Stundenwert
+      const m = now?.weather?.temperature != null ? now.weather : past.at(-1) || list[0], same = past.at(-1) || m, temps = list.filter(h => hour(h) < b).map(h => h.temperature).concat(m.temperature);
+      const cold = h => ['snow', 'sleet'].includes(h.condition), wet = (m.precipitation_10 ?? m.precipitation) > 0;
+      const w = {
+        time: +hour(m), t: m.temperature, wind: m.wind_speed_10 ?? m.wind_speed ?? same.wind_speed ?? null, dir: m.wind_direction_10 ?? m.wind_direction ?? same.wind_direction ?? 0,
+        wet, sky: wet && m.icon !== 'thunderstorm' ? cold(m) ? 'snow' : 'rain' : String(m.icon || same.icon || '').replace(/-(day|night)$/, ''),
+        lo: Math.min(...temps), hi: Math.max(...temps), sun: sun(+o.lat, +o.lon),
+        // Niederschlag steht beim Dienst am Ende der Stunde, in der er fällt
+        hours: list.filter(h => hour(h) > a).map(h => [new Date(hour(h) - 36e5).getHours(), h.precipitation, h.precipitation_probability, cold(h) ? 1 : 0])
+      };
+      localStorage.removeItem('planer:wetter');
+      localStorage.setItem(CACHE, JSON.stringify({ ort: o.n, day: today(), at: Date.now(), d: w }));
       failed = false;
     } catch { failed = true; }
     busy = false;
@@ -95,7 +116,7 @@ window.wetter = (() => {
     el.className = 'conn';
     const fill = msg => {
       const o = read(ORT);
-      el.innerHTML = `<div class="hd"><h3>Wetter</h3><small id="wxState" role="status">${esc(msg || o?.n || 'Kein Ort')}</small></div><p class="mute">Zeigt das Wetter von heute als Laufschrift auf der Startseite. Der Ort geht an Open-Meteo.</p>
+      el.innerHTML = `<div class="hd"><h3>Wetter</h3><small id="wxState" role="status">${esc(msg || o?.n || 'Kein Ort')}</small></div><p class="mute">Zeigt das Wetter von heute als Laufschrift auf der Startseite. Daten: Deutscher Wetterdienst über Bright Sky. Die Ortssuche läuft über Open-Meteo.</p>
         <form class="in" id="wxForm"><input id="wxIn" autocomplete="off" enterkeyhint="done" placeholder="${o ? 'Anderer Ort' : 'Dein Ort'}" aria-label="Ort für das Wetter"><button class="add">Speichern</button></form>`;
     };
     fill();
@@ -120,5 +141,5 @@ window.wetter = (() => {
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') load(); });
   setInterval(() => { if (document.visibilityState === 'visible') load(); }, 10 * 60e3);
   load();
-  return { html, settings, text };
+  return { html, settings, text, sun };
 })();
