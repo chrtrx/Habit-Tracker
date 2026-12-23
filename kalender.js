@@ -161,6 +161,7 @@
       <details${on ? '' : ' open'}><summary>${on ? 'Weiteren Kalender per Link' : 'Per Link (ohne Passwort)'}</summary>
         <p class="mute">Geht mit jedem Kalender-Abo, zum Beispiel intervals.icu, Google oder Outlook. Bei Apple: Kalender-App → Kalender → ⓘ → „Öffentlicher Kalender“ einschalten und den Link kopieren.</p>
         <form class="in" id="calLink"><input name="l" autocomplete="off" autocapitalize="off" placeholder="webcal:// oder https://" aria-label="Kalender-Link"><button class="add">Hinzufügen</button></form></details>
+      ${on ? '<button class="pill" id="calSync">Jetzt aktualisieren</button>' : ''}
       ${c.links.includes(FEIER) || cals.some(x => /feiertag/i.test(x.name)) ? '' : '<button class="pill" id="calFeier">Deutsche Feiertage hinzufügen</button>'}
       ${c.user ? '' : `<details><summary>Apple privat mit App-Passwort (alle Kalender)</summary>
         <p class="mute">Auf account.apple.com unter „Anmelden und Sicherheit“ ein App-spezifisches Passwort erstellen. Nicht dein normales Apple-Passwort verwenden. Es bleibt auf diesem Gerät.</p>
@@ -211,6 +212,7 @@
     paint();
   });
   el.addEventListener('click', e => {
+    if (e.target.id === 'calSync') { state('Prüfe …'); reload().then(ok => { if (ok) state('Aktualisiert'); }); return; }
     if (e.target.id === 'calFeier') { const c = conf(); connect({ links: [FEIER] }, { ...c, links: [...c.links, FEIER] }); return; }
     const i = e.target.dataset.rm;
     if (i != null) {

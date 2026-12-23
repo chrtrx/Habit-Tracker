@@ -20,9 +20,12 @@
   // Die Kachel bleibt beim Tageswechsel an ihrer Stelle, auch wenn sich darüber die Höhe ändert
   function hold(el, fn) {
     const seg = () => (el.querySelector('.seg') || el).getBoundingClientRect().top, y = seg();
+    // Eingerastet: gleich wieder an den Anfang, ein Schubs würde sonst zur nächsten Kachel springen
+    const fest = el.classList.contains('halt') && Math.abs(el.getBoundingClientRect().top - (parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0)) < 60;
     fn();
     paint();
-    scrollBy(0, seg() - y);
+    if (fest) el.scrollIntoView({ block: 'start', behavior: 'instant' });
+    else scrollBy(0, seg() - y);
   }
 
   /* ---- Tagesplan: Termine, Training und Aufgaben in einer Liste ---- */
@@ -124,7 +127,7 @@
         return `<div class="nt"><p>${esc(x.top)}${x.top2 ? `<small>${esc(x.top2)}</small>` : ''}</p>${x.pill ? `<em>${esc(x.pill)}</em>` : ''}</div>`
           + (x.big ? `<p class="pt gz1" role="img" aria-label="${esc(x.big)}">${pts(x.big)}</p><p class="ng">${esc(x.unit)}</p>` : '')
           + (x.title ? `<h2${x.big ? '' : ' class="solo"'}>${esc(x.title)}</h2>` : '') + (x.sub ? `<p class="sub">${esc(x.sub)}</p>` : '') + (x.more ? `<p class="lead">${esc(x.more)}</p>` : '')
-          + (lay('heute').off.includes('plan') ? '' : '<button class="go" data-plan>Tag planen</button>');
+          + (S.view < todayK() || lay('heute').off.includes('plan') ? '' : '<button class="los" data-plan>Tag planen</button>');
       }
     },
     neu: { name: 'Schnelleingabe', once: true, html: () => '<form id="nForm"><input id="nIn" autocomplete="off" enterkeyhint="done" placeholder="Was steht an?" aria-label="Neuer Eintrag"><button aria-label="Eintragen">+</button></form><p id="nMsg" role="status"></p>' },
@@ -158,7 +161,7 @@
     },
     verlauf: { name: 'Fitness und Form', off: true, html: () => iv.connected() && window.fitness.ready() ? hd('Fitness und Form') + window.fitness.html() : '' },
     training: {
-      name: 'Training', half: 1.45, html() {
+      name: 'Training', half: 1.45, off: true, html() {
         if (!iv.connected()) return hd('Training') + connect('Deine Woche auf einen Blick.');
         const mon = monday(S.view), w = iv.weekOf(mon), days = w?.days || {};
         const all = [...Array(7)].map((_, i) => { const k = key(addD(pk(mon), i)); return { k, ...(days[k] || { done: 0, plan: 0 }) }; });
@@ -182,12 +185,14 @@
         const end = key(addD(from, rows * 7));
         window.kalender?.ensureMonth(key(from), end);
         iv.ensureMonth(key(from), key(addD(from, rows * 7 - 1)));
+        // Auf dem Telefon füllt der Monat den Bildschirm, dann passen mehr Einträge in einen Tag
+        const cs = getComputedStyle(document.documentElement), fit = innerWidth < 900 ? Math.max(3, Math.floor(((innerHeight - parseFloat(cs.scrollPaddingTop) - parseFloat(cs.scrollPaddingBottom) - 98) / rows - 30) / 17) || 3) : 3;
         const cells = [...Array(rows * 7)].map((_, i) => {
-          const d = addD(from, i), k = key(d), l = plan(k), max = l.length > 3 ? 2 : 3;
+          const d = addD(from, i), k = key(d), l = plan(k), max = l.length > fit ? fit - 1 : fit;
           const chip = x => { const c = x.kind === 'cal' ? x.color : ''; return `<i class="${x.kind}${x.done ? ' done' : ''}"${c ? ` style="--c:${c};--i:${window.kalender.inkOn(c)}"` : ''}>${esc(x.text)}</i>`; };
           return `<button data-a="go" data-k="${k}" class="${d.getMonth() === m ? '' : 'out '}${k === todayK() ? 'now ' : ''}${k === S.view ? 'sel' : ''}" aria-label="${d.getDate()}. ${MON[d.getMonth()]}, ${l.length ? plural(l.length, 'Eintrag', 'Einträge') : 'frei'}"${k === S.view ? ' aria-current="date"' : ''}><b>${d.getDate()}</b>${l.slice(0, max).map(chip).join('')}${l.length > max ? `<small>+${l.length - max}</small>` : ''}</button>`;
         });
-        return `<div class="h"><h2>${MON[m]} ${first.getFullYear()}</h2><div class="mn">${window.kalender && (window.kalender.conf().links.length || window.kalender.conf().user) ? '<button data-sync aria-label="Kalender aktualisieren"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.3M20 5v6h-6"/></svg></button>' : ''}<button data-m="-1" aria-label="Vorheriger Monat">‹</button><button data-m="1" aria-label="Nächster Monat">›</button></div></div>
+        return `<div class="h"><h2><button data-mt>${MON[m]} ${first.getFullYear()}</button></h2><div class="mn"><button data-m="-1" aria-label="Vorheriger Monat">‹</button><button data-m="1" aria-label="Nächster Monat">›</button></div></div>
           <div class="wh" aria-hidden="true">${['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map(x => `<span>${x}</span>`).join('')}</div><div class="mg">${cells.join('')}</div>`;
       }
     },
@@ -195,13 +200,13 @@
       name: 'Tagesplan', html() {
         const l = plan(S.view), can = l.filter(x => x.kind !== 'cal');
         const v = pk(S.view), diff = Math.round((v - pk(todayK())) / 864e5), near = { 0: 'Heute', 1: 'Morgen', '-1': 'Gestern' }[diff];
-        const top = `<div class="pg"><button data-turn="-1" aria-label="Vorheriger Tag">‹</button><div><h2>${near ? near + ', ' : ''}${WD[v.getDay()].slice(0, near ? 2 : 20)} ${v.getDate()}. ${MON[v.getMonth()].slice(0, near ? 3 : 20)}</h2><small>${can.length ? `${can.filter(x => x.done).length} von ${can.length} erledigt` : 'Tagesplan'}</small></div><button data-turn="1" aria-label="Nächster Tag">›</button></div>${diff ? '<button class="lk back" data-turn="0">Zurück zu heute</button>' : ''}` + `<div class="seg" role="group" aria-label="Ansicht">${[['strahl', 'Zeitstrahl'], ['liste', 'Liste']].map(([v, n]) => `<button data-view="${v}" aria-pressed="${(v === 'strahl') === strahl()}">${n}</button>`).join('')}</div>`;
+        const top = `<div class="pg"><button data-turn="-1" aria-label="Vorheriger Tag">‹</button><div><h2>${near ? near + ', ' : ''}${WD[v.getDay()].slice(0, near ? 2 : 20)} ${v.getDate()}. ${MON[v.getMonth()].slice(0, near ? 3 : 20)}</h2>${diff ? '<button class="lk back" data-turn="0">Zurück zu heute</button>' : `<small>${can.length ? `${can.filter(x => x.done).length} von ${can.length} erledigt` : 'Tagesplan'}</small>`}</div><button data-turn="1" aria-label="Nächster Tag">›</button></div>` + `<div class="seg" role="group" aria-label="Ansicht">${[['strahl', 'Zeitstrahl'], ['liste', 'Liste']].map(([v, n]) => `<button data-view="${v}" aria-pressed="${(v === 'strahl') === strahl()}">${n}</button>`).join('')}</div>`;
         if (strahl()) return top + zeit.html();
         return top + (l.length ? '<ul>' + l.map(x => `<li class="it ${x.kind}${x.done ? ' done' : ''}"${x.kind === 'item' ? ` data-sw="${esc(x.id)}"` : ''}${x.color ? ` style="--c:${x.color}"` : ''}><time>${x.time || (x.kind === 'cal' ? '' : 'offen')}</time><i></i>${x.kind === 'item' ? `<button class="tx" data-open="${esc(x.id)}">${esc(x.text)}</button>` : `<span class="tx">${esc(x.text)}${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span>`}${x.kind === 'item' ? `<button class="ck" data-a="tog" data-id="${esc(x.id)}" aria-label="${esc(x.text)} erledigt" aria-pressed="${!!x.done}">${tick}</button>` : x.done ? `<span class="ck" role="img" aria-label="Absolviert">${tick}</span>` : '<span></span>'}${x.id === openId ? more(x.id, true) : ''}</li>`).join('') + '</ul>' : '<p>Noch nichts geplant.</p>');
       }
     },
     route: {
-      name: 'Letzte Strecke', html() {
+      name: 'Letzte Strecke', off: true, html() {
         if (!iv.connected() || !route) return '';
         if (route.none) return hd('Letzte Strecke') + `<p>${route.strava ? 'Deine Einheiten kommen über Strava, das die Strecke hier nicht freigibt.' : 'In den letzten 30 Tagen gab es keine Einheit mit GPS.'}</p>`;
         const r = route, cos = Math.cos(r.pts[0][0] * Math.PI / 180), xs = r.pts.map(p => p[1] * cos), ys = r.pts.map(p => -p[0]);
@@ -247,19 +252,56 @@
 
   /* ---- Anordnung ---- */
   const LAY = 'np:layout'; // „np:“, damit die Anordnung mit ins Backup kommt
+  const ORDER = ['wetter', 'tage', 'satz', 'neu', 'monat', 'plan', 'tag', 'liste', 'gewohnheiten', 'erholung', 'verlauf', 'wasser', 'training', 'route', 'stimmung', 'ziele'];
   const FIXED = ['cConnect', 'cData']; // nicht ausblendbar, sonst käme man nicht mehr heran
   const readLay = () => { try { return JSON.parse(localStorage.getItem(LAY)) || {}; } catch { return {}; } };
   const ranks = app.TABS.flatMap(x => x[2]), rank = id => { const i = ranks.indexOf(id); return i < 0 ? 99 : i; };
   const cards = t => [...document.querySelectorAll('main .card')].filter(c => app.tabOf(c.id) === t).sort((a, b) => rank(a.id) - rank(b.id));
   // Gespeicherte Reihenfolge; neue Kacheln landen dort, wo sie in der Vorgabe stehen
   function lay(t) {
-    const saved = readLay()[t], ids = t === 'heute' ? Object.keys(TILES) : cards(t).map(c => c.id);
+    const saved = readLay()[t], ids = t === 'heute' ? ORDER : cards(t).map(c => c.id);
     const off = saved ? saved.off : ids.filter(i => TILES[i]?.off);
     const order = (saved?.order || []).slice();
     ids.forEach((id, i) => { if (!order.includes(id)) { const before = order.indexOf(ids[i - 1]); order.splice(i ? before + 1 : 0, 0, id); if (saved && TILES[id]?.off) off.push(id); } });
     return { order: order.filter(i => ids.includes(i)), off: off.filter(i => !FIXED.includes(i)) };
   }
   const saveLay = (t, v) => localStorage.setItem(LAY, JSON.stringify({ ...readLay(), [t]: v }));
+
+  // Einmalig bei eigener Anordnung: Training und Strecke nach „Körper“, Tagesplan direkt hinter den Kalender
+  { const l = readLay(); if (l.heute && !l.koerperTraining) { l.heute.off = [...new Set([...(l.heute.off || []), 'training', 'route'])]; const o = l.heute.order; if (o?.includes('monat') && o.includes('plan')) { o.splice(o.indexOf('plan'), 1); o.splice(o.indexOf('monat') + 1, 0, 'plan'); } l.koerperTraining = true; localStorage.setItem(LAY, JSON.stringify(l)); } }
+  const body = { training: 'cTrain', route: 'cRoute' };
+  for (const [id, card] of Object.entries(body)) {
+    const c = document.createElement('section');
+    c.className = 'card tile t-' + id;
+    c.id = card;
+    document.querySelector('main').append(c);
+  }
+  function paintBody() {
+    for (const [id, card] of Object.entries(body)) { const c = $(card), h = TILES[id].html(); if (c.last !== h) { c.last = h; c.innerHTML = h; } }
+  }
+
+  /* ---- Einrasten: immer so viele Kacheln je Bildschirm, wie ganz hineinpassen ---- */
+  function pages() {
+    const phone = innerWidth < 900 && app.tab() === 'heute' && !document.body.classList.contains('editing');
+    document.documentElement.classList.toggle('rasten', phone);
+    root.style.marginBottom = '';
+    if (!phone) return;
+    const cs = getComputedStyle(document.documentElement), top = parseFloat(cs.scrollPaddingTop) || 0, bottom = parseFloat(cs.scrollPaddingBottom) || 0, H = innerHeight - top - bottom;
+    let start = 0, room = innerHeight - bottom, last = 0;
+    const off = root.offsetTop;
+    for (const g of root.children) {
+      const a = off + g.offsetTop - root.offsetTop * (g.offsetParent === root), z = a + g.offsetHeight, own = g === els.plan || g === els.monat;
+      const fresh = own && a > 0 && a !== start || z - start > room + 1;
+      if (fresh) { start = a; room = H; last = a; }
+      g.classList.toggle('halt', fresh);
+      g.classList.toggle('fest', fresh && (g === els.plan || g === els.monat));
+      pages.end = z;
+    }
+    // Auch die letzte Seite soll oben anliegen können
+    const max = document.documentElement.scrollHeight - innerHeight;
+    if (last && last - top > max) root.style.marginBottom = Math.ceil(last - top - max) + 'px';
+  }
+  addEventListener('resize', () => { if (!document.activeElement?.matches('input,textarea')) paint(); });
 
   let shape = '';
   function paint() {
@@ -270,10 +312,12 @@
       if (off.includes(id)) return false;
       const e = els[id], h = TILES[id].once && e.innerHTML ? e.last : TILES[id].html();
       if (h !== e.last) {
-        const box = e.querySelector('.zs')?.scrollTop, act = e.contains(document.activeElement) && document.activeElement.id, val = $('zIn')?.value;
+        const box = e.querySelector('.zs')?.scrollTop, row = e.querySelector('.zt')?.scrollLeft, act = e.contains(document.activeElement) && document.activeElement.id, val = $('zIn')?.value;
+        if (e.querySelector('.zs')?.clientHeight === 0) zeit.recenter(); // unsichtbar geht das Scrollen verloren
         e.last = h;
         e.innerHTML = h;
         if (box != null && e.querySelector('.zs')) e.querySelector('.zs').scrollTop = box;
+        if (row && e.querySelector('.zt')) e.querySelector('.zt').scrollLeft = row;
         if (val && $('zIn')) $('zIn').value = val;
         if (act) $(act)?.focus();
       }
@@ -300,6 +344,8 @@
       if (strahl) strahl.scrollTop = at;
     }
     head();
+    pages();
+    paintBody();
     zeit.after(els.plan);
     if (els.verlauf.isConnected && !els.verlauf.querySelector('.fd')?.textContent) window.fitness.settle();
   }
@@ -338,6 +384,7 @@
       <button class="lk" id="edReset">Standard wiederherstellen</button>`;
     ed.hidden = false;
     document.body.classList.add('editing');
+    pages();
     scrollTo(0, 0);
     if (focus) ed.querySelector(`[data-id="${focus}"] .grip`)?.focus();
   }
@@ -417,12 +464,7 @@
     if (b.dataset.turn) { turn(+b.dataset.turn); return; }
     if (b.dataset.view) { localStorage.setItem(VIEW, JSON.stringify(b.dataset.view)); paint(); return; }
     if (els.plan.contains(b)) zeit.click(els.plan, e);
-    if (b.dataset.sync != null) {
-      const spin = b.firstElementChild.animate([{ rotate: '0deg' }, { rotate: '360deg' }], { duration: 900, iterations: Infinity });
-      const say = t => { const h = els.monat.querySelector('.h h2'), old = h.textContent; h.textContent = t; setTimeout(() => { if (h.textContent === t) h.textContent = old; }, 1800); };
-      window.kalender.reload().then(ok => { spin.cancel(); say(ok ? 'Aktualisiert' : 'Keine Verbindung'); });
-      return;
-    }
+    if (b.dataset.mt != null) { month = S.view.slice(0, 7); paint(); return; } // zurück zum Monat des gewählten Tages
     if (b.dataset.m) { turn(+b.dataset.m, els.monat); return; }
     if (b.dataset.a === 'go') setTimeout(loadTrain); // Woche im Tab „Woche“ nachladen
     if (b.dataset.go) app.show(b.dataset.go);
@@ -446,7 +488,15 @@
   ['tList', 'inbox', 'week', 'habits', 'body', 'energy', 'goals'].forEach(id => mo.observe($(id), { childList: true }));
   addEventListener('intervals', soon);
   addEventListener('kalender', soon);
-  addEventListener('tab', e => { closeEdit(); arrange(e.detail); head(); });
+  addEventListener('tab', e => {
+    closeEdit();
+    arrange(e.detail);
+    head();
+    pages();
+    if (e.detail !== 'heute') return;
+    if (!els.plan.querySelector('.zs')?.scrollTop) zeit.recenter();
+    paint();
+  });
   if (iv.connected()) iv.form().then(f => { form = f; paint(); });
   if (iv.connected()) iv.route().then(r => { route = r; paint(); });
   /* ---- Wischen: Seite umblättern oder Aufgabe löschen ---- */
@@ -478,6 +528,12 @@
     if (!tile || e.pointerType === 'mouse' || e.target.closest('.zt,input,.zb.sel:not(.fix)')) return;
     const own = e.target.closest('[data-sw],.zb.item'), id = own?.dataset.sw || own?.dataset.b, x0 = e.clientX, y0 = e.clientY, t0 = Date.now();
     let mode = '', dx = 0, red = null;
+    // Die rote Fläche füllt genau die Lücke, die der Eintrag freigibt
+    const show = way => {
+      const w = Math.max(0, Math.min(own.offsetWidth, way - 8));
+      Object.assign(red.style, { left: own.offsetLeft + own.offsetWidth - w + 'px', width: w + 'px' });
+      red.classList.toggle('weit', w > 120);
+    };
     const move = ev => {
       if (ev.pointerId !== e.pointerId) return;
       dx = ev.clientX - x0;
@@ -488,13 +544,13 @@
         if (mode === 'del') {
           red = document.createElement('div');
           red.className = 'swdel';
-          red.textContent = 'Löschen';
-          Object.assign(red.style, { top: own.offsetTop + 'px', height: own.offsetHeight + 'px', left: own.offsetLeft + 'px', width: own.offsetWidth + 'px' });
+          red.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg><span>Löschen</span>';
+          Object.assign(red.style, { top: own.offsetTop + 'px', height: own.offsetHeight + 'px' });
           own.before(red);
           own.classList.add('swiping');
         }
       }
-      if (mode === 'del') { own.style.transform = `translateX(${Math.min(0, dx)}px)`; red.classList.toggle('go', -dx > own.offsetWidth * .35); }
+      if (mode === 'del') { own.style.transform = `translateX(${Math.min(0, dx)}px)`; show(-dx); red.classList.toggle('ab', -dx > own.offsetWidth * .35); }
       if (mode === 'page') tile.style.transform = `perspective(900px) translateX(${dx * .8}px) rotateY(${-dx * .05}deg)`;
     };
     const end = ev => {
@@ -514,10 +570,25 @@
         tile.style.transform = '';
       }
       if (mode === 'del') {
-        red.remove();
-        own.classList.remove('swiping');
-        own.style.transform = '';
-        if (up && (fast || -dx > own.offsetWidth * .35)) remove(id);
+        const gone = up && (fast || -dx > own.offsetWidth * .35), from = Math.max(0, -dx), to = gone ? innerWidth : 0, t = performance.now(), ms = calm.matches ? 0 : 200;
+        const done = () => {
+          red.remove();
+          own.classList.remove('swiping');
+          own.style.transform = '';
+          if (!gone) return;
+          // Die Einträge darunter rücken weich nach
+          const list = own.matches('li') && own.parentElement, n = list ? [...list.children].indexOf(own) : 0, gap = own.offsetHeight + (list && parseFloat(getComputedStyle(list).rowGap) || 0);
+          remove(id);
+          if (list && ms) [...tile.querySelectorAll('ul>li')].slice(n).forEach(l => l.animate([{ transform: `translateY(${gap}px)` }, { transform: 'none' }], { duration: 240, easing: 'cubic-bezier(.2,.8,.2,1)' }));
+        };
+        const step = now => {
+          if (!own.isConnected) return gone ? remove(id) : undefined;
+          const p = ms ? Math.min(1, Math.max(0, now - t) / ms) : 1, way = from + (to - from) * (1 - (1 - p) ** 3);
+          own.style.transform = `translateX(${-way}px)`;
+          show(way);
+          p < 1 ? requestAnimationFrame(step) : done();
+        };
+        step(t);
       }
     };
     addEventListener('pointermove', move);
