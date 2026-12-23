@@ -66,18 +66,22 @@
   const MONTHS = 'planer:kalender-monate';
   let months = (() => { const m = read(MONTHS); return Array.isArray(m) ? m : []; })();
   const askedM = {};
-  async function ensureMonth(from, to) {
-    if (!active(conf()) || Date.now() - (askedM[from] || 0) < 10 * 60e3) return;
-    askedM[from] = Date.now();
+  let lastM = null; // der gerade gezeigte Monat
+  async function ensureMonth(from, to, force) {
+    lastM = [from, to];
+    if (!active(conf()) || !force && Date.now() - (askedM[from] || 0) < 2 * 60e3) return;
+    const at = askedM[from] = Date.now();
     try {
       const m = await load(from, conf(), to);
-      months = [{ ...m, from, to }, ...months.filter(x => x.from !== from)].slice(0, 4);
+      // Eine langsame ältere Antwort darf eine neuere nicht überschreiben
+      if ((months.find(x => x.from === from)?.at || 0) > at) return;
+      months = [{ ...m, from, to, at }, ...months.filter(x => x.from !== from)].slice(0, 4);
       write(MONTHS, months);
-      dispatchEvent(new Event('kalender'));
-    } catch { askedM[from] = Date.now() - 9 * 60e3; }
+      paint();
+    } catch { if (askedM[from] === at) askedM[from] = Date.now() - 60e3; return false; }
   }
   function onDay(k) {
-    const w = weeks[monday(k)] || months.find(m => m.from <= k && k < m.to), c = conf(), seen = new Set();
+    const w = [weeks[monday(k)], ...months.filter(m => m.from <= k && k < m.to)].filter(Boolean).sort((a, b) => (b.at || 0) - (a.at || 0))[0], c = conf(), seen = new Set();
     if (!w) return [];
     const by = Object.fromEntries(w.calendars.map(x => [x.id, x])), api = window.intervals?.connected();
     // Steht dieselbe Einheit schon über den API-Key im Plan, nicht doppelt zeigen
@@ -117,10 +121,13 @@
     if (!k || !active(conf())) return;
     weeks[k] ||= read(CACHE)[k];
     paint();
-    if (!force && Date.now() - (asked[k] || 0) < 5 * 60e3) return;
-    asked[k] = Date.now();
+    if (!force && Date.now() - (asked[k] || 0) < 2 * 60e3) return;
+    const at = asked[k] = Date.now();
+    let ok = true;
     try {
-      weeks[k] = await load(k);
+      const w = await load(k);
+      if ((weeks[k]?.at || 0) > at) return;
+      weeks[k] = { ...w, at };
       const c = read(CACHE);
       c[k] = weeks[k];
       Object.keys(c).sort().slice(0, -8).forEach(x => delete c[x]);
@@ -128,8 +135,9 @@
       const sig = JSON.stringify([weeks[k].calendars.map(x => [x.id, x.link, x.color, x.failed, x.ro]), weeks[k].errors]);
       if (sig !== shown && !el.contains(document.activeElement)) { shown = sig; card(); }
       state(weeks[k].errors?.length ? (weeks[k].errors.some(x => x.source === 'apple') ? 'Apple: ' + (TEXT[weeks[k].errors.find(x => x.source === 'apple').code] || 'antwortet nicht') : 'Ein Kalender ist nicht erreichbar') : 'Verbunden');
-    } catch (e) { asked[k] = 0; state((TEXT[e.code] || 'Apple antwortet gerade nicht') + (weeks[k] ? ', letzter Stand' : '')); }
+    } catch (e) { asked[k] = 0; ok = false; state((TEXT[e.code] || 'Apple antwortet gerade nicht') + (weeks[k] ? ', letzter Stand' : '')); }
     paint();
+    return ok;
   }
   // Der Planer zeichnet Heute und Woche bei jeder Änderung neu, danach ergänzen wir die Termine
   const watch = new MutationObserver(() => refresh());
@@ -226,5 +234,16 @@
   card();
   observe();
   refresh();
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refresh(); });
+  // Neu abholen, was gerade zu sehen ist
+  const reload = () => active(conf()) ? Promise.all([refresh(true), lastM && ensureMonth(...lastM, true)]).then(r => !r.includes(false)) : Promise.resolve(true);
+  window.kalender.reload = reload;
+  // Zurück aus einer anderen App: sofort holen und noch einmal etwas später,
+  // weil das iPhone eine Änderung erst nach einigen Sekunden an iCloud gibt
+  let again = 0;
+  document.addEventListener('visibilitychange', () => {
+    clearTimeout(again);
+    if (document.visibilityState !== 'visible') return;
+    reload();
+    again = setTimeout(reload, 20e3);
+  });
 })();
