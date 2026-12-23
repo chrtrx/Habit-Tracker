@@ -11,7 +11,7 @@ window.makeZeit = ({ S, plan, saveItem, render, repaint, parse, todayK, pk, esc,
   const mins = t => +t.slice(0, 2) * 60 + +t.slice(3, 5);
   const len = m => m < 60 ? m + ' min' : Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0') + ' h';
   const nowM = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
-  let sel = '', slot = null, edit = false, shownDay = '', land = '', dragging = false;
+  let sel = '', slot = null, edit = false, shownDay = '', land = '', dragging = false, rest = -9, aimed = null;
   const range = [0, 1440]; // immer der ganze Tag
 
   // Geplantes Training hat meist keine Uhrzeit, die gewählte merken wir uns hier
@@ -106,18 +106,32 @@ window.makeZeit = ({ S, plan, saveItem, render, repaint, parse, todayK, pk, esc,
     n.style.top = past.style.height = y + 'px';
     n.firstChild.textContent = hm(m);
   }
+  /* ---- Wohin der Zeitstrahl von selbst schaut ---- */
+  const at = m => Math.max(0, Math.round((m - range[0]) * PX / 60 - 4)); // knapp über der Uhrzeit
+  function aim(s) {
+    const list = split(S.view).timed.slice().sort((a, b) => a.s - b.s);
+    if (S.view !== todayK()) return list.length ? at(list[0].s) : null;
+    // Heute: laufender oder nächster Eintrag, die Uhrzeit-Linie bleibt möglichst mit im Bild
+    const m = nowM(), next = list.find(x => !x.done && x.s + x.d > m), see = (s.clientHeight - 60) * 60 / PX;
+    if (!next) return at(m - 90);
+    if (next.s <= m) return at(m - next.s < see ? next.s : m - 30);
+    return at(next.s - m + 30 < see ? m - 30 : next.s);
+  }
   function after(el) {
     const s = el.querySelector('.zs');
     if (!s) return;
-    if (shownDay !== S.view && s.clientHeight) {
-      const first = Math.min(...split(S.view).timed.map(x => x.s), 540);
-      s.scrollTop = land === 'top' ? 0 : land === 'bottom' ? s.scrollHeight : ((S.view === todayK() ? nowM() - 90 : first - 30) - range[0]) * PX / 60;
+    const goal = aim(s), fresh = shownDay !== S.view;
+    // Beim Öffnen des Tages, und wenn Termine nachgeladen wurden, solange niemand selbst gescrollt hat
+    if (s.clientHeight && (fresh || goal != null && goal !== aimed && !sel && slot == null && !dragging && Math.abs(s.scrollTop - rest) < 2)) {
+      s.scrollTop = goal ?? (land === 'top' ? 0 : land === 'bottom' ? s.scrollHeight : at(510));
+      rest = s.scrollTop;
+      aimed = goal;
       shownDay = S.view;
       land = '';
     }
     tick(el);
   }
-  const reveal = (el, m) => { const s = el.querySelector('.zs'), y = (m - range[0]) * PX / 60; if (y < s.scrollTop || y > s.scrollTop + s.clientHeight - 70) s.scrollTop = y - 90; };
+  const reveal = (el, m, top) => { const s = el.querySelector('.zs'), y = (m - range[0]) * PX / 60; if (top || y < s.scrollTop || y > s.scrollTop + s.clientHeight - 70) s.scrollTop = at(m); };
 
   /* ---- Ändern ---- */
   const item = id => S.items.find(i => i.id === id);
@@ -135,7 +149,7 @@ window.makeZeit = ({ S, plan, saveItem, render, repaint, parse, todayK, pk, esc,
     slot = null;
     render();
     repaint();
-    reveal(el, m);
+    reveal(el, m, true);
   }
   function click(el, e) {
     const b = e.target.closest('button'), d = b?.dataset;
@@ -173,6 +187,24 @@ window.makeZeit = ({ S, plan, saveItem, render, repaint, parse, todayK, pk, esc,
       else return;
       el.querySelector(`.zb[data-b="${CSS.escape(b.dataset.b)}"]`)?.focus();
     });
+    // Nach dem Scrollen durch die Uhrzeiten rastet ein Eintrag oben ein, wenn er bis auf gut eine halbe Stunde passt
+    let hand = false, finger = false, calmed = 0;
+    const settle = () => {
+      clearTimeout(calmed);
+      calmed = setTimeout(() => {
+        const s = el.querySelector('.zs');
+        if (!hand || finger || dragging || sel || slot != null || !s) return;
+        hand = false;
+        const y = s.scrollTop, max = s.scrollHeight - s.clientHeight;
+        if (y < 2 || y > max - 2) return;
+        const to = split(S.view).timed.map(x => at(x.s)).filter(t => t <= max).sort((a, b) => Math.abs(a - y) - Math.abs(b - y))[0];
+        if (to != null && Math.abs(to - y) > 1 && Math.abs(to - y) < 34) s.scrollTo({ top: to, behavior: calm.matches ? 'auto' : 'smooth' });
+      }, 130);
+    };
+    el.addEventListener('scroll', settle, { capture: true, passive: true });
+    el.addEventListener('wheel', () => { hand = true; }, { passive: true });
+    el.addEventListener('touchstart', e => { finger = true; hand = !!e.target.closest('.zs'); }, { passive: true });
+    for (const t of ['touchend', 'touchcancel']) el.addEventListener(t, () => { finger = false; settle(); }, { passive: true });
     // Freie Stelle antippen legt die Uhrzeit für den nächsten Eintrag fest
     el.addEventListener('click', e => {
       const b = e.target.closest('.zb');
