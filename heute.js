@@ -49,6 +49,7 @@
   const connect = t => `<p>${t}</p><button class="lk" data-go="jahr">Mit intervals.icu verbinden</button>`;
   const hd = (t, s = '') => `<div class="h"><h2>${t}</h2><small>${s}</small></div>`;
   const TILES = {
+    wetter: { name: 'Wetter', html: () => window.wetter.html() },
     satz: { name: 'Satz zum Tag', html() { const [a, b, c] = headline(); return `<p class="big1">${esc(a)}<br><span>${esc(b)}</span></p>${c ? `<p class="lead">${esc(c)}</p>` : ''}`; } },
     neu: { name: 'Schnelleingabe', once: true, html: () => '<form id="nForm"><input id="nIn" autocomplete="off" enterkeyhint="done" placeholder="Was steht an?" aria-label="Neuer Eintrag"><button aria-label="Eintragen">+</button></form><p id="nMsg" role="status"></p>' },
     erholung: {
@@ -419,6 +420,7 @@
     addEventListener('pointerup', end);
     addEventListener('pointercancel', end);
   });
+  addEventListener('wetter', paint);
   addEventListener('fitness', () => { paint(); window.fitness.settle(); });
   addEventListener('zurueck', () => { zeit.recenter(); paint(); });
   zeit.bind(els.plan);
