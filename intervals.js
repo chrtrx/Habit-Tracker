@@ -18,12 +18,16 @@
 
   // Geplantes und Absolviertes einer Woche; erledigte Pläne erscheinen nur einmal
   async function week(from, to) {
+    const own = names();
     const range = { oldest: from, newest: shift(to, 1) };
     const [events, acts] = await Promise.all([get('events', range), get('activities', range)]);
     const inWeek = x => { const d = String(x.start_date_local || '').slice(0, 10); return d >= from && d <= to; };
+    // Aktivitäten, die nur über Strava kamen, gibt intervals.icu ohne Inhalt heraus.
+    // Name und Dauer lassen sich in der Woche nachtragen.
+    const blind = acts.filter(a => (!a.start_date_local || inWeek(a)) && !a.type && !a.moving_time);
+    blind.forEach(a => { const o = own[a.id]; a.name = o?.n || 'Strava-Einheit'; if (o?.m) a.moving_time = o.m * 60; });
     const done = acts.filter(inWeek), paired = new Set(done.map(a => a.paired_event_id).filter(Boolean));
-    // Aktivitäten, die nur über Strava kamen, gibt intervals.icu ohne Inhalt heraus
-    const hidden = acts.filter(a => (!a.start_date_local || inWeek(a)) && !a.type && !a.moving_time).length;
+    const hidden = blind.length, strava = blind.map(a => ({ id: String(a.id), at: a.start_date_local || '', n: own[a.id]?.n || '', m: own[a.id]?.m || '' }));
     const row = (x, ok) => ({ Einheit: x.name || SPORT[x.type] || x.type || 'Einheit', d: x.start_date_local, Dauer: dur(x.moving_time), Art: SPORT[x.type] || x.type || '', Erledigt: ok ? '__YES__' : '__NO__' });
     const rows = [
       ...events.filter(e => inWeek(e) && /^(WORKOUT|RACE)/.test(e.category || '') && !paired.has(e.id)).map(e => row(e, false)),
@@ -35,9 +39,10 @@
     });
     const days = {};
     items.forEach(i => { (days[i.d] ||= { done: 0, plan: 0 })[i.done ? 'done' : 'plan'] += i.secs; });
-    return { items, days, rows, hidden, secs: done.reduce((s, a) => s + (a.moving_time || 0), 0), load: done.reduce((s, a) => s + (a.icu_training_load || 0), 0), count: done.length };
+    return { items, days, rows, hidden, strava, secs: done.reduce((s, a) => s + (a.moving_time || 0), 0), load: done.reduce((s, a) => s + (a.icu_training_load || 0), 0), count: done.length };
   }
 
+  const names = () => { try { return JSON.parse(localStorage.getItem('np:strava-namen')) || {}; } catch { return {}; } };
   const readCache = () => { try { return JSON.parse(localStorage.getItem(CACHE)) || {}; } catch { return {}; } };
   function writeCache(k, v) {
     const c = readCache();
@@ -45,7 +50,7 @@
     Object.keys(c).filter(x => x !== 'form').sort().slice(0, -8).forEach(x => delete c[x]);
     try { localStorage.setItem(CACHE, JSON.stringify(c)); } catch {}
   }
-  const mem = {}, months = {}, ROUTE = 'planer:intervals-route', FIT = 'planer:intervals-fitness';
+  const mem = {}, months = {}, ROUTE = 'planer:intervals-route', FIT = 'planer:intervals-fitness', VIT = 'planer:intervals-koerper';
   const pending = new Set();
   // Lädt einen Zeitraum einmal und meldet sich, wenn er da ist
   function ensure(id, from, to, put) {
@@ -76,6 +81,25 @@
       return { none: true, strava: acts.length > 0 && acts.every(a => !a.type && !a.moving_time) };
     } catch { return old; }
   }
+  // Ruhepuls, HRV, Schlaf und, falls als eigene Felder angelegt, die Schlafphasen in Sekunden
+  function vital(all) {
+    const keys = [...new Set(all.flatMap(x => Object.keys(x).filter(k => typeof x[k] === 'number' && x[k] > 0)))];
+    const find = (yes, no = /$^/) => {
+      const k = keys.find(k => yes.test(k) && !no.test(k));
+      if (!k) return () => null;
+      const max = Math.max(...all.map(x => +x[k] || 0)), pct = /pct|perc|prozent/i.test(k), f = max <= 14 ? 3600 : max <= 900 ? 60 : 1; // Stunden, Minuten oder Sekunden
+      return x => x[k] > 0 ? Math.round(pct ? x[k] / 100 * (x.sleepSecs || 0) : x[k] * f) : null;
+    };
+    const get = [find(/deep|tief/i), find(/(^|_)rem|REM|[a-z]Rem([A-Z_]|$)/, /remark|remain/i), find(/light|leicht|(^|[^s])core/i, /score/i), find(/awake|wach/i)];
+    return all.map(x => {
+      const p = get.map(f => f(x)), o = { d: x.id };
+      if (x.restingHR > 0) o.r = x.restingHR;
+      if (x.hrv > 0) o.h = x.hrv;
+      if (x.sleepSecs > 0) o.s = x.sleepSecs;
+      if (p[0] || p[1]) { o.p = p; o.s ||= p[0] + p[1] + p[2]; }
+      return o;
+    }).filter(o => o.r || o.h || o.s).sort((a, b) => a.d.localeCompare(b.d));
+  }
   const tell = detail => dispatchEvent(new CustomEvent('intervals', { detail }));
 
   const mcp = {
@@ -103,13 +127,16 @@
       return (w?.items || []).filter(i => i.d === k);
     }, connected: () => !!getKey(),
     async connect(key) { await get('activities', { oldest: iso(new Date()), newest: shift(iso(new Date()), 1) }, key); localStorage.setItem(KEY, key); },
-    disconnect() { localStorage.removeItem(KEY); localStorage.removeItem(CACHE); localStorage.removeItem(ROUTE); localStorage.removeItem(FIT); },
+    disconnect() { localStorage.removeItem(KEY); localStorage.removeItem(CACHE); localStorage.removeItem(ROUTE); localStorage.removeItem(FIT); localStorage.removeItem(VIT); },
+    names, vitalCache: () => { try { return JSON.parse(localStorage.getItem(VIT)); } catch { return null; } },
     // Ein Jahr Fitness und Ermüdung als [Tag, Fitness, Ermüdung]
     fitnessCache: () => { try { return JSON.parse(localStorage.getItem(FIT)); } catch { return null; } },
     async fitness() {
       const t = iso(new Date());
       try {
-        const d = (await get('wellness', { oldest: shift(t, -364), newest: t })).filter(x => x.ctl != null && x.atl != null && x.id <= t).sort((a, b) => a.id.localeCompare(b.id)).map(x => [x.id, +x.ctl.toFixed(1), +x.atl.toFixed(1)]);
+        const all = await get('wellness', { oldest: shift(t, -364), newest: t });
+        try { localStorage.setItem(VIT, JSON.stringify(vital(all))); dispatchEvent(new Event('vital')); } catch {}
+        const d = all.filter(x => x.ctl != null && x.atl != null && x.id <= t).sort((a, b) => a.id.localeCompare(b.id)).map(x => [x.id, +x.ctl.toFixed(1), +x.atl.toFixed(1)]);
         try { localStorage.setItem(FIT, JSON.stringify(d)); } catch {}
         return d;
       } catch { return null; }

@@ -283,18 +283,17 @@
   /* ---- Einrasten: immer so viele Kacheln je Bildschirm, wie ganz hineinpassen ---- */
   function pages() {
     const doc = document.documentElement, phone = innerWidth < 900 && app.tab() === 'heute' && !document.body.classList.contains('editing');
-    const set = (e, k, v) => { if (e.style[k] !== v) e.style[k] = v; };
     doc.classList.toggle('rasten', phone);
-    if (!phone) { set(root, 'marginBottom', ''); for (const g of root.children) set(g, 'marginTop', ''); return; }
+    if (!phone) return;
     if (document.activeElement?.matches('input,textarea')) return; // Tastatur offen: nichts verschieben
     // Echte Bildschirmhöhe von der Leiste unten ablesen, das iPhone meldet als Web-App eine zu kleine
     const bar = $('tabs'), V = Math.round(bar.getBoundingClientRect().bottom + parseFloat(getComputedStyle(bar).bottom));
     if (doc.style.getPropertyValue('--hoch') !== V + 'px') doc.style.setProperty('--hoch', V + 'px');
     const cs = getComputedStyle(doc), top = parseFloat(cs.scrollPaddingTop) || 0, bottom = parseFloat(cs.scrollPaddingBottom) || 0, H = V - top - bottom;
     const gap = parseFloat(getComputedStyle(root).rowGap) || 0, own = g => g === els.plan || g === els.monat;
-    const box = root.getBoundingClientRect(), begin = box.top + scrollY, margin = parseFloat(root.style.marginBottom) || 0, foot = doc.scrollHeight - (box.bottom + scrollY) - margin;
+    const begin = root.getBoundingClientRect().top + scrollY;
     const edge = (g, k) => parseFloat(getComputedStyle(g)[k]) || 0; // eigene Ränder der Kacheln mitrechnen
-    const tall = l => l.reduce((n, g) => n + g.offsetHeight + gap + (g.style.marginTop ? 0 : edge(g, 'marginTop')) + edge(g, 'marginBottom'), -gap);
+    const tall = l => l.reduce((n, g) => n + g.offsetHeight + gap + edge(g, 'marginTop') + edge(g, 'marginBottom'), -gap);
     // Kacheln auf Seiten verteilen, Kalender und Tagesplan bekommen je eine eigene
     let list = [[]];
     for (const g of root.children) {
@@ -304,20 +303,10 @@
     }
     // Eine einzelne flache Kachel bekommt keine eigene Seite
     list = list.reduce((r, l) => { const p = r.at(-1); if (p && !own(p[0]) && !own(l[0]) && tall(l) < 130) p.push(...l); else r.push(l); return r; }, []);
-    // Die nächste Seite beginnt erst unterhalb des Bildschirms, damit nichts hervorschaut
-    let y = begin, start = 0;
-    list.forEach((l, n) => {
-      const z = y + tall(l), next = Math.max(z + gap + top, start + V - (n ? top : 0)) + 1, room = n ? H : V - bottom - begin;
-      l.forEach((g, i) => {
-        g.classList.toggle('halt', !!n && !i);
-        g.classList.toggle('fest', !!n && !i && own(g));
-        g.classList.toggle('ende', i > 0 && i === l.length - 1 && tall(l) > room + 1);
-        if (i) set(g, 'marginTop', '');
-      });
-      if (list[n + 1]) { set(list[n + 1][0], 'marginTop', Math.round(next - z - gap) + 'px'); y = start = Math.round(next - z - gap) + z + gap; }
-      else set(root, 'marginBottom', n ? Math.max(0, Math.ceil(start - top + V - z - foot)) + 'px' : '');
-    });
-    if (list[0][0]) set(list[0][0], 'marginTop', '');
+    list.forEach((l, n) => l.forEach((g, i) => {
+      g.classList.toggle('halt', !!n && !i);
+      g.classList.toggle('fest', !!n && !i && own(g));
+    }));
   }
   // Ändert eine Kachel ihre Größe, verschieben sich auch die Seiten
   let later = 0;
