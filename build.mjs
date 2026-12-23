@@ -21,6 +21,8 @@ swap(/<\/head>/, `<meta name="theme-color" content="#ffd9c2">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="dunkel.css" id="dunkel" media="(prefers-color-scheme:dark)">
+<script src="modus.js"></script>
 <script src="intervals.js"></script>
 </head>`, 'head');
 swap(/<\/body>/, '<script src="wetter.js"></script>\n<script src="fitness.js"></script>\n<script src="app.js"></script>\n<script src="kalender.js"></script>\n<script src="eintragen.js"></script>\n<script src="zeitstrahl.js"></script>\n<script src="heute.js"></script>\n<script src="mindmap.js"></script>\n</body>', 'body');
