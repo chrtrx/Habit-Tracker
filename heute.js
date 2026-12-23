@@ -125,7 +125,7 @@
           const chip = x => { const c = x.kind === 'cal' ? x.color : ''; return `<i class="${x.kind}${x.done ? ' done' : ''}"${c ? ` style="--c:${c};--i:${window.kalender.inkOn(c)}"` : ''}>${esc(x.text)}</i>`; };
           return `<button data-a="go" data-k="${k}" class="${d.getMonth() === m ? '' : 'out '}${k === todayK() ? 'now ' : ''}${k === S.view ? 'sel' : ''}" aria-label="${d.getDate()}. ${MON[d.getMonth()]}, ${l.length ? plural(l.length, 'Eintrag', 'Einträge') : 'frei'}"${k === S.view ? ' aria-current="date"' : ''}><b>${d.getDate()}</b>${l.slice(0, max).map(chip).join('')}${l.length > max ? `<small>+${l.length - max}</small>` : ''}</button>`;
         });
-        return `<div class="h"><h2>${MON[m]} ${first.getFullYear()}</h2><div class="mn"><button data-m="-1" aria-label="Vorheriger Monat">‹</button><button data-m="1" aria-label="Nächster Monat">›</button></div></div>
+        return `<div class="h"><h2>${MON[m]} ${first.getFullYear()}</h2><div class="mn">${window.kalender && (window.kalender.conf().links.length || window.kalender.conf().user) ? '<button data-sync aria-label="Kalender aktualisieren"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.3M20 5v6h-6"/></svg></button>' : ''}<button data-m="-1" aria-label="Vorheriger Monat">‹</button><button data-m="1" aria-label="Nächster Monat">›</button></div></div>
           <div class="wh" aria-hidden="true">${['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map(x => `<span>${x}</span>`).join('')}</div><div class="mg">${cells.join('')}</div>`;
       }
     },
@@ -352,6 +352,12 @@
     if (b.dataset.turn) { turn(+b.dataset.turn); return; }
     if (b.dataset.view) { localStorage.setItem(VIEW, JSON.stringify(b.dataset.view)); paint(); return; }
     if (els.plan.contains(b)) zeit.click(els.plan, e);
+    if (b.dataset.sync != null) {
+      const spin = b.firstElementChild.animate([{ rotate: '0deg' }, { rotate: '360deg' }], { duration: 900, iterations: Infinity });
+      const say = t => { const h = els.monat.querySelector('.h h2'), old = h.textContent; h.textContent = t; setTimeout(() => { if (h.textContent === t) h.textContent = old; }, 1800); };
+      window.kalender.reload().then(ok => { spin.cancel(); say(ok ? 'Aktualisiert' : 'Keine Verbindung'); });
+      return;
+    }
     if (b.dataset.m) { turn(+b.dataset.m, els.monat); return; }
     if (b.dataset.a === 'go') setTimeout(loadTrain); // Woche im Tab „Woche“ nachladen
     if (b.dataset.go) app.show(b.dataset.go);

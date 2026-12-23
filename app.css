@@ -127,7 +127,7 @@ body:not([data-tab=heute]) #heute,.editing #heute,.editing main{display:none}
 
 /* Monatskalender */
 .t-monat{padding:14px 8px 10px}.t-monat .h{padding:0 4px 0 10px;align-items:center}
-.mn{display:flex}.mn button{width:44px;height:44px;border-radius:50%;font-size:20px}
+.mn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block;margin:auto}.mn{display:flex}.mn button{width:44px;height:44px;border-radius:50%;font-size:20px}
 .wh,.mg{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}.wh{font-size:12px;color:var(--mute);text-align:center;padding:2px 0 4px}
 .mg button{display:flex;flex-direction:column;gap:2px;min-height:74px;padding:3px 1.5px 4px;border-top:1px solid var(--line);font-size:12px;text-align:left;min-width:0}
 .mg b{align-self:center;min-width:24px;height:24px;border-radius:12px;display:grid;place-items:center;font-size:14px;font-weight:500}
