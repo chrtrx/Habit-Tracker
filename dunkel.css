@@ -1,0 +1,22 @@
+/* Dunkles Aussehen. Wird nach app.css geladen, modus.js schaltet es über das media-Attribut. */
+:root{color-scheme:dark;--bg:#0b0a0d;--card:#17151b;--card2:#26232c;--line:#ffffff1a;--ink:#f6f3f9;--on:#17131c;--mute:#a8a1b1;--soft:#c3bccb;--acc2:#ff9a66;
+  --in:#100e13;--track:#2f2b36;--rim:#6d6577;--lila:#2f2a3a;--lila-ink:#ebe4f7;--plum2:#b79df0;--mint:#17151b;--mint-ink:#9fd6b2;--mint-rim:#3f6e50;--sky:#17151b;--sky-ink:#f6f3f9;--tag:#26232c;--rosa:#4a1d43;--rosa-ink:#ffa6dc}
+body{background:var(--bg)}
+.tile,.card,#nForm,.e,.t-tage button:not([aria-current]){box-shadow:inset 0 0 0 1px #ffffff12}
+.t-tag,.t-tage,.t-neu,.t-wetter{box-shadow:none}
+.t-satz{box-shadow:inset 0 0 26px #ffb8e659,inset 0 0 0 1px #ffffff30}.t-erholung{box-shadow:inset 0 0 24px #ffc39a40}
+header .ib,header .pill{background:#201d26}
+.ib,.pill{color:var(--ink)}
+#nForm:focus-within{box-shadow:0 0 0 2px var(--ink)}
+.wd.now{background:#2a1810}.dot.due{background:#1b3325}.chip.on{background:#1b3325;border-color:#4e9a69}
+.yd{background:#2b2832}.yd.fut{background:#141217;border-color:#26232c}.yd.l1{background:#5c2a16}.yd.l2{background:#94401b}.yd.l3{background:#cc5520}.yd.l4{background:#ff6a2b}
+.gl{border-color:#4a5f78}
+#radar [stroke="#3a2e27"]{stroke:#3a3542}
+.wq button{background:var(--card2)}.wq button:last-child{background:#fff;color:#17131c}.glass path[fill="#fff"]{fill:#2f2b36}
+.swdel{background:#4a1d18;color:#ffb9ae}
+.fit{--fi:#5cb4e6;--er:#a78bf0}.fit .v1{color:#7cc4ee}.n0{color:#ff8d85;fill:#ff8d85!important}.n1{color:#76cf7b;fill:#76cf7b!important}.n2{color:#b5aebd;fill:#b5aebd!important}.n3{color:#7cc4ee;fill:#7cc4ee!important}.n4{color:#e5bd4a;fill:#e5bd4a!important}
+.zpast{background:#ffffff0a}.ghost{border-color:#8d83a0}
+#tabs{box-shadow:inset 0 0 0 1px #ffffff17,0 14px 40px #000}.toast{background:#2a2731;box-shadow:0 10px 30px #000}
+#edit li.off{box-shadow:inset 0 0 0 1.5px #3a3542}
+#cMind{--plum:#33244f}#cMind input,#cMind textarea{background:#ffffff1f;color:#fff}#cMind ::placeholder{color:#cfc3e0}.zb.done b{color:var(--soft)}
+.mg i:not(.cal):not(.train){background:#3a3542;color:#f6f3f9}

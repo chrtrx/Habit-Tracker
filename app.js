@@ -67,7 +67,7 @@
     ? `<p class="mute">intervals.icu liefert dein Training und deine Form.</p><button class="pill" id="ivOff">Trennen</button>`
     : `<p class="mute">Hol dir Training und Form aus intervals.icu: dort unter Einstellungen bei „Developer Settings“ einen API-Key erstellen und hier einfügen. Er bleibt auf diesem Gerät.</p>
       <form class="in" id="ivForm"><input id="ivKey" type="password" autocomplete="off" autocapitalize="off" placeholder="API-Key" aria-label="API-Key von intervals.icu"><button class="add">Verbinden</button></form>`) + '</div>';
-  box.before(con);
+  box.before(window.modus.card(), con);
   window.wetter.settings(con);
   con.addEventListener('submit', async e => {
     if (e.target.id !== 'ivForm') return;

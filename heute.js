@@ -28,14 +28,14 @@
   /* ---- Tagesplan: Termine, Training und Aufgaben in einer Liste ---- */
   function plan(k) {
     const cal = (window.kalender?.onDay(k) || []).map(e => ({ kind: 'cal', time: e.time, sort: e.time ? (e.time.startsWith('bis') ? '00:01' : e.time) : '00:00', text: e.t, sub: e.l || (e.time ? '' : 'Ganztägig'), color: e.color, s: e.s, e: e.e }));
-    const train = iv.itemsOn(k).map(t => ({ ...t, time: t.time || (t.done ? '' : zeit.trainTime(k, t.name)) })).map(t => ({ kind: 'train', id: zeit.tid(k, t.name), time: t.time, sort: t.time || '98', text: t.name, sub: [t.art !== t.name && t.art, iv.dur(t.secs)].filter(Boolean).join(', '), done: t.done, secs: t.secs }));
+    const train = iv.itemsOn(k).map(t => ({ ...t, time: t.time || (t.done ? '' : zeit.trainTime(k, t.name)) })).map(t => ({ kind: 'train', id: zeit.tid(k, t.name), time: t.time, sort: t.time || '98', text: t.name, sub: [t.art !== t.name && t.art, iv.dur(t.secs)].filter(Boolean).join(', '), done: t.done, secs: t.secs, art: t.art }));
     const items = itemsOn(k).map(i => ({ kind: 'item', id: i.id, time: i.time, sort: i.time || '99', text: i.text, done: i.done, dur: i.dur }));
     return [...cal, ...train, ...items].sort((a, b) => a.sort.localeCompare(b.sort));
   }
 
   const { ZONES, zone, sign, form: calc } = window.fitness, F = x => x ? calc(...x) : null;
 
-  /* ---- Satz zum Tag: erst das Besondere, dann das Nächste, dann der Rest ---- */
+  /* ---- Karte „Als Nächstes“: erst das Besondere, dann das Nächste, dann der Rest ---- */
   const FEST = /^(heiligabend|silvester|neujahr|nikolaus|rosenmontag|aschermittwoch|karfreitag|oster\S+|pfingst\S+|christi himmelfahrt|fronleichnam|mariä himmelfahrt|reformationstag|allerheiligen|heilige drei könige|muttertag|vatertag|buß- und bettag|tag der .+|\d\. ?(advent|weihnachts(feier)?tag))$/i;
   const cut = t => t.length > 42 ? t.slice(0, 40).trimEnd() + '…' : t;
   const join = l => l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' und ' + l.at(-1);
@@ -56,39 +56,94 @@
     let a = fest ? Math.abs(diff) > 1 ? dot(fest.text.trim()) : `${name} ${diff < 0 ? 'war' : 'ist'} ${festText(fest)}.` : trip ? dot(tripText) : '';
     const second = fest && trip ? dot(tripText) : '';
 
+    const at = x => /^\d/.test(x.time || ''), mins = t => +t.slice(0, 2) * 60 + +t.slice(3, 5), until = x => x.kind === 'cal' && typeof x.e === 'number' && x.e < +addD(d, 1) ? 'bis ' + new Date(x.e).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr' : '';
+    const about = x => x.kind === 'cal' ? [x.sub, until(x)].filter(Boolean).join(', ') : x.kind === 'train' && x.secs ? iv.dur(x.secs) : '';
+    const label = l => ({ top: fest || trip ? a.replace(/\.$/, '') : l, top2: second.replace(/\.$/, '') });
     if (diff < 0) {
       const done = rest.filter(x => x.done || x.kind === 'cal');
-      return [a || name + '.', second || (done.length ? dot(join(done.slice(0, 2).map(x => cut(x.text)))) : rest.length ? 'Nichts erledigt.' : 'Nichts eingetragen.'), ''];
+      return { ...label(name), title: done.length ? join(done.slice(0, 2).map(x => cut(x.text))) + (done.length > 2 ? ` und ${done.length - 2} mehr` : '') : rest.length ? 'Nichts erledigt' : 'Nichts eingetragen' };
     }
     if (diff > 0) {
-      const next = rest.find(x => /^\d/.test(x.time || '')) || rest[0];
-      const b = next ? dot((/^\d/.test(next.time || '') ? `Um ${next.time} ` : '') + say(next)) : '';
-      return [a || name + '.', second || b || (a ? 'Sonst ist nichts geplant.' : 'Noch nichts geplant.'), second ? others() : others(next)];
+      const next = rest.find(at) || rest[0], base = { ...label(name), more: others(next) };
+      if (!next) return { ...base, title: a ? 'Sonst ist nichts geplant' : 'Noch nichts geplant' };
+      return at(next) ? { ...base, big: next.time, unit: 'Uhr', title: cut(next.text), sub: about(next) } : { ...base, title: cut(next.text), sub: about(next) };
     }
-    const h = new Date().getHours(), now = String(h).padStart(2, '0') + ':' + String(new Date().getMinutes()).padStart(2, '0'), ms = Date.now();
-    a ||= h < 11 ? 'Guten Morgen.' : h < 18 ? 'Guten Tag.' : 'Guten Abend.';
-    const live = rest.find(x => x.kind === 'cal' && typeof x.s === 'number' && x.s <= ms && ms < x.e), next = rest.find(x => /^\d/.test(x.time || '') && x.time > now && !x.done);
+    const D = new Date(), h = D.getHours(), now = String(h).padStart(2, '0') + ':' + String(D.getMinutes()).padStart(2, '0'), ms = Date.now(), min = n => n === 1 ? 'Minute' : 'Minuten';
+    const live = rest.find(x => x.kind === 'cal' && typeof x.s === 'number' && x.s <= ms && ms < x.e), next = rest.find(x => at(x) && x.time > now && !x.done);
     const open = rest.filter(x => x.kind !== 'cal' && !x.done), train = open.find(x => x.kind === 'train'), todo = open.filter(x => x.kind === 'item');
-    const did = rest.filter(x => x.done), left = rest.filter(x => x !== live && (x.kind === 'cal' ? x.time > now && /^\d/.test(x.time) : !x.done));
-    const more = used => { const l = left.filter(x => x !== used), n = l.slice(0, 3).map(x => (x.time && x.time > now && /^\d/.test(x.time) ? x.time + ' ' : '') + cut(x.text)); return l.length ? `Außerdem: ${join(l.length > 3 ? [...n.slice(0, 2), l.length - 2 + ' weitere'] : n)}` : ''; };
-    if (live) return [a, dot(`Gerade ${cut(live.text)}`), more()];
-    if (next) return [a, dot(`Um ${next.time} ${say(next)}`), more(next)];
-    if (train) return [a, dot(`Offen ist noch ${say(train)}`), form?.now && zone(F(form.now)) === 0 ? 'Du bist stark belastet, geh es locker an.' : more(train)];
-    if (todo.length) return [a, todo.length === 1 ? dot(`Noch offen: ${cut(todo[0].text)}`) : `Noch ${todo.length} Aufgaben offen.`, todo.length > 1 ? join(todo.slice(0, 3).map(x => cut(x.text))) + (todo.length > 3 ? ' …' : '') : ''];
+    const did = rest.filter(x => x.done), left = rest.filter(x => x !== live && (x.kind === 'cal' ? x.time > now && at(x) : !x.done));
+    const more = used => { const l = left.filter(x => x !== used), n = l.slice(0, 3).map(x => (x.time && x.time > now && at(x) ? x.time + ' ' : '') + cut(x.text)); return l.length ? `Außerdem: ${join(l.length > 3 ? [...n.slice(0, 2), l.length - 2 + ' weitere'] : n)}` : ''; };
+    if (live) {
+      const n = Math.ceil((live.e - ms) / 6e4), t = { ...label('Läuft gerade'), pill: fest || trip ? 'Läuft gerade' : '', title: cut(live.text), sub: about(live), more: more() };
+      return n <= 120 ? { ...t, big: String(n), unit: `${min(n)} noch` } : t;
+    }
+    if (next) {
+      const n = mins(next.time) - mins(now), t = { ...label('Als Nächstes'), title: cut(next.text), sub: about(next), more: more(next) };
+      return n <= 120 ? { ...t, big: String(n), unit: min(n), pill: next.time + ' Uhr' } : { ...t, big: next.time, unit: 'Uhr', pill: `in ${Math.round(n / 60)} Std.` };
+    }
+    if (train) {
+      const n = Math.round((train.secs || 0) / 60), t = { ...label('Offen ist noch'), pill: 'Training', title: cut(train.text), more: form?.now && zone(F(form.now)) === 0 ? 'Du bist stark belastet, geh es locker an.' : more(train) };
+      return n ? { ...t, big: String(n), unit: min(n) } : t;
+    }
+    if (todo.length) return todo.length === 1 ? { ...label('Noch offen'), title: cut(todo[0].text) } : { ...label('Noch offen'), big: String(todo.length), unit: 'Aufgaben', more: join(todo.slice(0, 3).map(x => cut(x.text))) + (todo.length > 3 ? ' …' : '') };
     // Heute ist durch, also ein Blick auf morgen
     const tk = key(addD(d, 1)), tl = plan(tk), tt = theme(tl, tk), tn = tl.filter(x => x !== tt.fest && x !== tt.trip);
-    const ahead = [tt.fest && festText(tt.fest), tt.tripText, ...tn.slice(0, 2).map(x => (/^\d/.test(x.time || '') ? x.time + ' ' : '') + cut(x.text))].filter(Boolean);
-    const b = did.length ? did.length === 1 ? dot(`${cut(did[0].text)} ist geschafft`) : 'Alles geschafft.' : second || (rest.length ? 'Für heute war es das.' : h < 18 ? 'Der Tag gehört dir.' : 'Der Abend gehört dir.');
-    return [a, b, ahead.length ? `Morgen: ${join(ahead)}` : ''];
+    const ahead = [tt.fest && festText(tt.fest), tt.tripText, ...tn.slice(0, 2).map(x => (at(x) ? x.time + ' ' : '') + cut(x.text))].filter(Boolean);
+    const title = did.length ? did.length === 1 ? `${cut(did[0].text)} ist geschafft` : 'Alles geschafft' : rest.length ? 'Für heute war es das' : h < 18 ? 'Der Tag gehört dir' : 'Der Abend gehört dir';
+    return { ...label(h < 11 ? 'Guten Morgen' : h < 18 ? 'Guten Tag' : 'Guten Abend'), title, more: ahead.length ? `Morgen: ${join(ahead)}` : '' };
   }
+  // Zahlen in Punktschrift, der Doppelpunkt wird gezeichnet
+  const pts = t => esc(t).replace(':', '<i class="ko"></i>');
+  const svg = p => `<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
+  const ICON = {
+    cal: svg('<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>'),
+    item: svg('<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>'),
+    rad: svg('<circle cx="6" cy="16" r="4"/><circle cx="18" cy="16" r="4"/><path d="m6 16 4-8h5l3 8M10 8l4 8M14 5h3"/>'),
+    lauf: svg('<path d="M3 15.5V9l3.5 1.5L9 7l4 5 5.5 1.8A3.5 3.5 0 0 1 21 17v1.5H5a2 2 0 0 1-2-2zM11 11.5l1.5-1M13.5 13.5l1.3-1.3"/>'),
+    sport: svg('<path d="M3 12h4l3-7 4 14 3-7h4"/>')
+  };
+  const icon = x => x.kind !== 'train' ? ICON[x.kind] : /rad|ride|bike/i.test(x.art) ? ICON.rad : /lauf|run|wander|geh/i.test(x.art) ? ICON.lauf : ICON.sport;
 
   /* ---- Kacheln ---- */
   const connect = t => `<p>${t}</p><button class="lk" data-go="jahr">Mit intervals.icu verbinden</button>`;
   const hd = (t, s = '') => `<div class="h"><h2>${t}</h2><small>${s}</small></div>`;
   const TILES = {
     wetter: { name: 'Wetter', html: () => window.wetter.html() },
-    satz: { name: 'Satz zum Tag', html() { const [a, b, c] = headline(); return `<p class="big1">${esc(a)}<br><span>${esc(b)}</span></p>${c ? `<p class="lead">${esc(c)}</p>` : ''}`; } },
+    tage: {
+      name: 'Wochenleiste', html() {
+        const mon = pk(monday(S.view));
+        return [...Array(7)].map((_, i) => {
+          const d = addD(mon, i), k = key(d), l = plan(k), over = k < todayK(), busy = l.some(x => x.kind === 'cal' ? !over : !x.done);
+          return `<button data-a="go" data-k="${k}"${k === todayK() ? ' class="now"' : ''}${k === S.view ? ' aria-current="date"' : ''} aria-label="${WD[d.getDay()]}, ${d.getDate()}. ${MON[d.getMonth()]}, ${l.length ? plural(l.length, 'Eintrag', 'Einträge') : 'frei'}">${'MDMDFSS'[i]}<b>${d.getDate()}</b><i class="${busy ? 'an' : l.length ? 'ok' : ''}"></i></button>`;
+        }).join('');
+      }
+    },
+    satz: {
+      name: 'Als Nächstes', html() {
+        const x = headline();
+        return `<div class="nt"><p>${esc(x.top)}${x.top2 ? `<small>${esc(x.top2)}</small>` : ''}</p>${x.pill ? `<em>${esc(x.pill)}</em>` : ''}</div>`
+          + (x.big ? `<p class="pt gz1" role="img" aria-label="${esc(x.big)}">${pts(x.big)}</p><p class="ng">${esc(x.unit)}</p>` : '')
+          + (x.title ? `<h2${x.big ? '' : ' class="solo"'}>${esc(x.title)}</h2>` : '') + (x.sub ? `<p class="sub">${esc(x.sub)}</p>` : '') + (x.more ? `<p class="lead">${esc(x.more)}</p>` : '')
+          + (lay('heute').off.includes('plan') ? '' : '<button class="go" data-plan>Tag planen</button>');
+      }
+    },
     neu: { name: 'Schnelleingabe', once: true, html: () => '<form id="nForm"><input id="nIn" autocomplete="off" enterkeyhint="done" placeholder="Was steht an?" aria-label="Neuer Eintrag"><button aria-label="Eintragen">+</button></form><p id="nMsg" role="status"></p>' },
+    tag: {
+      name: 'Tagesliste', html() {
+        const l = plan(S.view), can = l.filter(x => x.kind !== 'cal'), isT = S.view === todayK(), ms = Date.now(), max = l.length > 6 ? 5 : 6;
+        if (!l.length) return '';
+        const next = isT && l.find(x => x.kind === 'cal' && typeof x.s === 'number' && x.time && x.s > ms);
+        const row = x => {
+          const timed = x.kind === 'cal' && x.time, live = isT && timed && x.s <= ms && ms < x.e, over = timed && x.e <= ms, wait = x === next && Math.round((x.s - ms) / 6e4);
+          const sub = timed ? `${x.time}${x.time.startsWith('bis') || x.e >= +addD(pk(S.view), 1) ? '' : ' bis ' + new Date(x.e).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}` : [x.time, x.kind === 'cal' ? 'Ganztägig' : x.kind === 'train' ? [iv.dur(x.secs), !x.done && !x.time && 'geplant'].filter(Boolean).join(' ') : !x.time && 'Aufgabe'].filter(Boolean).join(', ');
+          const text = `<b>${esc(x.text)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}`, c = x.kind === 'cal' ? x.color : x.kind === 'train' ? 'var(--train)' : '#a98be8';
+          const right = x.kind === 'item' ? `<button class="ck" data-a="tog" data-id="${esc(x.id)}" aria-label="${esc(x.text)} erledigt" aria-pressed="${!!x.done}">${tick}</button>` : x.kind === 'train' && x.done ? `<span class="ck" role="img" aria-label="Absolviert">${tick}</span>` : live ? '<em>jetzt</em>' : wait ? `<em>in ${wait < 60 ? wait + ' min' : Math.floor(wait / 60) + ':' + String(wait % 60).padStart(2, '0') + ' h'}</em>` : '<span></span>';
+          return `<li class="e ${x.kind}${x.done ? ' done' : ''}${over ? ' vorbei' : ''}"${x.kind === 'item' ? ` data-sw="${esc(x.id)}"` : ''} style="--c:${c}${x.kind === 'cal' ? `;--i:${window.kalender.inkOn(x.color)}` : x.kind === 'train' ? ';--i:var(--train-ink)' : ''}"><u>${icon(x)}</u>${x.kind === 'item' ? `<button class="tx" data-open="${esc(x.id)}">${text}</button>` : `<span class="tx">${text}</span>`}${right}${x.kind === 'item' && x.id === openId ? more(x.id, true) : ''}</li>`;
+        };
+        const v = pk(S.view), diff = Math.round((v - pk(todayK())) / 864e5);
+        return hd({ 0: 'Heute', 1: 'Morgen', '-1': 'Gestern' }[diff] || WD[v.getDay()], can.length ? `${can.filter(x => x.done).length} von ${can.length} erledigt` : '') + '<ul>' + l.slice(0, max).map(row).join('') + '</ul>' + (l.length > max ? `<button class="lk" data-plan>${l.length - max} weitere im Tagesplan</button>` : '');
+      }
+    },
     erholung: {
       name: 'Erholung', html() {
         if (!iv.connected()) return hd('Erholung') + connect('Hier siehst du, wie frisch du bist.');
@@ -108,7 +163,7 @@
         const mon = monday(S.view), w = iv.weekOf(mon), days = w?.days || {};
         const all = [...Array(7)].map((_, i) => { const k = key(addD(pk(mon), i)); return { k, ...(days[k] || { done: 0, plan: 0 }) }; });
         const done = all.reduce((s, d) => s + d.done, 0), plan = all.reduce((s, d) => s + d.plan, 0), max = Math.max(3600, ...all.map(d => d.done + d.plan));
-        return hd('Training', 'Woche') + `<p class="num">${hm(done)} <small>${plan ? 'von ' + hm(done + plan) + ' h' : 'h'}</small></p>
+        return hd('Training', 'Woche') + `<p class="num pt">${pts(hm(done))} <small>${plan ? 'von ' + hm(done + plan) + ' h' : 'h'}</small></p>
           <div class="bars">${all.map((d, i) => `<div${d.k === todayK() ? ' class="now"' : ''}>${d.plan ? `<i class="p" style="height:${Math.max(6, d.plan / max * 58)}px"></i>` : ''}${d.done ? `<i style="height:${Math.max(6, d.done / max * 58)}px"></i>` : ''}${!d.plan && !d.done ? '<i style="height:3px"></i>' : ''}<span>${'MDMDFSS'[i]}</span></div>`).join('')}</div>`;
       }
     },
@@ -358,6 +413,7 @@
   root.addEventListener('click', e => {
     const b = e.target.closest('button');
     if (!b) return;
+    if (b.dataset.plan != null) { els.plan.scrollIntoView({ behavior: calm.matches ? 'auto' : 'smooth', block: 'start' }); return; }
     if (b.dataset.turn) { turn(+b.dataset.turn); return; }
     if (b.dataset.view) { localStorage.setItem(VIEW, JSON.stringify(b.dataset.view)); paint(); return; }
     if (els.plan.contains(b)) zeit.click(els.plan, e);
@@ -396,8 +452,10 @@
   /* ---- Wischen: Seite umblättern oder Aufgabe löschen ---- */
   const calm = matchMedia('(prefers-reduced-motion:reduce)');
   function flip(dir) { const d = pk(month + '-01'); month = key(new Date(d.getFullYear(), d.getMonth() + dir, 1)).slice(0, 7); paint(); }
+  // Die Wochenleiste blättert um sieben Tage
+  const woche = dir => document.querySelector(`.t-tage [data-k]`) && (() => { const b = els.tage.firstElementChild; b.dataset.k = key(addD(pk(S.view), dir * 7)); b.click(); })();
   function turn(dir, el = els.plan) {
-    const go = () => el === els.monat ? flip(dir) : hold(el, () => $(dir > 0 ? 'next' : dir < 0 ? 'prev' : 'todayBtn').click());
+    const go = () => el === els.monat ? flip(dir) : el === els.tage ? woche(dir) : hold(el, () => $(dir > 0 ? 'next' : dir < 0 ? 'prev' : 'todayBtn').click());
     if (!dir || calm.matches) { el.style.transform = ''; go(); return; }
     const from = el.style.transform || 'none', away = `perspective(900px) translateX(${-dir * 60}%) rotateY(${dir * 28}deg)`;
     el.animate([{ transform: from, opacity: 1 }, { transform: away, opacity: 0 }], { duration: 150, easing: 'ease-in' }).finished.then(() => {
@@ -416,7 +474,7 @@
     toast('Gelöscht: ' + i.text.slice(0, 40), () => { S.items.push(i); saveItem(i); render(); });
   }
   root.addEventListener('pointerdown', e => {
-    const tile = e.target.closest('.t-plan,.t-liste,.t-monat');
+    const tile = e.target.closest('.t-plan,.t-liste,.t-monat,.t-tag,.t-tage');
     if (!tile || e.pointerType === 'mouse' || e.target.closest('.zt,input,.zb.sel:not(.fix)')) return;
     const own = e.target.closest('[data-sw],.zb.item'), id = own?.dataset.sw || own?.dataset.b, x0 = e.clientX, y0 = e.clientY, t0 = Date.now();
     let mode = '', dx = 0, red = null;
@@ -466,6 +524,9 @@
     addEventListener('pointerup', end);
     addEventListener('pointercancel', end);
   });
+  // Minuten und „jetzt“ laufen mit
+  setInterval(() => { if (document.visibilityState === 'visible' && app.tab() === 'heute') paint(); }, 20e3);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') paint(); });
   addEventListener('wetter', paint);
   addEventListener('fitness', () => { paint(); window.fitness.settle(); });
   addEventListener('zurueck', () => { zeit.recenter(); paint(); });
