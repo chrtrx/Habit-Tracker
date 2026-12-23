@@ -17,5 +17,6 @@ header .ib,header .pill{background:#201d26}
 .zpast{background:#ffffff0a}.ghost{border-color:#8d83a0}
 #tabs{box-shadow:inset 0 0 0 1px #ffffff17,0 14px 40px #000}.toast{background:#2a2731;box-shadow:0 10px 30px #000}
 #edit li.off{box-shadow:inset 0 0 0 1.5px #3a3542}
-#cMind{--plum:#33244f}#cMind input,#cMind textarea{background:#ffffff1f;color:#fff}#cMind ::placeholder{color:#cfc3e0}.zb.done b{color:var(--soft)}
+.zb.done b{color:var(--soft)}
 .mg i:not(.cal):not(.train){background:#3a3542;color:#f6f3f9}
+#cVital{--p:#338ced;--p0:#9887ef;--p1:#e24d8b;--p2:#338ced;--p3:#d28e05}

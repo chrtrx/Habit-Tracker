@@ -5,7 +5,7 @@
   const TABS = [
     ['heute', 'Heute', [], '<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>'],
     ['woche', 'Woche', ['cWeek'], '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>'],
-    ['koerper', 'Körper', ['cForm', 'cTrain', 'cRoute', 'cBody', 'cCheck'], '<path d="M12 20s-8-4.6-8-10.4A4.4 4.4 0 0 1 12 7a4.4 4.4 0 0 1 8 2.6C20 15.4 12 20 12 20z"/>'],
+    ['koerper', 'Körper', ['cForm', 'cVital', 'cTrain', 'cRoute', 'cBody', 'cCheck'], '<path d="M12 20s-8-4.6-8-10.4A4.4 4.4 0 0 1 12 7a4.4 4.4 0 0 1 8 2.6C20 15.4 12 20 12 20z"/>'],
     ['ziele', 'Ziele', ['cMind', 'cGoals', 'cHab', 'cWheel'], '<path d="M5 21V4h13l-3 4 3 4H5"/>'],
     ['jahr', 'Jahr', [], '<path d="M4 4h4v4H4zM10 4h4v4h-4zM16 4h4v4h-4zM4 10h4v4H4zM10 10h4v4h-4zM16 10h4v4h-4zM4 16h4v4H4zM10 16h4v4h-4z"/>']
   ];
@@ -85,13 +85,31 @@
   const note = document.createElement('small');
   note.id = 'ivNote';
   $('wNote').after(note);
+  const esc = v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+  const info = document.createElement('details');
+  info.id = 'ivStrava';
+  info.hidden = true;
+  $('week').parentElement.before(info);
+  info.addEventListener('submit', e => {
+    e.preventDefault();
+    const f = e.target, all = iv.names(), n = f.n.value.trim();
+    if (n) all[f.dataset.strava] = { n, m: Math.round(+f.m.value) || 0 }; else delete all[f.dataset.strava];
+    localStorage.setItem('np:strava-namen', JSON.stringify(all));
+    location.reload();
+  });
   if (iv.connected()) {
     addEventListener('intervals', ({ detail: { week: w, error, quiet } }) => {
       if (quiet) return;
       const sum = w?.count ? `${iv.dur(w.secs) || '0 min'} Training · Load ${Math.round(w.load)}` : '';
-      note.textContent = error === 'key' ? 'API-Key ungültig, bitte neu verbinden'
-        : error ? 'intervals.icu nicht erreichbar' + (w ? ', letzter Stand' : '')
-        : w.hidden ? `${w.hidden} Strava-${w.hidden > 1 ? 'Einheiten' : 'Einheit'} nicht lesbar` : sum;
+      note.textContent = error === 'key' ? 'API-Key ungültig, bitte neu verbinden' : error ? 'intervals.icu nicht erreichbar' + (w ? ', letzter Stand' : '') : sum;
+      const l = w?.strava || [], open = l.filter(x => !x.n).length;
+      info.hidden = !l.length;
+      if (info.contains(document.activeElement)) return;
+      info.innerHTML = `<summary>${open ? `${open} ${open > 1 ? 'Einheiten' : 'Einheit'} nur bei Strava` : 'Einheiten aus Strava'}</summary>
+        <p class="mute">Strava gibt den Inhalt nicht an andere Apps weiter. Trag Name und Dauer hier selbst ein. Dauerhaft hilft es, deine Uhr direkt mit intervals.icu zu verbinden.</p>` + l.map(x => {
+        const d = x.at && new Date(x.at);
+        return `<form data-strava="${esc(x.id)}"><div><b>${d ? d.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' }) + ', ' + x.at.slice(11, 16) : 'Ohne Datum'}</b>${/^\d+$/.test(x.id) ? `<a href="https://www.strava.com/activities/${x.id}" target="_blank" rel="noopener">In Strava öffnen</a>` : ''}</div><div class="in"><input name="n" maxlength="60" autocomplete="off" placeholder="z. B. Krafttraining" aria-label="Name der Einheit" value="${esc(x.n)}"><input name="m" type="number" inputmode="numeric" min="0" max="1440" placeholder="min" aria-label="Dauer in Minuten" value="${esc(x.m)}"><button class="add">OK</button></div></form>`;
+      }).join('');
     });
     iv.form().then(f => {
       if (!f) return;
@@ -99,10 +117,7 @@
       c.className = 'card';
       c.id = 'cForm';
       const day = f.day.split('-');
-      const cell = (l, v) => v == null ? '' : `<div><b>${v}</b><span>${l}</span></div>`;
-      const r = x => x && Math.round(x.v);
-      const stats = cell('Ruhepuls', r(f.restingHR)) + cell('HRV', r(f.hrv)) + cell('Schlaf', f.sleepSecs ? iv.dur(f.sleepSecs.v) : null);
-      const fill = () => { c.innerHTML = `<div class="hd"><h2>Fitness und Form</h2><small>Stand ${+day[2]}.${+day[1]}.</small></div>${window.fitness.html()}${stats ? `<div class="stat">${stats}</div>` : ''}`; window.fitness.settle(); };
+      const fill = () => { c.innerHTML = `<div class="hd"><h2>Fitness und Form</h2><small>Stand ${+day[2]}.${+day[1]}.</small></div>${window.fitness.html()}`; window.fitness.settle(); };
       fill();
       addEventListener('fitness', fill);
       $('cBody').after(c);
