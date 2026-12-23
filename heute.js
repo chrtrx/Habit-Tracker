@@ -124,7 +124,7 @@
         return `<div class="nt"><p>${esc(x.top)}${x.top2 ? `<small>${esc(x.top2)}</small>` : ''}</p>${x.pill ? `<em>${esc(x.pill)}</em>` : ''}</div>`
           + (x.big ? `<p class="pt gz1" role="img" aria-label="${esc(x.big)}">${pts(x.big)}</p><p class="ng">${esc(x.unit)}</p>` : '')
           + (x.title ? `<h2${x.big ? '' : ' class="solo"'}>${esc(x.title)}</h2>` : '') + (x.sub ? `<p class="sub">${esc(x.sub)}</p>` : '') + (x.more ? `<p class="lead">${esc(x.more)}</p>` : '')
-          + (lay('heute').off.includes('plan') ? '' : '<button class="go" data-plan>Tag planen</button>');
+          + (lay('heute').off.includes('plan') ? '' : '<button class="los" data-plan>Tag planen</button>');
       }
     },
     neu: { name: 'Schnelleingabe', once: true, html: () => '<form id="nForm"><input id="nIn" autocomplete="off" enterkeyhint="done" placeholder="Was steht an?" aria-label="Neuer Eintrag"><button aria-label="Eintragen">+</button></form><p id="nMsg" role="status"></p>' },
@@ -271,6 +271,7 @@
       const e = els[id], h = TILES[id].once && e.innerHTML ? e.last : TILES[id].html();
       if (h !== e.last) {
         const box = e.querySelector('.zs')?.scrollTop, act = e.contains(document.activeElement) && document.activeElement.id, val = $('zIn')?.value;
+        if (e.querySelector('.zs')?.clientHeight === 0) zeit.recenter(); // unsichtbar geht das Scrollen verloren
         e.last = h;
         e.innerHTML = h;
         if (box != null && e.querySelector('.zs')) e.querySelector('.zs').scrollTop = box;
@@ -446,7 +447,14 @@
   ['tList', 'inbox', 'week', 'habits', 'body', 'energy', 'goals'].forEach(id => mo.observe($(id), { childList: true }));
   addEventListener('intervals', soon);
   addEventListener('kalender', soon);
-  addEventListener('tab', e => { closeEdit(); arrange(e.detail); head(); });
+  addEventListener('tab', e => {
+    closeEdit();
+    arrange(e.detail);
+    head();
+    if (e.detail !== 'heute') return;
+    if (!els.plan.querySelector('.zs')?.scrollTop) zeit.recenter();
+    paint();
+  });
   if (iv.connected()) iv.form().then(f => { form = f; paint(); });
   if (iv.connected()) iv.route().then(r => { route = r; paint(); });
   /* ---- Wischen: Seite umblättern oder Aufgabe löschen ---- */
@@ -478,6 +486,12 @@
     if (!tile || e.pointerType === 'mouse' || e.target.closest('.zt,input,.zb.sel:not(.fix)')) return;
     const own = e.target.closest('[data-sw],.zb.item'), id = own?.dataset.sw || own?.dataset.b, x0 = e.clientX, y0 = e.clientY, t0 = Date.now();
     let mode = '', dx = 0, red = null;
+    // Die rote Fläche füllt genau die Lücke, die der Eintrag freigibt
+    const show = way => {
+      const w = Math.max(0, Math.min(own.offsetWidth, way - 8));
+      Object.assign(red.style, { left: own.offsetLeft + own.offsetWidth - w + 'px', width: w + 'px' });
+      red.classList.toggle('weit', w > 120);
+    };
     const move = ev => {
       if (ev.pointerId !== e.pointerId) return;
       dx = ev.clientX - x0;
@@ -488,13 +502,13 @@
         if (mode === 'del') {
           red = document.createElement('div');
           red.className = 'swdel';
-          red.textContent = 'Löschen';
-          Object.assign(red.style, { top: own.offsetTop + 'px', height: own.offsetHeight + 'px', left: own.offsetLeft + 'px', width: own.offsetWidth + 'px' });
+          red.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg><span>Löschen</span>';
+          Object.assign(red.style, { top: own.offsetTop + 'px', height: own.offsetHeight + 'px' });
           own.before(red);
           own.classList.add('swiping');
         }
       }
-      if (mode === 'del') { own.style.transform = `translateX(${Math.min(0, dx)}px)`; red.classList.toggle('go', -dx > own.offsetWidth * .35); }
+      if (mode === 'del') { own.style.transform = `translateX(${Math.min(0, dx)}px)`; show(-dx); red.classList.toggle('ab', -dx > own.offsetWidth * .35); }
       if (mode === 'page') tile.style.transform = `perspective(900px) translateX(${dx * .8}px) rotateY(${-dx * .05}deg)`;
     };
     const end = ev => {
@@ -514,10 +528,25 @@
         tile.style.transform = '';
       }
       if (mode === 'del') {
-        red.remove();
-        own.classList.remove('swiping');
-        own.style.transform = '';
-        if (up && (fast || -dx > own.offsetWidth * .35)) remove(id);
+        const gone = up && (fast || -dx > own.offsetWidth * .35), from = Math.max(0, -dx), to = gone ? innerWidth : 0, t = performance.now(), ms = calm.matches ? 0 : 200;
+        const done = () => {
+          red.remove();
+          own.classList.remove('swiping');
+          own.style.transform = '';
+          if (!gone) return;
+          // Die Einträge darunter rücken weich nach
+          const list = own.matches('li') && own.parentElement, n = list ? [...list.children].indexOf(own) : 0, gap = own.offsetHeight + (list && parseFloat(getComputedStyle(list).rowGap) || 0);
+          remove(id);
+          if (list && ms) [...tile.querySelectorAll('ul>li')].slice(n).forEach(l => l.animate([{ transform: `translateY(${gap}px)` }, { transform: 'none' }], { duration: 240, easing: 'cubic-bezier(.2,.8,.2,1)' }));
+        };
+        const step = now => {
+          if (!own.isConnected) return gone ? remove(id) : undefined;
+          const p = ms ? Math.min(1, Math.max(0, now - t) / ms) : 1, way = from + (to - from) * (1 - (1 - p) ** 3);
+          own.style.transform = `translateX(${-way}px)`;
+          show(way);
+          p < 1 ? requestAnimationFrame(step) : done();
+        };
+        step(t);
       }
     };
     addEventListener('pointermove', move);
