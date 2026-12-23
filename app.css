@@ -177,7 +177,7 @@ body:not([data-tab=heute]) #heute,.editing #heute,.editing main{display:none}
 
 /* Blättern und Wischen */
 .t-plan,.t-liste,.t-monat,.t-tag,.t-tage,.zs{touch-action:pan-y}#heute{overflow-x:clip;overflow-anchor:none}
-.pg{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;text-align:center;margin:-4px -8px 0}.pg button{width:44px;height:44px;border-radius:50%;background:var(--card2);font-size:20px}.pg small{font-size:14px;color:var(--mute)}
+.pg{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;text-align:center;margin:-4px -8px 0}.pg>button{width:44px;height:44px;border-radius:50%;background:var(--card2);font-size:20px}.pg small{font-size:14px;color:var(--mute)}
 .lk.back{display:block;margin:0 auto}
 .t-plan ul,.t-liste ul,.t-tag ul{position:relative}
 .swiping{position:relative;z-index:3;background:var(--card)}.zb.swiping{position:absolute;background:var(--lila)}
@@ -299,7 +299,7 @@ body:not([data-tab=heute]) #heute,.editing #heute,.editing main{display:none}
 
 /* Noch ohne Uhrzeit: gestrichelt, Bausteine: gefüllt */
 .zt .offen{background:none;border:1.5px dashed var(--plum2);color:var(--ink)}.zt .offen.train{background:none;border-color:var(--train)}.zt .zed{background:none;color:var(--acc2);padding:0 8px}
-.pg .back{margin:0;min-height:28px;font-size:14px;font-weight:500;text-align:center}
+.pg .back{display:block;margin:-4px auto -10px;padding:4px 12px 10px;min-height:0;font-size:14px;line-height:20px;font-weight:500;color:var(--acc2);text-align:center;text-decoration:none;border:0;white-space:nowrap}
 main .card.show.tile:empty:not(.off){display:none!important}.card .h{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 
 /* Telefon: Kacheln rasten ein, der Tagesplan füllt genau einen Bildschirm */
@@ -308,9 +308,9 @@ html{--oben:calc(env(safe-area-inset-top) + 8px);--unten:calc(90px + env(safe-ar
   html{scroll-padding:var(--oben) 0 var(--unten)}html.rasten{scroll-snap-type:y mandatory}
   html.rasten:has(input:focus,textarea:focus){scroll-snap-type:none}
   .rasten header{scroll-snap-align:start;scroll-margin-top:300px}
-  .rasten .halt{scroll-snap-align:start}.rasten .fest{scroll-snap-stop:always}
-  #heute .t-plan{display:flex;flex-direction:column;height:calc(100svh - var(--oben) - var(--unten));min-height:460px;padding-block:14px}
-  #heute .t-monat{display:flex;flex-direction:column;min-height:calc(100svh - var(--oben) - var(--unten))}.t-monat .mg{flex:1;grid-auto-rows:minmax(74px,1fr)}
+  .rasten .halt{scroll-snap-align:start}.rasten .ende{scroll-snap-align:end}.rasten .fest{scroll-snap-stop:always}
+  #heute .t-plan{display:flex;flex-direction:column;height:calc(var(--hoch,100svh) - var(--oben) - var(--unten));min-height:460px;padding-block:14px}
+  #heute .t-monat{display:flex;flex-direction:column;min-height:calc(var(--hoch,100svh) - var(--oben) - var(--unten))}.t-monat .mg{flex:1;grid-auto-rows:minmax(74px,1fr)}
   .t-plan>*{flex:none}.t-plan .zw,.t-plan>ul{flex:1;min-height:0}.t-plan .zs{height:100%}.t-plan>ul{overflow-y:auto}.t-plan .seg{margin:10px 0 0}
   .t-plan .zd{flex-wrap:nowrap;overflow-x:auto;margin:10px -18px 0;padding:0 18px;scrollbar-width:none}.t-plan .zd span{flex:none}
   .t-plan .zp .acts{flex-wrap:nowrap;overflow-x:auto;margin:0 -18px;padding:0 18px;scrollbar-width:none}.t-plan .zp .acts button{flex:none}
