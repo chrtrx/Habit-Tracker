@@ -7,7 +7,7 @@ Tages-, Wochen- und Jahresplaner als Homescreen-App (PWA), gehostet über GitHub
 - `dunkel.css`, `modus.js`: dunkles Aussehen, automatisch wie das Gerät oder fest eingestellt
 - `wetter.js`: Wetter als Laufschrift, Daten vom DWD über Bright Sky, Ortssuche über Open-Meteo, Schrift Doto (`doto.woff2`, Lizenz in `doto-LICENSE.txt`)
 - `fitness.js`: Diagramm Fitness, Ermüdung und Form
-- `heute.js`: Kacheln der Seite „Heute“ und Bearbeitungsmodus
+- `heute.js`: Kacheln der Seite „Heute“ mit Einrasten beim Scrollen, Bearbeitungsmodus, Training und Strecke unter „Körper“
 - `zeitstrahl.js`: Tag planen im Tagesplan, mit Bausteinen und Uhrzeit-Linie
 - `mindmap.js`: Gedankenraum, Inhalte liegen nur auf dem Gerät
 - `intervals.js`: Training und Form aus intervals.icu, der Schlüssel bleibt auf dem Gerät

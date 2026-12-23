@@ -85,7 +85,7 @@ body:not([data-tab=heute]) #heute,.editing #heute,.editing main{display:none}
 .nt{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;text-align:left}.nt p{margin:0;padding-top:4px;font-weight:600;font-size:17px;line-height:1.3;overflow-wrap:anywhere}.nt p small{display:block;font-size:14px;font-weight:400;color:#f7dff0}.nt em{flex:none;font-style:normal;font-size:14px;line-height:20px;padding:6px 12px;border-radius:20px;background:#2a0d3d99}
 .t-satz .gz1{font-size:clamp(70px,25vw,104px);line-height:.95;margin:16px 0 4px!important;white-space:nowrap}.ng{color:#f0d5ee;font-size:15px}.t-satz .ng{margin:0}
 .t-satz h2{margin:14px 0 2px;font-size:22px;line-height:1.25;text-wrap:balance;overflow-wrap:anywhere}.t-satz .solo{margin:30px 0 8px;font-size:28px;letter-spacing:-.02em}.t-satz .sub,.t-satz .lead{margin:2px 0 0;font-size:15px;color:#ecd6ec;overflow-wrap:anywhere;text-wrap:balance}
-.los{display:block;width:100%;min-height:54px;margin-top:18px;border-radius:27px;background:#fff;color:#17131c;font-weight:600;font-size:17px}
+.los{display:block;width:100%;min-height:48px;margin-top:18px;border-radius:24px;border:1.5px solid #ffffff80;color:#fff;font-weight:500;font-size:16px}
 .t-tag{background:none;padding:6px 0 0}.t-tag .h{padding:0 4px}.t-tag h2{font-size:20px}.tile.t-tag .h small{color:var(--acc2);font-size:15px}.tile.t-tag ul{margin:10px 0 0;display:grid;gap:10px}
 .e{display:grid;grid-template-columns:50px minmax(0,1fr) auto;column-gap:14px;align-items:center;min-height:74px;padding:12px;border-radius:24px;background:var(--card)}
 .e>u{width:50px;height:50px;border-radius:16px;display:grid;place-items:center;text-decoration:none;color:var(--i,#17131c);background:linear-gradient(135deg,color-mix(in srgb,var(--c) 62%,#fff),var(--c))}.e>u svg{width:25px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -141,7 +141,7 @@ body:not([data-tab=heute]) #heute,.editing #heute,.editing main{display:none}
 
 /* Monatskalender */
 .t-monat{padding:14px 8px 10px}.t-monat .h{padding:0 4px 0 10px;align-items:center}
-.mn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block;margin:auto}.mn{display:flex}.mn button{width:44px;height:44px;border-radius:50%;font-size:20px}
+.t-monat h2 button{padding:0;min-height:44px;font-weight:600}.mn{display:flex}.mn button{width:44px;height:44px;border-radius:50%;font-size:20px}
 .wh,.mg{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}.wh{font-size:12px;color:var(--mute);text-align:center;padding:2px 0 4px}
 .mg button{display:flex;flex-direction:column;gap:2px;min-height:74px;padding:3px 1.5px 4px;border-top:1px solid var(--line);font-size:12px;text-align:left;min-width:0}
 .mg b{align-self:center;min-width:24px;height:24px;border-radius:12px;display:grid;place-items:center;font-size:14px;font-weight:500}
@@ -188,8 +188,7 @@ body:not([data-tab=heute]) #heute,.editing #heute,.editing main{display:none}
 
 /* Zeitstrahl */
 .seg{display:grid;grid-template-columns:1fr 1fr;background:var(--card2);border-radius:14px;padding:3px;margin:12px 0 4px}.seg button{min-height:42px;border-radius:11px;font-weight:500}.seg [aria-pressed=true]{background:var(--ink);color:var(--on);font-weight:600;box-shadow:0 1px 4px #33244f26}
-.tile .zl{display:flex;justify-content:space-between;align-items:center;font-size:14px;color:var(--mute);margin:4px 0 0;min-height:36px}.zl button{min-height:44px;color:var(--acc2);font-weight:500;padding:0}
-.zt{display:flex;gap:8px;overflow-x:auto;margin:0 -18px;padding:0 18px 4px;scrollbar-width:none}.zt::-webkit-scrollbar{display:none}
+.zt{display:flex;gap:8px;overflow-x:auto;margin:10px -18px 0;padding:0 18px 4px;scrollbar-width:none}.zt::-webkit-scrollbar{display:none}
 .zt button{flex:none;min-height:44px;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 14px;border-radius:14px;background:var(--lila);color:var(--lila-ink);font-weight:500;font-size:15px}.zt small{opacity:.75;font-weight:400}.zt .train{background:color-mix(in srgb,var(--train) 24%,var(--card));color:var(--ink)}
 .zd{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.zd span{font-size:14px;font-weight:500;padding:5px 10px;border-radius:9px;background:color-mix(in srgb,var(--c) 22%,var(--card))}
 .zs{height:min(480px,58vh);overflow-y:auto;padding:10px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);outline:0}
@@ -297,3 +296,25 @@ body:not([data-tab=heute]) #heute,.editing #heute,.editing main{display:none}
 
 /* Aussehen */
 .drei{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--card2);border-radius:14px;padding:3px}.drei button{padding:0;font-size:15px;min-height:44px;border-radius:11px;font-weight:500}.drei [aria-pressed=true]{background:var(--ink);color:var(--on);font-weight:600}
+
+/* Noch ohne Uhrzeit: gestrichelt, Bausteine: gefüllt */
+.zt .offen{background:none;border:1.5px dashed var(--plum2);color:var(--ink)}.zt .offen.train{background:none;border-color:var(--train)}.zt .zed{background:none;color:var(--acc2);padding:0 8px}
+.pg .back{margin:0;min-height:28px;font-size:14px;font-weight:500;text-align:center}
+main .card.show.tile:empty:not(.off){display:none!important}.card .h{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+
+/* Telefon: Kacheln rasten ein, der Tagesplan füllt genau einen Bildschirm */
+html{--oben:calc(env(safe-area-inset-top) + 8px);--unten:calc(90px + env(safe-area-inset-bottom)*.6)}
+@media(max-width:899px){
+  html{scroll-padding:var(--oben) 0 var(--unten)}html.rasten{scroll-snap-type:y mandatory}
+  html.rasten:has(input:focus,textarea:focus){scroll-snap-type:none}
+  .rasten header{scroll-snap-align:start;scroll-margin-top:300px}
+  .rasten .halt{scroll-snap-align:start}.rasten .fest{scroll-snap-stop:always}
+  #heute .t-plan{display:flex;flex-direction:column;height:calc(100svh - var(--oben) - var(--unten));min-height:460px;padding-block:14px}
+  #heute .t-monat{display:flex;flex-direction:column;min-height:calc(100svh - var(--oben) - var(--unten))}.t-monat .mg{flex:1;grid-auto-rows:minmax(74px,1fr)}
+  .t-plan>*{flex:none}.t-plan .zw,.t-plan>ul{flex:1;min-height:0}.t-plan .zs{height:100%}.t-plan>ul{overflow-y:auto}.t-plan .seg{margin:10px 0 0}
+  .t-plan .zd{flex-wrap:nowrap;overflow-x:auto;margin:10px -18px 0;padding:0 18px;scrollbar-width:none}.t-plan .zd span{flex:none}
+  .t-plan .zp .acts{flex-wrap:nowrap;overflow-x:auto;margin:0 -18px;padding:0 18px;scrollbar-width:none}.t-plan .zp .acts button{flex:none}
+}
+/* Auf dem Telefon wischt man durch die Monate, die Pfeile bleiben für Vorlesehilfen */
+@media(hover:none){.mn{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.t-monat{position:relative}}
+header #todayBtn{padding-inline:12px;flex:none}
