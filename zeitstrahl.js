@@ -254,7 +254,7 @@ window.makeZeit = ({ S, plan, saveItem, render, repaint, parse, todayK, pk, esc,
     });
     // Über das Ende hinausziehen wechselt den Tag. Es zählt nur der Weg des Fingers
     // am Anschlag, Schwung aus einem Scrollen reicht nicht.
-    const NEED = 90, calm = matchMedia('(prefers-reduced-motion:reduce)');
+    const NEED = 120, START = 24, calm = matchMedia('(prefers-reduced-motion:reduce)');
     let pull = null, closing = false;
     // Die Blase wächst erst schnell, dann immer zäher, und bleibt kleiner als das Fenster
     const size = (v, way) => Math.min(290, v.clientWidth - 16, v.clientHeight - 24) * (1 - Math.exp(-Math.max(0, way) / 70));
@@ -311,16 +311,20 @@ window.makeZeit = ({ S, plan, saveItem, render, repaint, parse, todayK, pk, esc,
       sp.to = 0;
     }
     const reset = () => { hide(); pull = null; };
-    el.addEventListener('touchstart', e => { const s = e.target.closest('.zs'); pull = s && !closing && e.touches.length === 1 && !e.target.closest('.zb.sel:not(.fix)') ? { s, dir: 0, y: 0, x: e.touches[0].clientX, way: 0 } : null; }, { passive: true });
+    // Der Zug beginnt nur, wenn der Zeitstrahl schon ruhig am Anschlag stand. Wer erst dorthin scrollt, setzt neu an.
+    let rolled = 0;
+    const edge = s => s.scrollTop + s.clientHeight >= s.scrollHeight - 1 ? 1 : s.scrollTop <= 0 ? -1 : 0;
+    el.addEventListener('scroll', e => { if (e.target.matches?.('.zs')) rolled = performance.now(); }, { capture: true, passive: true });
+    el.addEventListener('touchstart', e => {
+      const s = e.target.closest('.zs'), dir = s ? edge(s) : 0;
+      pull = dir && !closing && e.touches.length === 1 && performance.now() - rolled > 300 && !el.classList.contains('zu') && !e.target.closest('.zb.sel:not(.fix)') ? { s, dir, y: e.touches[0].clientY, x: e.touches[0].clientX } : null;
+    }, { passive: true });
     el.addEventListener('touchmove', e => {
       if (!pull || dragging || !pull.s.isConnected) return;
-      const { s } = pull, y = e.touches[0].clientY, dir = s.scrollTop + s.clientHeight >= s.scrollHeight - 1 ? 1 : s.scrollTop <= 0 ? -1 : 0;
-      if (dir !== pull.dir) { pull.dir = dir; pull.y = y; }
-      pull.way = dir ? (pull.y - y) * dir : 0;
-      if (pull.way < 0) { pull.y = y; pull.way = 0; }
-      const on = pull.way > 12 && Math.abs(e.touches[0].clientX - pull.x) < pull.way;
-      pull.ready = on && pull.way >= NEED;
-      if (on) show(dir, pull.way, e.touches[0].clientX - pull.x);
+      const { s, dir } = pull, dx = e.touches[0].clientX - pull.x, way = edge(s) === dir ? (pull.y - e.touches[0].clientY) * dir : 0;
+      const on = way > START && Math.abs(dx) < way;
+      pull.ready = on && way - START >= NEED;
+      if (on) show(dir, way - START, dx);
       else hide();
     }, { passive: true });
     el.addEventListener('touchend', () => {

@@ -320,7 +320,32 @@
   }
   // Ändert eine Kachel ihre Größe, verschieben sich auch die Seiten
   let later = 0;
-  const sizes = new ResizeObserver(() => { cancelAnimationFrame(later); later = requestAnimationFrame(pages); });
+  const sizes = new ResizeObserver(() => { cancelAnimationFrame(later); later = requestAnimationFrame(() => { pages(); lock(); }); });
+  const pad = () => { const cs = getComputedStyle(document.documentElement); return [parseFloat(cs.scrollPaddingTop) || 0, parseFloat(cs.scrollPaddingBottom) || 0]; };
+  function lock() {
+    const s = els.plan.querySelector('.zs');
+    if (!s?.clientHeight) return;
+    const r = s.getBoundingClientRect(), [top, bottom] = pad(), V = parseFloat(document.documentElement.style.getPropertyValue('--hoch')) || innerHeight;
+    els.plan.classList.toggle('zu', r.height < V - top - bottom && (r.top < top - 24 || r.bottom > V - bottom + 24));
+  }
+  // Nach dem Scrollen gleitet eine fast erreichte Seite an ihren Platz, aber nur in Scrollrichtung, nie zurück
+  let lastY = scrollY, way = 0, hand = false, touch = false, rest = 0;
+  function dock() {
+    lock();
+    if (touch) return;
+    const own = hand; // gilt nur für die Geste, die gerade zu Ende ging
+    hand = false;
+    if (!own || !way || !document.documentElement.classList.contains('rasten') || document.activeElement?.matches('input,textarea')) return;
+    const [top] = pad();
+    for (const g of root.querySelectorAll('.halt')) {
+      const d = g.getBoundingClientRect().top - top;
+      if (d * way > 1 && Math.abs(d) < 130) return scrollTo({ top: scrollY + d, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
+    }
+  }
+  const quiet = () => { clearTimeout(rest); rest = setTimeout(dock, 120); };
+  addEventListener('scroll', () => { if (scrollY !== lastY) { way = Math.sign(scrollY - lastY); lastY = scrollY; } quiet(); }, { passive: true });
+  addEventListener('touchstart', () => { touch = hand = true; way = 0; }, { passive: true });
+  for (const t of ['touchend', 'touchcancel']) addEventListener(t, e => { touch = e.touches.length > 0; quiet(); }, { passive: true });
   for (const e of Object.values(els)) sizes.observe(e);
   addEventListener('focusout', () => { cancelAnimationFrame(later); later = requestAnimationFrame(pages); });
   addEventListener('resize', () => { if (!document.activeElement?.matches('input,textarea')) paint(); });
