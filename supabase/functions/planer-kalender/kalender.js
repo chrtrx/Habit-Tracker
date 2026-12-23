@@ -2,6 +2,8 @@ import ICAL from 'npm:ical.js@2.2.1';
 import { XMLParser } from 'npm:fast-xml-parser@5.12.1';
 
 const MAX = 15e6;
+// Nur Einträge mit dieser Kennung darf der Planer anlegen, ändern oder löschen
+const OWN = /^planer-[a-z0-9]{4,40}$/;
 const xml = new XMLParser({ removeNSPrefix: true, ignoreAttributes: true, parseTagValue: false });
 const list = x => x == null ? [] : Array.isArray(x) ? x : [x];
 const fail = code => Object.assign(new Error(code), { code });
@@ -57,13 +59,14 @@ export function expand(ics, range, calId) {
     (c.hasProperty('recurrence-id') ? g.changed : g.masters).push(c);
   }
   const add = (c, start, end) => {
+    const uid = String(c.getFirstPropertyValue('uid') || '');
     if (String(c.getFirstPropertyValue('status')).toUpperCase() === 'CANCELLED') return;
     const day = start.isDate, floating = !day && start.zone === ICAL.Timezone.localTimezone;
     // Ganztägig und ohne Zeitzone: Ortszeit als Text. Sonst: exakter Zeitpunkt.
     const s = day || floating ? start.toString() : stamp(start), e = day || floating ? end.toString() : stamp(end);
     const from = day || floating ? range.from : range.start, to = day || floating ? range.to : range.end;
     if (!(s < to && (e > from || (s === e && s >= from)))) return;
-    out.push({ c: calId, t: String(c.getFirstPropertyValue('summary') || 'Termin').slice(0, 200), l: String(c.getFirstPropertyValue('location') || '').slice(0, 200), a: day, s, e });
+    out.push({ c: calId, t: String(c.getFirstPropertyValue('summary') || 'Termin').slice(0, 200), l: String(c.getFirstPropertyValue('location') || '').slice(0, 200), a: day, s, e, ...(OWN.test(uid) ? { u: uid } : {}) });
   };
   for (const { masters, changed } of groups.values()) {
     try { // ein kaputter Termin soll nicht den ganzen Kalender verhindern
@@ -107,7 +110,7 @@ async function fromLink(link, range, i) {
   return { calendars: [{ id, name, color, link: i, host: linkUrl(link).hostname }], events: expand(text, range, id) };
 }
 
-async function fromAccount({ user, pass }, range) {
+async function discover({ user, pass }) {
   const bytes = new TextEncoder().encode(user + ':' + pass);
   const auth = 'Basic ' + btoa(String.fromCharCode(...bytes));
   const dav = (method, url, depth, body) => call(url, { method, body: '<?xml version="1.0" encoding="utf-8"?>' + body, headers: { Authorization: auth, Depth: depth, 'Content-Type': 'application/xml; charset=utf-8' } });
@@ -121,17 +124,65 @@ async function fromAccount({ user, pass }, range) {
   };
   const me = await find(appleUrl('https://caldav.icloud.com/'), '<d:current-user-principal/>', p => p['current-user-principal']?.href);
   const home = await find(me, '<c:calendar-home-set/>', p => p['calendar-home-set']?.href);
-  const all = await dav('PROPFIND', home, '1', `<d:propfind ${NS}><d:prop><d:resourcetype/><d:displayname/><a:calendar-color/><c:supported-calendar-component-set/><s:source/></d:prop></d:propfind>`);
+  const all = await dav('PROPFIND', home, '1', `<d:propfind ${NS}><d:prop><d:resourcetype/><d:displayname/><a:calendar-color/><c:supported-calendar-component-set/><d:current-user-privilege-set/><s:source/></d:prop></d:propfind>`);
   // Erinnerungslisten sind ebenfalls „Kalender“, enthalten aber keine Termine
   const comps = [...all.text.matchAll(/<(?:\w+:)?response\b[\s\S]*?<\/(?:\w+:)?response>/g)].map(m => !/<(?:\w+:)?comp\b/.test(m[0]) || /name=['"]VEVENT['"]/.test(m[0]));
   const found = parse(all.text), type = (r, t) => t in Object(r.prop.resourcetype || {});
   const cals = found.filter((r, i) => type(r, 'calendar') && !type(r, 'subscribed') && comps[i] !== false);
   // Abonnierte Kalender liegen nicht bei Apple, dort steht nur Name, Farbe und Adresse
   const subs = found.filter(r => type(r, 'subscribed') && /^(webcals?|https?):/i.test(r.prop.source?.href || '')).slice(0, 15);
-  const info = r => ({ id: r.href.split('/').filter(Boolean).pop(), name: String(r.prop.displayname || 'Kalender'), color: String(r.prop['calendar-color'] || '') });
+  const canWrite = r => { const p = r.prop['current-user-privilege-set']; return !p || list(p.privilege).some(x => ['all', 'write', 'write-content', 'bind'].some(k => k in Object(x))); };
+  const info = r => ({ id: r.href.split('/').filter(Boolean).pop(), name: String(r.prop.displayname || 'Kalender'), color: String(r.prop['calendar-color'] || ''), ...(type(r, 'subscribed') || canWrite(r) ? {} : { ro: true }) });
+  return { auth, dav, parse, NS, home, base: all.url, cals, subs, info };
+}
+
+// Schreibt oder löscht ausschließlich eigene Blöcke, jeder liegt unter <Kennung>.ics
+async function write(account, { calendar, ops }) {
+  const { auth, home, base, cals, info } = await discover(account);
+  const send = async (method, url, type, body, extra) => {
+    const r = await fetch(url, { method, body, redirect: 'manual', signal: AbortSignal.timeout(20000), headers: { Authorization: auth, ...(type ? { 'Content-Type': type + '; charset=utf-8' } : {}), ...extra } });
+    await r.body?.cancel();
+    return r.status;
+  };
+  let target = cals.find(r => info(r).id === calendar), dir;
+  if (target) {
+    if (info(target).ro) throw fail('readonly');
+    dir = appleUrl(target.href.replace(/\/?$/, '/'), base);
+  } else if (calendar === 'planer') {
+    dir = appleUrl('planer/', home.href.replace(/\/?$/, '/'));
+    if (ops.some(o => !o.del)) {
+      const st = await send('MKCALENDAR', dir, 'application/xml', '<?xml version="1.0" encoding="utf-8"?><c:mkcalendar xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav" xmlns:a="http://apple.com/ns/ical/"><d:set><d:prop><d:displayname>Planer</d:displayname><a:calendar-color>#8E6CC9FF</a:calendar-color><c:supported-calendar-component-set><c:comp name="VEVENT"/></c:supported-calendar-component-set></d:prop></d:set></c:mkcalendar>');
+      if (st !== 201 && st !== 405) throw fail('create');
+    }
+  } else if (ops.every(o => o.del)) return { done: ops.map(o => o.uid), failed: [] }; // Kalender gibt es nicht mehr
+  else throw fail('gone');
+  const stampNow = ICAL.Time.fromJSDate(new Date(), true);
+  const one = async o => {
+    const url = appleUrl(o.uid + '.ics', dir);
+    if (o.del) { const st = await send('DELETE', url); return st < 300 || st === 404 || st === 410; }
+    const cal = new ICAL.Component('vcalendar'), ev = new ICAL.Component('vevent');
+    cal.addPropertyWithValue('version', '2.0');
+    cal.addPropertyWithValue('prodid', '-//Planer//DE');
+    ev.addPropertyWithValue('uid', o.uid);
+    ev.addPropertyWithValue('dtstamp', stampNow);
+    ev.addPropertyWithValue('dtstart', ICAL.Time.fromJSDate(new Date(o.s), true));
+    ev.addPropertyWithValue('dtend', ICAL.Time.fromJSDate(new Date(o.e), true));
+    ev.addPropertyWithValue('summary', o.t);
+    cal.addSubcomponent(ev);
+    return await send('PUT', url, 'text/calendar', cal.toString() + '\r\n') < 300;
+  };
+  const done = [], failed = [];
+  for (let i = 0; i < ops.length; i += 5) {
+    await Promise.all(ops.slice(i, i + 5).map(async o => { (await one(o).catch(() => false) ? done : failed).push(o.uid); }));
+  }
+  return { done, failed };
+}
+
+async function fromAccount(account, range) {
+  const { dav, parse, NS, base, cals, subs, info } = await discover(account);
   const utc = ms => new Date(ms).toISOString().replace(/[-:]|\.\d+/g, '');
   const parts = await Promise.all(cals.map(async r => {
-    const url = appleUrl(r.href, all.url), { id } = info(r);
+    const url = appleUrl(r.href, base), { id } = info(r);
     const res = await dav('REPORT', url, '1', `<c:calendar-query ${NS}><d:prop><c:calendar-data/></d:prop><c:filter><c:comp-filter name="VCALENDAR"><c:comp-filter name="VEVENT"><c:time-range start="${utc(range.start - 864e5)}" end="${utc(range.end + 864e5)}"/></c:comp-filter></c:comp-filter></c:filter></c:calendar-query>`);
     const events = parse(res.text).flatMap(x => { try { return x.prop['calendar-data'] ? expand(String(x.prop['calendar-data']), range, id) : []; } catch { return []; } });
     return { calendars: [info(r)], events };
@@ -149,6 +200,11 @@ const merge = parts => ({ calendars: parts.flatMap(p => p.calendars), events: pa
 
 export async function handle(q) {
   const day = /^\d{4}-\d\d-\d\d$/;
+  if (q?.write) {
+    const { calendar, ops } = q.write, ok = o => o && OWN.test(o.uid) && (o.del || (typeof o.t === 'string' && o.t.trim() && o.t.length <= 300 && Number.isFinite(o.s) && o.e > o.s && o.e - o.s <= 864e5));
+    if (!q.user || !q.pass || typeof calendar !== 'string' || !Array.isArray(ops) || !ops.length || ops.length > 50 || !ops.every(ok)) return { status: 400, body: { error: 'input' } };
+    try { return { status: 200, body: await write({ user: String(q.user), pass: String(q.pass) }, { calendar, ops }) }; } catch (e) { return { status: e.code === 'login' ? 401 : 502, body: { error: e.code || 'apple' } }; }
+  }
   const links = list(q?.links), account = q?.user && q?.pass ? { user: String(q.user), pass: String(q.pass) } : null;
   if (!q || !day.test(q.from) || !day.test(q.to) || !(q.end > q.start) || q.end - q.start > 45 * 864e5 || links.length > 10 || (!links.length && !account)) return { status: 400, body: { error: 'input' } };
   const jobs = links.map((l, i) => fromLink(l, q, i));

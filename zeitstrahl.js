@@ -21,6 +21,7 @@ window.makeZeit = ({ S, plan, saveItem, render, repaint, parse, todayK, pk, esc,
     Object.keys(all).forEach(k => { if (k < old) delete all[k]; });
     time ? all[id] = time : delete all[id];
     store(TKEY, all);
+    dispatchEvent(new Event('bloecke'));
   }
 
   // Alles mit Uhrzeit als Block, der Rest wartet oben
@@ -213,5 +214,5 @@ window.makeZeit = ({ S, plan, saveItem, render, repaint, parse, todayK, pk, esc,
     setInterval(() => { if (!dragging) tick(el); }, 15e3);
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !dragging) tick(el); });
   }
-  return { html, after, bind, click, submit, trainTime, tid, busy: () => dragging };
+  return { html, after, bind, click, submit, trainTime, tid, recenter: () => { shownDay = ''; }, busy: () => dragging };
 };

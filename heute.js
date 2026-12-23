@@ -3,7 +3,7 @@
 // Klick-Aktionen (data-a), damit Speichern und Rückgängig dort bleiben, wo sie sind.
 (() => {
   const $ = id => document.getElementById(id);
-  const { S, day, itemsOn, habitsDue, streak, parse, saveItem, render, key, pk, addD, todayK, loadTrain, toast } = window.planer;
+  const { S, day, itemsOn, habitsDue, streak, parse, saveItem, render, key, pk, addD, todayK, loadTrain, toast, delItem } = window.planer;
   const iv = window.intervals, app = window.app;
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const WD = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
@@ -26,9 +26,7 @@
     return [...cal, ...train, ...items].sort((a, b) => a.sort.localeCompare(b.sort));
   }
 
-  // Zonen wie bei intervals.icu: unter -30 kritisch, -30 bis -10 Aufbau, bis 5 neutral, darüber frisch
-  const ZONES = [['Müde', -45], ['Aufbau', -30], ['Neutral', -10], ['Frisch', 5], ['', 30]];
-  const zone = f => f < -30 ? 0 : f < -10 ? 1 : f < 5 ? 2 : 3;
+  const { ZONES, zone, sign, form: calc } = window.fitness, F = x => x ? calc(...x) : null;
 
   function headline() {
     const k = S.view, d = pk(k), list = plan(k), train = list.filter(x => x.kind === 'train');
@@ -37,8 +35,8 @@
       return [diff === 1 ? 'Morgen.' : diff === -1 ? 'Gestern.' : WD[d.getDay()] + '.', n ? plural(n, 'Eintrag', 'Einträge') + ' im Plan.' : 'Noch nichts geplant.', ''];
     }
     const h = new Date().getHours(), now = String(h).padStart(2, '0') + ':' + String(new Date().getMinutes()).padStart(2, '0');
-    const z = form?.now != null ? zone(form.now) : -1;
-    const a = ['Du bist ziemlich müde.', 'Du baust gerade Form auf.', 'Du bist im Gleichgewicht.', 'Du bist erholt.'][z] || (h < 11 ? 'Guten Morgen.' : h < 18 ? 'Guten Tag.' : 'Guten Abend.');
+    const z = form?.now ? zone(F(form.now)) : -1;
+    const a = ['Du bist stark belastet.', 'Du bist im Trainingsbereich.', 'Du bist im Gleichgewicht.', 'Du bist erholt.', 'Du bist sehr ausgeruht.'][z] || (h < 11 ? 'Guten Morgen.' : h < 18 ? 'Guten Tag.' : 'Guten Abend.');
     const todo = train.filter(t => !t.done), secs = todo.reduce((s, t) => s + (t.secs || 0), 0), open = list.filter(x => x.kind === 'item' && !x.done).length;
     const b = todo.length ? (z === 0 ? 'Geh das Training locker an.' : secs ? `Heute ${iv.dur(secs)} Training.` : 'Heute steht Training an.')
       : train.length ? 'Training ist erledigt.'
@@ -57,16 +55,15 @@
       name: 'Erholung', html() {
         if (!iv.connected()) return hd('Erholung') + connect('Hier siehst du, wie frisch du bist.');
         if (!form) return hd('Erholung') + '<p>Noch keine Werte.</p>';
-        const f = form.now, z = f != null ? zone(f) : -1, sign = n => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n);
-        const say = ['Viel Belastung, gönn dir Ruhe.', 'Du trainierst wirksam.', 'Weder müde noch besonders frisch.', f > 25 ? 'Sehr ausgeruht, die Fitness sinkt langsam.' : 'Deine Beine sind frisch.'][z];
-        const pos = Math.max(2, Math.min(98, (f + 45) / 75 * 100)), day = form.day.split('-');
+        const f = F(form.now), z = f != null ? zone(f) : -1, pos = Math.max(2, Math.min(98, (f + 45) / 85 * 100)), day = form.day.split('-'), all = [0, 1, 2, 3, 4];
         const val = (l, v) => v == null ? '' : `<div><b>${v}</b><span>${l}</span></div>`;
-        return hd('Erholung', form.day === todayK() ? 'Heute' : `Stand ${+day[2]}.${+day[1]}.`) + (f == null ? '' : `<div class="fr"><b>${sign(f)}</b><p>${say}${form.prev != null ? ` Am Vortag: ${sign(form.prev)}.` : ''}</p></div>
-          <div class="sc" role="img" aria-label="Form ${sign(f)}, ${ZONES[z][0]}">${[0, 1, 2, 3].map(i => `<i${i === z ? ' class="on"' : ''}></i>`).join('')}<b style="left:${pos}%"></b></div>
-          <div class="sl" aria-hidden="true">${[0, 1, 2, 3].map(i => `<span${i === z ? ' class="on"' : ''}>${ZONES[i][0]}</span>`).join('')}</div>`)
-          + `<div class="tri">${val('HRV', form.hrv && Math.round(form.hrv.v) + ' ms')}${val('Schlaf', form.sleepSecs && iv.dur(form.sleepSecs.v))}${val('Ruhepuls', form.restingHR && Math.round(form.restingHR.v))}</div>`;
+        return hd('Erholung', form.day === todayK() ? 'Heute' : `Stand ${+day[2]}.${+day[1]}.`) + (f == null ? '' : `<div class="fr"><b>${sign(f)}</b><p>${ZONES[z].say}${form.prev ? ` Am Vortag: ${sign(F(form.prev))}.` : ''}</p></div>
+          <div class="sc" role="img" aria-label="Form ${sign(f)}, ${ZONES[z].n}">${all.map(i => `<i${i === z ? ' class="on"' : ''}></i>`).join('')}<b style="left:${pos}%"></b></div>
+          <div class="sl" aria-hidden="true">${all.map(i => `<span${i === z ? ' class="on"' : ''}>${ZONES[i].n}</span>`).join('')}</div><p class="src">Fitness ${Math.round(form.now[0])} minus Ermüdung ${Math.round(form.now[1])}, aus intervals.icu</p>`)
+          + `<div class="tri">${val('HRV', form.hrv && Math.round(form.hrv.v) + ' ms')}${val('Schlaf', form.sleepSecs && iv.dur(form.sleepSecs.v))}${val('Ruhepuls', form.restingHR && Math.round(form.restingHR.v))}</div><button class="lk" data-go="koerper">Verlauf ansehen</button>`;
       }
     },
+    verlauf: { name: 'Fitness und Form', off: true, html: () => iv.connected() && window.fitness.ready() ? hd('Fitness und Form') + window.fitness.html() : '' },
     training: {
       name: 'Training', half: 1.45, html() {
         if (!iv.connected()) return hd('Training') + connect('Deine Woche auf einen Blick.');
@@ -104,9 +101,10 @@
     plan: {
       name: 'Tagesplan', html() {
         const l = plan(S.view), can = l.filter(x => x.kind !== 'cal');
-        const top = hd('Tagesplan', can.length ? `${can.filter(x => x.done).length} von ${can.length} erledigt` : '') + `<div class="seg" role="group" aria-label="Ansicht">${[['strahl', 'Zeitstrahl'], ['liste', 'Liste']].map(([v, n]) => `<button data-view="${v}" aria-pressed="${(v === 'strahl') === strahl()}">${n}</button>`).join('')}</div>`;
+        const v = pk(S.view), diff = Math.round((v - pk(todayK())) / 864e5), near = { 0: 'Heute', 1: 'Morgen', '-1': 'Gestern' }[diff];
+        const top = `<div class="pg"><button data-turn="-1" aria-label="Vorheriger Tag">‹</button><div><h2>${near ? near + ', ' : ''}${WD[v.getDay()].slice(0, near ? 2 : 20)} ${v.getDate()}. ${MON[v.getMonth()].slice(0, near ? 3 : 20)}</h2><small>${can.length ? `${can.filter(x => x.done).length} von ${can.length} erledigt` : 'Tagesplan'}</small></div><button data-turn="1" aria-label="Nächster Tag">›</button></div>${diff ? '<button class="lk back" data-turn="0">Zurück zu heute</button>' : ''}` + `<div class="seg" role="group" aria-label="Ansicht">${[['strahl', 'Zeitstrahl'], ['liste', 'Liste']].map(([v, n]) => `<button data-view="${v}" aria-pressed="${(v === 'strahl') === strahl()}">${n}</button>`).join('')}</div>`;
         if (strahl()) return top + zeit.html();
-        return top + (l.length ? '<ul>' + l.map(x => `<li class="it ${x.kind}${x.done ? ' done' : ''}"${x.color ? ` style="--c:${x.color}"` : ''}><time>${x.time || (x.kind === 'cal' ? '' : 'offen')}</time><i></i>${x.kind === 'item' ? `<button class="tx" data-open="${esc(x.id)}">${esc(x.text)}</button>` : `<span class="tx">${esc(x.text)}${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span>`}${x.kind === 'item' ? `<button class="ck" data-a="tog" data-id="${esc(x.id)}" aria-label="${esc(x.text)} erledigt" aria-pressed="${!!x.done}">${tick}</button>` : x.done ? `<span class="ck" role="img" aria-label="Absolviert">${tick}</span>` : '<span></span>'}${x.id === openId ? more(x.id, true) : ''}</li>`).join('') + '</ul>' : '<p>Noch nichts geplant.</p>');
+        return top + (l.length ? '<ul>' + l.map(x => `<li class="it ${x.kind}${x.done ? ' done' : ''}"${x.kind === 'item' ? ` data-sw="${esc(x.id)}"` : ''}${x.color ? ` style="--c:${x.color}"` : ''}><time>${x.time || (x.kind === 'cal' ? '' : 'offen')}</time><i></i>${x.kind === 'item' ? `<button class="tx" data-open="${esc(x.id)}">${esc(x.text)}</button>` : `<span class="tx">${esc(x.text)}${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span>`}${x.kind === 'item' ? `<button class="ck" data-a="tog" data-id="${esc(x.id)}" aria-label="${esc(x.text)} erledigt" aria-pressed="${!!x.done}">${tick}</button>` : x.done ? `<span class="ck" role="img" aria-label="Absolviert">${tick}</span>` : '<span></span>'}${x.id === openId ? more(x.id, true) : ''}</li>`).join('') + '</ul>' : '<p>Noch nichts geplant.</p>');
       }
     },
     route: {
@@ -124,7 +122,7 @@
     liste: {
       name: 'Liste ohne Datum', html() {
         const l = S.items.filter(i => !i.date).sort((a, b) => a.done - b.done || (b.created || 0) - (a.created || 0));
-        return l.length ? hd('Liste', plural(l.filter(i => !i.done).length, 'offen', 'offen')) + '<ul>' + l.map(i => `<li class="it item flat${i.done ? ' done' : ''}"><button class="tx" data-open="${esc(i.id)}">${esc(i.text)}</button><button class="ck" data-a="tog" data-id="${esc(i.id)}" aria-label="${esc(i.text)} erledigt" aria-pressed="${!!i.done}">${tick}</button>${i.id === openId ? more(i.id, false) : ''}</li>`).join('') + '</ul>' : '';
+        return l.length ? hd('Liste', plural(l.filter(i => !i.done).length, 'offen', 'offen')) + '<ul>' + l.map(i => `<li class="it item flat${i.done ? ' done' : ''}" data-sw="${esc(i.id)}"><button class="tx" data-open="${esc(i.id)}">${esc(i.text)}</button><button class="ck" data-a="tog" data-id="${esc(i.id)}" aria-label="${esc(i.text)} erledigt" aria-pressed="${!!i.done}">${tick}</button>${i.id === openId ? more(i.id, false) : ''}</li>`).join('') + '</ul>' : '';
       }
     },
     gewohnheiten: {
@@ -208,6 +206,7 @@
     }
     head();
     zeit.after(els.plan);
+    if (els.verlauf.isConnected && !els.verlauf.querySelector('.fd')?.textContent) window.fitness.settle();
   }
   function head() {
     const d = pk(S.view), t = app.tab(), isT = S.view === todayK();
@@ -319,6 +318,7 @@
   root.addEventListener('click', e => {
     const b = e.target.closest('button');
     if (!b) return;
+    if (b.dataset.turn) { turn(+b.dataset.turn); return; }
     if (b.dataset.view) { localStorage.setItem(VIEW, JSON.stringify(b.dataset.view)); paint(); return; }
     if (els.plan.contains(b)) zeit.click(els.plan, e);
     if (b.dataset.m) { const d = pk(month + '-01'); month = key(new Date(d.getFullYear(), d.getMonth() + +b.dataset.m, 1)).slice(0, 7); paint(); }
@@ -347,6 +347,80 @@
   addEventListener('tab', e => { closeEdit(); arrange(e.detail); head(); });
   if (iv.connected()) iv.form().then(f => { form = f; paint(); });
   if (iv.connected()) iv.route().then(r => { route = r; paint(); });
+  /* ---- Wischen: Seite umblättern oder Aufgabe löschen ---- */
+  const calm = matchMedia('(prefers-reduced-motion:reduce)');
+  function turn(dir) {
+    const go = () => $(dir > 0 ? 'next' : dir < 0 ? 'prev' : 'todayBtn').click(), el = els.plan;
+    if (!dir || calm.matches) { el.style.transform = ''; go(); return; }
+    const from = el.style.transform || 'none', away = `perspective(900px) translateX(${-dir * 60}%) rotateY(${dir * 28}deg)`;
+    el.animate([{ transform: from, opacity: 1 }, { transform: away, opacity: 0 }], { duration: 150, easing: 'ease-in' }).finished.then(() => {
+      el.style.transform = '';
+      go();
+      el.animate([{ transform: `perspective(900px) translateX(${dir * 40}%) rotateY(${-dir * 18}deg)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 220, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    });
+  }
+  function remove(id) {
+    const i = S.items.find(x => x.id === id);
+    if (!i) return;
+    S.items = S.items.filter(x => x !== i);
+    delItem(i);
+    openId = '';
+    render();
+    toast('Gelöscht: ' + i.text.slice(0, 40), () => { S.items.push(i); saveItem(i); render(); });
+  }
+  root.addEventListener('pointerdown', e => {
+    const tile = e.target.closest('.t-plan,.t-liste');
+    if (!tile || e.pointerType === 'mouse' || e.target.closest('.zt,input,.zb.sel:not(.fix)')) return;
+    const own = e.target.closest('[data-sw],.zb.item'), id = own?.dataset.sw || own?.dataset.b, x0 = e.clientX, y0 = e.clientY, t0 = Date.now();
+    let mode = '', dx = 0, red = null;
+    const move = ev => {
+      if (ev.pointerId !== e.pointerId) return;
+      dx = ev.clientX - x0;
+      if (!mode) {
+        if (Math.abs(ev.clientY - y0) > 10 && Math.abs(ev.clientY - y0) > Math.abs(dx)) return end(ev);
+        if (Math.abs(dx) < 12) return;
+        mode = own && dx < 0 ? 'del' : tile === els.plan ? 'page' : 'none';
+        if (mode === 'del') {
+          red = document.createElement('div');
+          red.className = 'swdel';
+          red.textContent = 'Löschen';
+          Object.assign(red.style, { top: own.offsetTop + 'px', height: own.offsetHeight + 'px', left: own.offsetLeft + 'px', width: own.offsetWidth + 'px' });
+          own.before(red);
+          own.classList.add('swiping');
+        }
+      }
+      if (mode === 'del') { own.style.transform = `translateX(${Math.min(0, dx)}px)`; red.classList.toggle('go', -dx > own.offsetWidth * .35); }
+      if (mode === 'page') tile.style.transform = `perspective(900px) translateX(${dx * .8}px) rotateY(${-dx * .05}deg)`;
+    };
+    const end = ev => {
+      if (ev.pointerId !== e.pointerId) return;
+      removeEventListener('pointermove', move);
+      removeEventListener('pointerup', end);
+      removeEventListener('pointercancel', end);
+      if (!mode) return;
+      const fast = Math.abs(dx) / (Date.now() - t0) > .5 && Math.abs(dx) > 40, up = ev.type === 'pointerup';
+      // Der Klick nach dem Wischen soll nichts auslösen
+      const stop = c => { c.stopPropagation(); c.preventDefault(); };
+      addEventListener('click', stop, { capture: true, once: true });
+      setTimeout(() => removeEventListener('click', stop, { capture: true }), 60);
+      if (mode === 'page') {
+        if (up && (fast || Math.abs(dx) > tile.offsetWidth * .25)) return turn(dx < 0 ? 1 : -1);
+        if (!calm.matches) tile.animate([{ transform: tile.style.transform }, { transform: 'none' }], 180);
+        tile.style.transform = '';
+      }
+      if (mode === 'del') {
+        red.remove();
+        own.classList.remove('swiping');
+        own.style.transform = '';
+        if (up && (fast || -dx > own.offsetWidth * .35)) remove(id);
+      }
+    };
+    addEventListener('pointermove', move);
+    addEventListener('pointerup', end);
+    addEventListener('pointercancel', end);
+  });
+  addEventListener('fitness', () => { paint(); window.fitness.settle(); });
+  addEventListener('zurueck', () => { zeit.recenter(); paint(); });
   zeit.bind(els.plan);
   arrange(app.tab());
   paint();

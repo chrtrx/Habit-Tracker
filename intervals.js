@@ -45,7 +45,7 @@
     Object.keys(c).filter(x => x !== 'form').sort().slice(0, -8).forEach(x => delete c[x]);
     try { localStorage.setItem(CACHE, JSON.stringify(c)); } catch {}
   }
-  const mem = {}, months = {}, ROUTE = 'planer:intervals-route';
+  const mem = {}, months = {}, ROUTE = 'planer:intervals-route', FIT = 'planer:intervals-fitness';
   const pending = new Set();
   // Lädt einen Zeitraum einmal und meldet sich, wenn er da ist
   function ensure(id, from, to, put) {
@@ -103,7 +103,17 @@
       return (w?.items || []).filter(i => i.d === k);
     }, connected: () => !!getKey(),
     async connect(key) { await get('activities', { oldest: iso(new Date()), newest: shift(iso(new Date()), 1) }, key); localStorage.setItem(KEY, key); },
-    disconnect() { localStorage.removeItem(KEY); localStorage.removeItem(CACHE); localStorage.removeItem(ROUTE); },
+    disconnect() { localStorage.removeItem(KEY); localStorage.removeItem(CACHE); localStorage.removeItem(ROUTE); localStorage.removeItem(FIT); },
+    // Ein Jahr Fitness und Ermüdung als [Tag, Fitness, Ermüdung]
+    fitnessCache: () => { try { return JSON.parse(localStorage.getItem(FIT)); } catch { return null; } },
+    async fitness() {
+      const t = iso(new Date());
+      try {
+        const d = (await get('wellness', { oldest: shift(t, -364), newest: t })).filter(x => x.ctl != null && x.atl != null && x.id <= t).sort((a, b) => a.id.localeCompare(b.id)).map(x => [x.id, +x.ctl.toFixed(1), +x.atl.toFixed(1)]);
+        try { localStorage.setItem(FIT, JSON.stringify(d)); } catch {}
+        return d;
+      } catch { return null; }
+    },
     async form() {
       const t = iso(new Date());
       try {
@@ -112,14 +122,14 @@
         const last = f => { const d = days.findLast(x => x[f] != null); return d ? { v: d[f], d: d.id } : null; };
         const out = Object.fromEntries(['ctl', 'atl', 'restingHR', 'hrv', 'sleepSecs'].map(f => [f, last(f)]));
         // Form = Fitness minus Ermüdung, dazu der Wert vom Tag davor
-        const f = days.filter(x => x.ctl != null && x.atl != null).map(x => Math.round(x.ctl - x.atl));
+        const f = days.filter(x => x.ctl != null && x.atl != null).map(x => [x.ctl, x.atl]);
         out.now = f.at(-1) ?? null;
         out.prev = f.at(-2) ?? null;
         out.day = Object.values(out).filter(x => x?.d).map(x => x.d).sort().pop();
         if (!out.day) return null;
         writeCache('form', out);
         return out;
-      } catch { const c = readCache().form; return c?.day ? c : null; }
+      } catch { const c = readCache().form; return c?.day && (c.now == null || Array.isArray(c.now)) ? c : null; }
     }
   };
 })();
