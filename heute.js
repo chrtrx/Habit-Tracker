@@ -233,6 +233,7 @@
     const sig = JSON.stringify(groups);
     if (sig !== shape) {
       shape = sig;
+      const strahl = els.plan.querySelector('.zs'), at = strahl?.scrollTop; // Umhängen setzt das Scrollen zurück
       root.replaceChildren(...groups.map(g => {
         if (g.length === 1) return els[g[0]];
         const p = document.createElement('div');
@@ -241,6 +242,7 @@
         p.append(...g.map(id => els[id]));
         return p;
       }));
+      if (strahl) strahl.scrollTop = at;
     }
     head();
     zeit.after(els.plan);
