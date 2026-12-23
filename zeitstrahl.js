@@ -1,6 +1,6 @@
 // Zeitstrahl im Tagesplan: Tag planen mit Terminen, Aufgaben und Bausteinen.
 // Lädt vor heute.js und bekommt von dort Zugriff auf Plan und Planer-Funktionen.
-window.makeZeit = ({ S, plan, saveItem, render, repaint, parse, todayK, pk, esc, toast }) => {
+window.makeZeit = ({ S, plan, saveItem, render, repaint, parse, todayK, pk, esc, toast, go }) => {
   const PX = 56, STEP = 15, DUR = 30;
   const BKEY = 'np:bausteine', TKEY = 'np:trainingszeit'; // „np:“, damit beides ins Backup kommt
   const START = [['Fokuszeit', 90], ['Pause', 15], ['Essen', 45], ['Spaziergang', 30], ['Haushalt', 30]];
@@ -11,7 +11,8 @@ window.makeZeit = ({ S, plan, saveItem, render, repaint, parse, todayK, pk, esc,
   const mins = t => +t.slice(0, 2) * 60 + +t.slice(3, 5);
   const len = m => m < 60 ? m + ' min' : Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0') + ' h';
   const nowM = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
-  let sel = '', slot = null, edit = false, shownDay = '', range = [0, 1440], dragging = false;
+  let sel = '', slot = null, edit = false, shownDay = '', land = '', dragging = false;
+  const range = [0, 1440]; // immer der ganze Tag
 
   // Geplantes Training hat meist keine Uhrzeit, die gewählte merken wir uns hier
   const tid = (k, name) => k + '|' + name;
@@ -74,25 +75,26 @@ window.makeZeit = ({ S, plan, saveItem, render, repaint, parse, todayK, pk, esc,
   }
 
   function html() {
-    const k = S.view, { timed, open, allDay } = split(k), h = Math.floor(nowM() / 60), today = k === todayK();
+    const k = S.view, { timed, open, allDay } = split(k);
     if (k !== shownDay) { sel = ''; slot = null; }
     if (sel && !timed.some(x => x.id === sel)) sel = '';
-    range = [Math.min(360, ...timed.map(x => Math.floor(x.s / 60) * 60), today ? h * 60 : 360), Math.min(1440, Math.max(1320, ...timed.map(x => Math.ceil((x.s + x.d) / 60) * 60), today ? h * 60 + 60 : 0))];
     const list = lanes(timed), todo = [...open.filter(x => !x.done).map(x => ({ id: x.id, t: x.text, kind: x.kind })), ...S.items.filter(i => !i.date && !i.done).map(i => ({ id: i.id, t: i.text, kind: 'item' }))];
     const hours = [];
     for (let m = range[0]; m <= range[1]; m += 60) hours.push(`<span style="top:${(m - range[0]) * PX / 60}px">${m === 1440 ? '24:00' : hm(m)}</span>`);
     return (allDay.length ? `<div class="zd">${allDay.map(x => `<span style="--c:${x.color}">${esc(x.text)}</span>`).join('')}</div>` : '')
       + (todo.length ? `<p class="zl">Noch ohne Uhrzeit</p><div class="zt">${todo.map(x => `<button class="${x.kind}" data-put="${esc(x.id)}">${esc(x.t)}</button>`).join('')}</div>` : '')
       + `<p class="zl">Bausteine <button data-edit aria-pressed="${edit}">${edit ? 'Fertig' : 'Bearbeiten'}</button></p><div class="zt">${blocks().map(([t, d], i) => edit ? `<button data-drop="${i}" aria-label="Baustein ${esc(t)} entfernen">${esc(t)} ×</button>` : `<button data-add="${i}">${esc(t)} <small>${len(d)}</small></button>`).join('') || '<span class="mute">Keine Bausteine</span>'}</div>
-      <div class="zs" tabindex="-1"><div class="zg" style="height:${(range[1] - range[0]) * PX / 60}px"><div class="zh" aria-hidden="true">${hours.join('')}</div><div class="zc">${slot != null ? `<div class="ghost" style="top:${(slot - range[0]) * PX / 60}px">${hm(slot)}</div>` : ''}${list.map(block).join('')}</div><div class="zn" hidden><span></span></div><div class="zpast" hidden></div></div></div>${panel(list)}`;
+      <div class="zs" tabindex="-1"><div class="zup" aria-hidden="true" hidden><span></span></div><div class="zg" style="height:${(range[1] - range[0]) * PX / 60}px"><div class="zh" aria-hidden="true">${hours.join('')}</div><div class="zc">${slot != null ? `<div class="ghost" style="top:${(slot - range[0]) * PX / 60}px">${hm(slot)}</div>` : ''}${list.map(block).join('')}</div><div class="zn" hidden><span></span></div><div class="zpast" hidden></div></div><button class="zdn">${near(1)}</button></div>${panel(list)}`;
   }
+
+  // Nachbartag als Text für die Ränder des Zeitstrahls
+  const near = n => { const d = pk(S.view); d.setDate(d.getDate() + n); return d.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' }); };
 
   /* ---- Uhrzeit-Linie ---- */
   function tick(el) {
     const n = el.querySelector('.zn');
     if (!n) return;
     const today = S.view === todayK(), m = nowM(), y = (m - range[0]) * PX / 60;
-    if (today && (m < range[0] || m >= range[1])) return repaint();
     const past = el.querySelector('.zpast');
     n.hidden = past.hidden = !today;
     n.style.top = past.style.height = y + 'px';
@@ -103,8 +105,9 @@ window.makeZeit = ({ S, plan, saveItem, render, repaint, parse, todayK, pk, esc,
     if (!s) return;
     if (shownDay !== S.view && s.clientHeight) {
       const first = Math.min(...split(S.view).timed.map(x => x.s), 540);
-      s.scrollTop = ((S.view === todayK() ? nowM() - 90 : first - 30) - range[0]) * PX / 60;
+      s.scrollTop = land === 'top' ? 0 : land === 'bottom' ? s.scrollHeight : ((S.view === todayK() ? nowM() - 90 : first - 30) - range[0]) * PX / 60;
       shownDay = S.view;
+      land = '';
     }
     tick(el);
   }
@@ -211,6 +214,38 @@ window.makeZeit = ({ S, plan, saveItem, render, repaint, parse, todayK, pk, esc,
       addEventListener('pointerup', end);
       addEventListener('pointercancel', end);
     });
+    // Über das Ende hinausziehen wechselt den Tag. Es zählt nur der Weg des Fingers
+    // am Anschlag, Schwung aus einem Scrollen reicht nicht.
+    const NEED = 70;
+    let pull = null;
+    const reset = () => { const s = el.querySelector('.zs'); if (s) { s.classList.remove('pull', 'ready'); s.querySelector('.zdn').textContent = near(1); s.querySelector('.zup').hidden = true; } pull = null; };
+    el.addEventListener('touchstart', e => { const s = e.target.closest('.zs'); pull = s && e.touches.length === 1 && !e.target.closest('.zb.sel:not(.fix)') ? { s, dir: 0, y: 0, x: e.touches[0].clientX, way: 0 } : null; }, { passive: true });
+    el.addEventListener('touchmove', e => {
+      if (!pull || dragging || !pull.s.isConnected) return;
+      const { s } = pull, y = e.touches[0].clientY, dir = s.scrollTop + s.clientHeight >= s.scrollHeight - 1 ? 1 : s.scrollTop <= 0 ? -1 : 0;
+      if (dir !== pull.dir) { pull.dir = dir; pull.y = y; }
+      pull.way = dir ? (pull.y - y) * dir : 0;
+      if (pull.way < 0) { pull.y = y; pull.way = 0; }
+      const on = pull.way > 12 && Math.abs(e.touches[0].clientX - pull.x) < pull.way, ready = on && pull.way >= NEED, box = dir > 0 ? s.querySelector('.zdn') : s.querySelector('.zup span');
+      pull.ready = ready;
+      s.classList.toggle('pull', on);
+      s.classList.toggle('ready', ready);
+      s.querySelector('.zup').hidden = !(on && dir < 0);
+      if (dir) box.textContent = on ? `${ready ? 'Loslassen für' : 'Weiterziehen für'} ${near(dir)}` : near(dir);
+    }, { passive: true });
+    el.addEventListener('touchend', () => {
+      const dir = pull?.ready ? pull.dir : 0;
+      reset();
+      if (dir) step(dir);
+    });
+    el.addEventListener('touchcancel', reset);
+    const step = dir => {
+      land = dir > 0 ? 'top' : 'bottom';
+      go(dir);
+      repaint();
+      if (!matchMedia('(prefers-reduced-motion:reduce)').matches) el.querySelector('.zg')?.animate([{ transform: `translateY(${dir * 70}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    };
+    el.addEventListener('click', e => { if (e.target.closest('.zdn')) { e.stopPropagation(); step(1); } });
     setInterval(() => { if (!dragging) tick(el); }, 15e3);
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !dragging) tick(el); });
   }
