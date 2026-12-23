@@ -139,6 +139,16 @@ body:not([data-tab=heute]) #heute,.editing #heute,.editing main{display:none}
 .rt{display:block;width:100%;margin-top:6px}.rt path{fill:none;stroke:var(--train);stroke-width:4;stroke-linecap:round;stroke-linejoin:round}.rt circle{fill:#fff;stroke:var(--ink);stroke-width:3}.rt .z{fill:var(--ink)}
 .t-route .tri{border-color:var(--line);margin-top:6px}.t-route .tri div+div{border-color:var(--line);padding-left:10px}.t-route .tri b{font-size:22px}.t-route .tri span{color:var(--mute)}.t-route h2{overflow-wrap:anywhere}.t-route .h small{flex:none}
 
+/* Wetter als Laufschrift in Punktschrift */
+@font-face{font-family:Doto;src:url(doto.woff2) format("woff2");font-weight:100 900;font-display:block;unicode-range:U+0020-0039,U+003B-00FF,U+2212}
+.t-wetter{background:none;padding:0;margin:-14px 0 -12px;font-size:14px;color:#574b5a}.t-wetter p{margin:0;padding:12px 0}
+.lauf{display:block;width:100%;min-height:44px;padding:0;overflow:hidden;container-type:inline-size;text-align:left;color:#574b5a;font:900 11px/1.4 Doto,ui-monospace,monospace;font-variation-settings:"ROND" 100;-webkit-mask-image:linear-gradient(90deg,#0000,#000 16px calc(100% - 16px),#0000);mask-image:linear-gradient(90deg,#0000,#000 16px calc(100% - 16px),#0000)}
+.lauf span{display:flex;width:max-content;animation:lauf 26s linear infinite}.lauf i{display:flex;align-items:center;min-width:100cqw;font-style:normal;white-space:pre}.lauf b{display:flex;align-items:center;font-weight:900;padding-right:20px}.lauf svg{width:12px;height:12px;margin-right:-2px;fill:currentColor}
+.lauf em{display:none;font-style:normal;font-size:14px;padding:12px 0}
+@keyframes lauf{to{transform:translateX(-50%)}}
+.lauf[aria-pressed=true]{-webkit-mask:none;mask:none}.lauf[aria-pressed=true] span{display:none}.lauf[aria-pressed=true] em{display:block}
+@media (prefers-reduced-motion:reduce){.lauf{-webkit-mask:none;mask:none}.lauf span{animation:none;width:auto}.lauf i{flex-wrap:wrap}.lauf i+i{display:none}}
+
 /* Fitness und Form */
 .fit{--fi:#3f97cb;--er:#5f43b2}
 .fit svg{display:block;width:100%;height:auto;margin:6px 0 10px;touch-action:pan-y;cursor:crosshair;outline-offset:4px;border-radius:6px}
