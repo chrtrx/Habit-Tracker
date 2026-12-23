@@ -37,13 +37,27 @@
   const colorOf = c => conf().colors[c?.id] || own(c) || '#2c76c9';
   const calendars = () => [...new Map([...Object.values(read(CACHE)), ...months, ...Object.values(weeks)].flatMap(w => w?.calendars || []).map(x => [x.id, x])).values()];
   // Training übernimmt die Farbe deines intervals.icu-Kalenders, falls du einen abonniert hast
-  const trainColor = () => conf().colors.training || own(calendars().find(c => isIv(c) && own(c))) || '#ff6a2b';
+  // Sonst zählt der Kalender, in dem dieselben Einheiten stehen wie in intervals.icu
+  let twin = null;
+  function findTwin() {
+    const hits = {}, norm = t => String(t).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+    for (const w of [...Object.values(read(CACHE)), ...months, ...Object.values(weeks)]) for (const e of w?.events || []) {
+      if (e.u) continue;
+      const t = norm(e.t), d = typeof e.s === 'number' ? iso(new Date(e.s)) : e.s.slice(0, 10);
+      if (t.length > 3 && window.intervals.itemsOn(d).some(i => { const n = norm(i.name); return n.length > 3 && (n === t || t.includes(n) || n.includes(t)); })) hits[e.c] = (hits[e.c] || 0) + 1;
+    }
+    const id = Object.entries(hits).sort((a, b) => b[1] - a[1])[0]?.[0];
+    twin = id ? calendars().find(c => c.id === id) : null;
+  }
+  const trainCal = () => calendars().find(c => isIv(c) && own(c)) || (own(twin) || conf().colors[twin?.id] ? twin : null);
+  const trainColor = () => { const c = trainCal(); return conf().colors.training || (c && colorOf(c)) || '#ff6a2b'; };
   // Dunkle oder helle Schrift, je nachdem was auf der Farbe besser lesbar ist
   function inkOn(hex) {
     const [r, g, b] = [1, 3, 5].map(i => { const v = parseInt(hex.slice(i, i + 2), 16) / 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; });
     return .2126 * r + .7152 * g + .0722 * b > .2 ? '#1d1108' : '#ffffff';
   }
   function tint() {
+    findTwin();
     const c = trainColor(), st = document.documentElement.style;
     st.setProperty('--train', c);
     st.setProperty('--train-ink', inkOn(c));
@@ -134,7 +148,7 @@
     const cals = calendars(), api = window.intervals?.connected();
     const pick = (id, name, v) => `<input type="color" data-color="${esc(id)}" value="${v}" aria-label="Farbe für ${esc(name)}">`;
     el.innerHTML = `<div class="hd"><h3>Kalender</h3><small id="calState">${on ? 'Verbunden' : 'Nicht verbunden'}</small></div>
-      <div id="calList">${api ? `<div><label><span>Training</span></label>${pick('training', 'Training', trainColor())}</div>` : ''}${on ? cals.map(x => `<div><label><input type="checkbox" data-cal="${esc(x.id)}"${c.hide.includes(x.id) ? '' : ' checked'}> <span>${esc(x.name)}${x.failed ? '<small class="mute"> nicht erreichbar</small>' : api && isIv(x) ? '<small class="mute"> kommt über den API-Key</small>' : ''}</span></label>${pick(x.id, x.name, colorOf(x))}${x.link >= 0 ? rm(x.link, x.name) : ''}</div>`).join('')
+      <div id="calList">${api ? `<div><label><span>Training${!c.colors.training && trainCal() ? `<small class="mute"> Farbe von „${esc(trainCal().name)}“</small>` : ''}</span></label>${pick('training', 'Training', trainColor())}</div>` : ''}${on ? cals.map(x => `<div><label><input type="checkbox" data-cal="${esc(x.id)}"${c.hide.includes(x.id) ? '' : ' checked'}> <span>${esc(x.name)}${x.failed ? '<small class="mute"> nicht erreichbar</small>' : api && isIv(x) ? '<small class="mute"> kommt über den API-Key</small>' : ''}</span></label>${pick(x.id, x.name, colorOf(x))}${x.link >= 0 ? rm(x.link, x.name) : ''}</div>`).join('')
         + c.links.map((l, i) => cals.some(x => x.link === i) ? '' : `<div><label class="mute">${esc(host(l))}</label>${rm(i, host(l))}</div>`).join('') : ''}</div>
       <details${on ? '' : ' open'}><summary>${on ? 'Weiteren Kalender per Link' : 'Per Link (ohne Passwort)'}</summary>
         <p class="mute">Geht mit jedem Kalender-Abo, zum Beispiel intervals.icu, Google oder Outlook. Bei Apple: Kalender-App → Kalender → ⓘ → „Öffentlicher Kalender“ einschalten und den Link kopieren.</p>

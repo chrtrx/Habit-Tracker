@@ -100,10 +100,12 @@
       const day = f.day.split('-');
       const cell = (l, v) => v == null ? '' : `<div><b>${v}</b><span>${l}</span></div>`;
       const r = x => x && Math.round(x.v);
-      c.innerHTML = `<div class="hd"><h2>Form</h2><small>Stand ${+day[2]}.${+day[1]}.</small></div><div class="stat">${
-        cell('Fitness', r(f.ctl)) + cell('Ermüdung', r(f.atl)) + cell('Form', f.now)
-        + cell('Ruhepuls', r(f.restingHR)) + cell('HRV', r(f.hrv)) + cell('Schlaf', f.sleepSecs ? iv.dur(f.sleepSecs.v) : null)}</div>`;
+      const stats = cell('Ruhepuls', r(f.restingHR)) + cell('HRV', r(f.hrv)) + cell('Schlaf', f.sleepSecs ? iv.dur(f.sleepSecs.v) : null);
+      const fill = () => { c.innerHTML = `<div class="hd"><h2>Fitness und Form</h2><small>Stand ${+day[2]}.${+day[1]}.</small></div>${window.fitness.html()}${stats ? `<div class="stat">${stats}</div>` : ''}`; window.fitness.settle(); };
+      fill();
+      addEventListener('fitness', fill);
       $('cBody').after(c);
+      window.fitness.settle();
       show(tab, true);
     });
   } else {
@@ -146,10 +148,12 @@
   }
 
   /* ---- Nach Mitternacht wieder auf heute springen ---- */
-  let last = new Date().toDateString();
+  let last = new Date().toDateString(), left = 0;
   document.addEventListener('visibilitychange', () => {
     const d = new Date().toDateString();
-    if (document.visibilityState === 'visible' && d !== last) { last = d; $('todayBtn')?.click(); }
+    if (document.visibilityState !== 'visible') { left = Date.now(); return; }
+    // Nach einer Pause oder über Nacht startet der Plan wieder bei heute
+    if (d !== last || Date.now() - left > 10 * 60e3) { last = d; $('todayBtn')?.click(); dispatchEvent(new Event('zurueck')); }
   });
 
   navigator.storage?.persist?.().catch(() => {});

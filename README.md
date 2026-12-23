@@ -4,6 +4,7 @@ Tages-, Wochen- und Jahresplaner als Homescreen-App (PWA), gehostet über GitHub
 
 - `index.html` wird erzeugt, nicht von Hand ändern: `node build.mjs <artifact.html>`
 - `app.css`, `app.js`, `sw.js`: App-Schicht (Tabs, Backup, Offline)
+- `fitness.js`: Diagramm Fitness, Ermüdung und Form
 - `heute.js`: Kacheln der Seite „Heute“ und Bearbeitungsmodus
 - `zeitstrahl.js`: Tag planen im Tagesplan, mit Bausteinen und Uhrzeit-Linie
 - `mindmap.js`: Gedankenraum, Inhalte liegen nur auf dem Gerät
