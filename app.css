@@ -300,13 +300,12 @@ main .card.show.tile:empty:not(.off){display:none!important}.card .h{display:fle
 /* Telefon: Kacheln rasten ein, der Tagesplan füllt genau einen Bildschirm */
 html{--oben:calc(env(safe-area-inset-top) + 8px);--unten:calc(90px + env(safe-area-inset-bottom)*.6)}
 @media(max-width:899px){
-  html{scroll-padding:var(--oben) 0 var(--unten)}html.rasten{scroll-snap-type:y proximity}
+  html{scroll-padding:var(--oben) 0 var(--unten)}
   /* Weicher Auslauf hinter der Leiste, damit nichts hart hervorschaut */
   body::after{content:"";position:fixed;inset:auto 0 0;height:calc(var(--unten) + 22px);z-index:7;pointer-events:none;background:linear-gradient(transparent,color-mix(in srgb,var(--bg) 88%,transparent) 38%,var(--bg) 62%)}
-  html.rasten:has(input:focus,textarea:focus){scroll-snap-type:none}
   body:has(input:focus,textarea:focus)::after{display:none}
-  .rasten header{scroll-snap-align:start;scroll-margin-top:300px}
-  .rasten .halt{scroll-snap-align:start}
+  /* Ist der Tagesplan noch nicht ganz im Bild, bewegt ein Wisch die Seite und nicht die Uhrzeiten */
+  .rasten .t-plan.zu .zs{overflow-y:hidden;overscroll-behavior:auto}
   #heute .t-plan{display:flex;flex-direction:column;height:calc(var(--hoch,100svh) - var(--oben) - var(--unten));min-height:460px;padding-block:14px}
   #heute .t-monat{display:flex;flex-direction:column;min-height:calc(var(--hoch,100svh) - var(--oben) - var(--unten))}.t-monat .mg{flex:1;grid-auto-rows:minmax(74px,1fr)}
   .t-plan>*{flex:none}.t-plan .zw,.t-plan>ul{flex:1;min-height:0}.t-plan .zs{height:100%}.t-plan>ul{overflow-y:auto}.t-plan .seg{margin:10px 0 0}
