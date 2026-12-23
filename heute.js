@@ -16,7 +16,14 @@
 
   const VIEW = 'np:plan-ansicht';
   const strahl = () => localStorage.getItem(VIEW) !== '"liste"';
-  const zeit = window.makeZeit({ S, plan, saveItem, render, repaint: force => { if (force) els.plan.last = null; paint(); }, parse, todayK, pk, esc, toast });
+  const zeit = window.makeZeit({ S, plan, saveItem, render, repaint: force => { if (force) els.plan.last = null; paint(); }, parse, todayK, pk, esc, toast, go: dir => hold(els.plan, () => $(dir > 0 ? 'next' : 'prev').click()) });
+  // Die Kachel bleibt beim Tageswechsel an ihrer Stelle, auch wenn sich darüber die Höhe ändert
+  function hold(el, fn) {
+    const seg = () => (el.querySelector('.seg') || el).getBoundingClientRect().top, y = seg();
+    fn();
+    paint();
+    scrollBy(0, seg() - y);
+  }
 
   /* ---- Tagesplan: Termine, Training und Aufgaben in einer Liste ---- */
   function plan(k) {
@@ -388,7 +395,7 @@
   const calm = matchMedia('(prefers-reduced-motion:reduce)');
   function flip(dir) { const d = pk(month + '-01'); month = key(new Date(d.getFullYear(), d.getMonth() + dir, 1)).slice(0, 7); paint(); }
   function turn(dir, el = els.plan) {
-    const go = () => el === els.monat ? flip(dir) : $(dir > 0 ? 'next' : dir < 0 ? 'prev' : 'todayBtn').click();
+    const go = () => el === els.monat ? flip(dir) : hold(el, () => $(dir > 0 ? 'next' : dir < 0 ? 'prev' : 'todayBtn').click());
     if (!dir || calm.matches) { el.style.transform = ''; go(); return; }
     const from = el.style.transform || 'none', away = `perspective(900px) translateX(${-dir * 60}%) rotateY(${dir * 28}deg)`;
     el.animate([{ transform: from, opacity: 1 }, { transform: away, opacity: 0 }], { duration: 150, easing: 'ease-in' }).finished.then(() => {
