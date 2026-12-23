@@ -93,7 +93,8 @@ window.makeZeit = ({ S, plan, saveItem, render, repaint, parse, todayK, pk, esc,
   // Vorschau auf den Nachbartag, die beim Ziehen aufgeht
   function preview(n) {
     const d = beside(n), l = plan(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
-    return `<small></small><b>${near(n)}</b><ul>${l.length ? l.slice(0, 3).map(x => `<li>${x.time ? `<span>${esc(x.time)}</span> ` : ''}${esc(x.text)}</li>`).join('') + (l.length > 3 ? `<li>und ${l.length - 3} mehr</li>` : '') : '<li>Noch nichts geplant</li>'}</ul>`;
+    const [day, date] = near(n).split(', '), show = l.length > 3 ? 2 : 3;
+    return `<div class="zq"><i></i><div><small></small><b>${day}<br>${date}</b><ul>${l.length ? l.slice(0, show).map(x => `<li>${x.time ? `<span>${esc(x.time)}</span> ` : ''}${esc(x.text)}</li>`).join('') + (l.length > show ? `<li>und ${l.length - show} mehr</li>` : '') : '<li>Noch nichts geplant</li>'}</ul></div></div>`;
   }
 
   /* ---- Uhrzeit-Linie ---- */
@@ -224,25 +225,31 @@ window.makeZeit = ({ S, plan, saveItem, render, repaint, parse, todayK, pk, esc,
     // am Anschlag, Schwung aus einem Scrollen reicht nicht.
     const NEED = 90, calm = matchMedia('(prefers-reduced-motion:reduce)');
     let pull = null, closing = false;
-    // Wächst erst schnell, dann immer zäher
-    const size = way => 48 + 190 * (1 - Math.exp(-way / 120));
+    // Die Blase wächst erst schnell, dann immer zäher, und bleibt kleiner als das Fenster
+    const size = (v, way) => 60 + (Math.min(290, v.clientWidth - 16, v.clientHeight - 24) - 60) * (1 - Math.exp(-way / 80));
+    const wipe = v => { v.hidden = true; v.classList.remove('ready'); delete v.dataset.dir; };
     function show(dir, way) {
       const v = el.querySelector('.zv');
+      v.getAnimations({ subtree: true }).forEach(a => a.id === 'zu' && a.cancel());
       if (v.dataset.dir !== String(dir)) { v.dataset.dir = dir; v.innerHTML = preview(dir); }
-      const ready = way >= NEED, was = v.classList.contains('ready');
       v.hidden = false;
-      v.style.height = size(way) + 'px';
-      v.style.setProperty('--p', Math.min(1, way / NEED).toFixed(3));
+      const q = v.firstElementChild, ready = way >= NEED, was = v.classList.contains('ready'), p = Math.min(1, way / NEED), d = size(v, way);
+      q.style.width = q.style.height = d + 'px';
+      q.style[dir > 0 ? 'bottom' : 'top'] = p * 14 - (1 - p) * d * .45 + 'px';
+      // Solange sie am Rand hängt, ist sie leicht gestreckt, frei schwebend rund
+      q.style.scale = calm.matches ? '1' : `${1 - .07 * (1 - p)} ${1 + .1 * (1 - p)}`;
+      q.style.setProperty('--p', p.toFixed(3));
       v.classList.toggle('ready', ready);
-      v.firstElementChild.textContent = ready ? 'Loslassen' : 'Weiterziehen';
-      if (ready && !was && !calm.matches) v.querySelector('b').animate([{ scale: 1 }, { scale: 1.07 }, { scale: 1 }], { duration: 220 });
+      q.querySelector('small').textContent = ready ? 'Loslassen' : 'Weiterziehen';
+      if (ready && !was && !calm.matches) q.animate([{ scale: '1 1' }, { scale: '1.09 .93' }, { scale: '.96 1.05' }, { scale: '1 1' }], { duration: 380, easing: 'ease-out' });
     }
     function hide() {
       const v = el.querySelector('.zv');
       if (!v || v.hidden) return;
-      const end = () => { v.hidden = true; v.classList.remove('ready'); delete v.dataset.dir; };
-      if (calm.matches) return end();
-      v.animate([{ height: v.style.height, opacity: 1 }, { height: '0px', opacity: .4 }], { duration: 200, easing: 'cubic-bezier(.3,0,.2,1)' }).finished.then(end, end);
+      if (calm.matches) return wipe(v);
+      const a = v.firstElementChild.animate([{}, { scale: '.3', translate: `0 ${v.dataset.dir * 60}%` }], { duration: 220, easing: 'cubic-bezier(.4,0,1,1)' });
+      a.id = 'zu';
+      a.finished.then(() => wipe(v), () => {});
     }
     const reset = () => { hide(); pull = null; };
     el.addEventListener('touchstart', e => { const s = e.target.closest('.zs'); pull = s && !closing && e.touches.length === 1 && !e.target.closest('.zb.sel:not(.fix)') ? { s, dir: 0, y: 0, x: e.touches[0].clientX, way: 0 } : null; }, { passive: true });
@@ -271,8 +278,10 @@ window.makeZeit = ({ S, plan, saveItem, render, repaint, parse, todayK, pk, esc,
       if (calm.matches) { step(dir); return; }
       if (v.hidden) show(dir, NEED);
       closing = true;
-      v.animate([{ height: v.style.height }, { height: '100%' }], { duration: 230, easing: 'cubic-bezier(.3,0,.2,1)', fill: 'forwards' }).finished.catch(() => {}).then(() => {
+      const skin = v.querySelector('i'), full = `scale(${(2.3 * Math.hypot(v.clientWidth, v.clientHeight) / v.firstElementChild.offsetWidth).toFixed(2)})`;
+      skin.animate([{ transform: 'none' }, { transform: full }], { duration: 300, easing: 'cubic-bezier(.5,0,.3,1)', fill: 'forwards' }).finished.catch(() => {}).then(() => {
         closing = false;
+        skin.style.transform = full;
         const copy = v.innerHTML;
         step(dir);
         const n = el.querySelector('.zv');
@@ -280,11 +289,8 @@ window.makeZeit = ({ S, plan, saveItem, render, repaint, parse, todayK, pk, esc,
         n.innerHTML = copy;
         n.dataset.dir = dir;
         n.classList.add('ready');
-        n.style.setProperty('--p', 1);
-        n.style.height = '100%';
         n.hidden = false;
-        const end = () => { n.hidden = true; n.classList.remove('ready'); delete n.dataset.dir; };
-        n.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 320, easing: 'ease-out' }).finished.then(end, end);
+        n.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 320, easing: 'ease-out' }).finished.then(() => wipe(n), () => {});
       });
     }
     el.addEventListener('click', e => { if (e.target.closest('.zdn')) { e.stopPropagation(); if (!closing) open(1); } });
