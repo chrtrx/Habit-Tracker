@@ -96,7 +96,18 @@
     return { ...label(h < 11 ? 'Guten Morgen' : h < 18 ? 'Guten Tag' : 'Guten Abend'), title, more: ahead.length ? `Morgen: ${join(ahead)}` : '' };
   }
   // Zahlen in Punktschrift, der Doppelpunkt wird gezeichnet
-  const pts = t => esc(t).replace(':', '<i class="ko"></i>');
+  // Große Zahlen aus feinen, offenen Ringen
+  const GLYPH = { 0: 'ehhhhhe', 1: '4c4444e', 2: 'eh1248v', 3: 'eh161he', 4: '26aiv22', 5: 'vgu11he', 6: '68guhhe', 7: 'v124488', 8: 'ehhehhe', 9: 'ehhf12c', '+': '044v440', '−': '000v000' };
+  const pts = t => {
+    let x = 0, o = '';
+    for (const c of String(t)) {
+      if (c === ':') { o += `<circle cx="${x + .5}" cy="2.5" r=".33"/><circle cx="${x + .5}" cy="4.5" r=".33"/>`; x += 2; continue; }
+      if (!GLYPH[c]) continue;
+      [...GLYPH[c]].forEach((h, y) => { const bits = parseInt(h, 32); for (let b = 0; b < 5; b++) if (bits >> (4 - b) & 1) o += `<circle cx="${x + b + .5}" cy="${y + .5}" r=".33"/>`; });
+      x += 6;
+    }
+    return `<svg class="ringe" viewBox="0 0 ${Math.max(1, x - 1)} 7" aria-hidden="true">${o}</svg>`;
+  };
   const svg = p => `<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
   const ICON = {
     cal: svg('<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>'),
@@ -153,7 +164,7 @@
         if (!form) return hd('Erholung') + '<p>Noch keine Werte.</p>';
         const f = F(form.now), z = f != null ? zone(f) : -1, pos = Math.max(2, Math.min(98, (f + 45) / 85 * 100)), day = form.day.split('-'), all = [0, 1, 2, 3, 4];
         const val = (l, v) => v == null ? '' : `<div><b>${v}</b><span>${l}</span></div>`;
-        return hd('Erholung', form.day === todayK() ? 'Heute' : `Stand ${+day[2]}.${+day[1]}.`) + (f == null ? '' : `<div class="fr"><b>${sign(f)}</b><p>${ZONES[z].say}${form.prev ? ` Am Vortag: ${sign(F(form.prev))}.` : ''}</p></div>
+        return hd('Erholung', form.day === todayK() ? 'Heute' : `Stand ${+day[2]}.${+day[1]}.`) + (f == null ? '' : `<div class="fr"><b role="img" aria-label="${sign(f)}">${pts(sign(f))}</b><p>${ZONES[z].say}${form.prev ? ` Am Vortag: ${sign(F(form.prev))}.` : ''}</p></div>
           <div class="sc" role="img" aria-label="Form ${sign(f)}, ${ZONES[z].n}">${all.map(i => `<i${i === z ? ' class="on"' : ''}></i>`).join('')}<b style="left:${pos}%"></b></div>
           <div class="sl" aria-hidden="true">${all.map(i => `<span${i === z ? ' class="on"' : ''}>${ZONES[i].n}</span>`).join('')}</div><p class="src">Fitness ${Math.round(form.now[0])} minus Ermüdung ${Math.round(form.now[1])}, aus intervals.icu</p>`)
           + `<div class="tri">${val('HRV', form.hrv && Math.round(form.hrv.v) + ' ms')}${val('Schlaf', form.sleepSecs && iv.dur(form.sleepSecs.v))}${val('Ruhepuls', form.restingHR && Math.round(form.restingHR.v))}</div><button class="lk" data-go="koerper">Verlauf ansehen</button>`;
@@ -166,7 +177,7 @@
         const mon = monday(S.view), w = iv.weekOf(mon), days = w?.days || {};
         const all = [...Array(7)].map((_, i) => { const k = key(addD(pk(mon), i)); return { k, ...(days[k] || { done: 0, plan: 0 }) }; });
         const done = all.reduce((s, d) => s + d.done, 0), plan = all.reduce((s, d) => s + d.plan, 0), max = Math.max(3600, ...all.map(d => d.done + d.plan));
-        return hd('Training', 'Woche') + `<p class="num pt">${pts(hm(done))} <small>${plan ? 'von ' + hm(done + plan) + ' h' : 'h'}</small></p>
+        return hd('Training', 'Woche') + `<p class="num pt"><span role="img" aria-label="${hm(done)}">${pts(hm(done))}</span> <small>${plan ? 'von ' + hm(done + plan) + ' h' : 'h'}</small></p>
           <div class="bars">${all.map((d, i) => `<div${d.k === todayK() ? ' class="now"' : ''}>${d.plan ? `<i class="p" style="height:${Math.max(6, d.plan / max * 58)}px"></i>` : ''}${d.done ? `<i style="height:${Math.max(6, d.done / max * 58)}px"></i>` : ''}${!d.plan && !d.done ? '<i style="height:3px"></i>' : ''}<span>${'MDMDFSS'[i]}</span></div>`).join('')}</div>`;
       }
     },
@@ -304,8 +315,7 @@
     // Eine einzelne flache Kachel bekommt keine eigene Seite
     list = list.reduce((r, l) => { const p = r.at(-1); if (p && !own(p[0]) && !own(l[0]) && tall(l) < 130) p.push(...l); else r.push(l); return r; }, []);
     list.forEach((l, n) => l.forEach((g, i) => {
-      g.classList.toggle('halt', !!n && !i);
-      g.classList.toggle('fest', !!n && !i && own(g));
+      g.classList.toggle('halt', !!n && !i && own(g));
     }));
   }
   // Ändert eine Kachel ihre Größe, verschieben sich auch die Seiten
