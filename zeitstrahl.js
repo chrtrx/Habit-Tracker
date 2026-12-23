@@ -84,11 +84,18 @@ window.makeZeit = ({ S, plan, saveItem, render, repaint, parse, todayK, pk, esc,
     return (allDay.length ? `<div class="zd">${allDay.map(x => `<span style="--c:${x.color}">${esc(x.text)}</span>`).join('')}</div>` : '')
       + (todo.length ? `<p class="zl">Noch ohne Uhrzeit</p><div class="zt">${todo.map(x => `<button class="${x.kind}" data-put="${esc(x.id)}">${esc(x.t)}</button>`).join('')}</div>` : '')
       + `<p class="zl">Bausteine <button data-edit aria-pressed="${edit}">${edit ? 'Fertig' : 'Bearbeiten'}</button></p><div class="zt">${blocks().map(([t, d], i) => edit ? `<button data-drop="${i}" aria-label="Baustein ${esc(t)} entfernen">${esc(t)} ×</button>` : `<button data-add="${i}">${esc(t)} <small>${len(d)}</small></button>`).join('') || '<span class="mute">Keine Bausteine</span>'}</div>
-      <div class="zs" tabindex="-1"><div class="zup" aria-hidden="true" hidden><span></span></div><div class="zg" style="height:${(range[1] - range[0]) * PX / 60}px"><div class="zh" aria-hidden="true">${hours.join('')}</div><div class="zc">${slot != null ? `<div class="ghost" style="top:${(slot - range[0]) * PX / 60}px">${hm(slot)}</div>` : ''}${list.map(block).join('')}</div><div class="zn" hidden><span></span></div><div class="zpast" hidden></div></div><button class="zdn">${near(1)}</button></div>${panel(list)}`;
+      <div class="zw"><div class="zs" tabindex="-1"><div class="zg" style="height:${(range[1] - range[0]) * PX / 60}px"><div class="zh" aria-hidden="true">${hours.join('')}</div><div class="zc">${slot != null ? `<div class="ghost" style="top:${(slot - range[0]) * PX / 60}px">${hm(slot)}</div>` : ''}${list.map(block).join('')}</div><div class="zn" hidden><span></span></div><div class="zpast" hidden></div></div><button class="zdn">${near(1)}</button></div><div class="zv" aria-hidden="true" hidden></div></div>${panel(list)}`;
   }
 
   // Nachbartag als Text für die Ränder des Zeitstrahls
-  const near = n => { const d = pk(S.view); d.setDate(d.getDate() + n); return d.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' }); };
+  const beside = n => { const d = pk(S.view); d.setDate(d.getDate() + n); return d; };
+  const near = n => beside(n).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
+  // Vorschau auf den Nachbartag, die beim Ziehen aufgeht
+  function preview(n) {
+    const d = beside(n), l = plan(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
+    const [day, date] = near(n).split(', '), show = l.length > 3 ? 2 : 3;
+    return `<div class="zq"><i></i><div><small></small><b>${day}<br>${date}</b><ul>${l.length ? l.slice(0, show).map(x => `<li>${x.time ? `<span>${esc(x.time)}</span> ` : ''}${esc(x.text)}</li>`).join('') + (l.length > show ? `<li>und ${l.length - show} mehr</li>` : '') : '<li>Noch nichts geplant</li>'}</ul></div></div>`;
+  }
 
   /* ---- Uhrzeit-Linie ---- */
   function tick(el) {
@@ -216,36 +223,77 @@ window.makeZeit = ({ S, plan, saveItem, render, repaint, parse, todayK, pk, esc,
     });
     // Über das Ende hinausziehen wechselt den Tag. Es zählt nur der Weg des Fingers
     // am Anschlag, Schwung aus einem Scrollen reicht nicht.
-    const NEED = 70;
-    let pull = null;
-    const reset = () => { const s = el.querySelector('.zs'); if (s) { s.classList.remove('pull', 'ready'); s.querySelector('.zdn').textContent = near(1); s.querySelector('.zup').hidden = true; } pull = null; };
-    el.addEventListener('touchstart', e => { const s = e.target.closest('.zs'); pull = s && e.touches.length === 1 && !e.target.closest('.zb.sel:not(.fix)') ? { s, dir: 0, y: 0, x: e.touches[0].clientX, way: 0 } : null; }, { passive: true });
+    const NEED = 90, calm = matchMedia('(prefers-reduced-motion:reduce)');
+    let pull = null, closing = false;
+    // Die Blase wächst erst schnell, dann immer zäher, und bleibt kleiner als das Fenster
+    const size = (v, way) => 60 + (Math.min(290, v.clientWidth - 16, v.clientHeight - 24) - 60) * (1 - Math.exp(-way / 80));
+    const wipe = v => { v.hidden = true; v.classList.remove('ready'); delete v.dataset.dir; };
+    function show(dir, way) {
+      const v = el.querySelector('.zv');
+      v.getAnimations({ subtree: true }).forEach(a => a.id === 'zu' && a.cancel());
+      if (v.dataset.dir !== String(dir)) { v.dataset.dir = dir; v.innerHTML = preview(dir); }
+      v.hidden = false;
+      const q = v.firstElementChild, ready = way >= NEED, was = v.classList.contains('ready'), p = Math.min(1, way / NEED), d = size(v, way);
+      q.style.width = q.style.height = d + 'px';
+      q.style[dir > 0 ? 'bottom' : 'top'] = p * 14 - (1 - p) * d * .45 + 'px';
+      // Solange sie am Rand hängt, ist sie leicht gestreckt, frei schwebend rund
+      q.style.scale = calm.matches ? '1' : `${1 - .07 * (1 - p)} ${1 + .1 * (1 - p)}`;
+      q.style.setProperty('--p', p.toFixed(3));
+      v.classList.toggle('ready', ready);
+      q.querySelector('small').textContent = ready ? 'Loslassen' : 'Weiterziehen';
+      if (ready && !was && !calm.matches) q.animate([{ scale: '1 1' }, { scale: '1.09 .93' }, { scale: '.96 1.05' }, { scale: '1 1' }], { duration: 380, easing: 'ease-out' });
+    }
+    function hide() {
+      const v = el.querySelector('.zv');
+      if (!v || v.hidden) return;
+      if (calm.matches) return wipe(v);
+      const a = v.firstElementChild.animate([{}, { scale: '.3', translate: `0 ${v.dataset.dir * 60}%` }], { duration: 220, easing: 'cubic-bezier(.4,0,1,1)' });
+      a.id = 'zu';
+      a.finished.then(() => wipe(v), () => {});
+    }
+    const reset = () => { hide(); pull = null; };
+    el.addEventListener('touchstart', e => { const s = e.target.closest('.zs'); pull = s && !closing && e.touches.length === 1 && !e.target.closest('.zb.sel:not(.fix)') ? { s, dir: 0, y: 0, x: e.touches[0].clientX, way: 0 } : null; }, { passive: true });
     el.addEventListener('touchmove', e => {
       if (!pull || dragging || !pull.s.isConnected) return;
       const { s } = pull, y = e.touches[0].clientY, dir = s.scrollTop + s.clientHeight >= s.scrollHeight - 1 ? 1 : s.scrollTop <= 0 ? -1 : 0;
       if (dir !== pull.dir) { pull.dir = dir; pull.y = y; }
       pull.way = dir ? (pull.y - y) * dir : 0;
       if (pull.way < 0) { pull.y = y; pull.way = 0; }
-      const on = pull.way > 12 && Math.abs(e.touches[0].clientX - pull.x) < pull.way, ready = on && pull.way >= NEED, box = dir > 0 ? s.querySelector('.zdn') : s.querySelector('.zup span');
-      pull.ready = ready;
-      s.classList.toggle('pull', on);
-      s.classList.toggle('ready', ready);
-      s.querySelector('.zup').hidden = !(on && dir < 0);
-      if (dir) box.textContent = on ? `${ready ? 'Loslassen für' : 'Weiterziehen für'} ${near(dir)}` : near(dir);
+      const on = pull.way > 12 && Math.abs(e.touches[0].clientX - pull.x) < pull.way;
+      pull.ready = on && pull.way >= NEED;
+      if (on) show(dir, pull.way);
+      else if (!el.querySelector('.zv').hidden) el.querySelector('.zv').hidden = true;
     }, { passive: true });
     el.addEventListener('touchend', () => {
       const dir = pull?.ready ? pull.dir : 0;
-      reset();
-      if (dir) step(dir);
+      if (!dir) return reset();
+      pull = null;
+      open(dir);
     });
     el.addEventListener('touchcancel', reset);
-    const step = dir => {
-      land = dir > 0 ? 'top' : 'bottom';
-      go(dir);
-      repaint();
-      if (!matchMedia('(prefers-reduced-motion:reduce)').matches) el.querySelector('.zg')?.animate([{ transform: `translateY(${dir * 70}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)' });
-    };
-    el.addEventListener('click', e => { if (e.target.closest('.zdn')) { e.stopPropagation(); step(1); } });
+    const step = dir => { land = dir > 0 ? 'top' : 'bottom'; go(dir); repaint(); };
+    // Die Vorschau füllt das Fenster und gibt dann den neuen Tag frei
+    function open(dir) {
+      const v = el.querySelector('.zv');
+      if (calm.matches) { step(dir); return; }
+      if (v.hidden) show(dir, NEED);
+      closing = true;
+      const skin = v.querySelector('i'), full = `scale(${(2.3 * Math.hypot(v.clientWidth, v.clientHeight) / v.firstElementChild.offsetWidth).toFixed(2)})`;
+      skin.animate([{ transform: 'none' }, { transform: full }], { duration: 300, easing: 'cubic-bezier(.5,0,.3,1)', fill: 'forwards' }).finished.catch(() => {}).then(() => {
+        closing = false;
+        skin.style.transform = full;
+        const copy = v.innerHTML;
+        step(dir);
+        const n = el.querySelector('.zv');
+        if (!n) return;
+        n.innerHTML = copy;
+        n.dataset.dir = dir;
+        n.classList.add('ready');
+        n.hidden = false;
+        n.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 320, easing: 'ease-out' }).finished.then(() => wipe(n), () => {});
+      });
+    }
+    el.addEventListener('click', e => { if (e.target.closest('.zdn')) { e.stopPropagation(); if (!closing) open(1); } });
     setInterval(() => { if (!dragging) tick(el); }, 15e3);
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !dragging) tick(el); });
   }
