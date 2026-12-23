@@ -28,21 +28,51 @@
 
   const { ZONES, zone, sign, form: calc } = window.fitness, F = x => x ? calc(...x) : null;
 
+  /* ---- Satz zum Tag: erst das Besondere, dann das Nächste, dann der Rest ---- */
+  const FEST = /^(heiligabend|silvester|neujahr|nikolaus|rosenmontag|aschermittwoch|karfreitag|oster\S+|pfingst\S+|christi himmelfahrt|fronleichnam|mariä himmelfahrt|reformationstag|allerheiligen|heilige drei könige|muttertag|vatertag|buß- und bettag|tag der .+|\d\. ?(advent|weihnachts(feier)?tag))$/i;
+  const cut = t => t.length > 42 ? t.slice(0, 40).trimEnd() + '…' : t;
+  const join = l => l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' und ' + l.at(-1);
+  const dot = t => /[.!?…]$/.test(t) ? t : t + '.';
+  function theme(list, k) {
+    const all = list.filter(x => x.kind === 'cal' && !x.time), days = x => Math.round((pk(String(x.e).slice(0, 10)) - pk(String(x.s).slice(0, 10))) / 864e5);
+    const fest = all.find(x => FEST.test(x.text.trim())), trip = all.filter(x => x !== fest).sort((a, b) => days(b) - days(a))[0];
+    const n = trip ? days(trip) : 0, nth = trip ? Math.round((pk(k) - pk(String(trip.s).slice(0, 10))) / 864e5) + 1 : 0;
+    return { fest, trip, tripText: trip && (n > 1 ? `${cut(trip.text)}, Tag\u00a0${nth}\u00a0von\u00a0${n}` : cut(trip.text)) };
+  }
+  const festText = x => (/^(\d\.|tag der)/i.test(x.text) ? 'der ' : '') + x.text.trim();
   function headline() {
-    const k = S.view, d = pk(k), list = plan(k), train = list.filter(x => x.kind === 'train');
-    if (k !== todayK()) {
-      const n = list.length, diff = Math.round((d - pk(todayK())) / 864e5);
-      return [diff === 1 ? 'Morgen.' : diff === -1 ? 'Gestern.' : WD[d.getDay()] + '.', n ? plural(n, 'Eintrag', 'Einträge') + ' im Plan.' : 'Noch nichts geplant.', ''];
+    const k = S.view, d = pk(k), list = plan(k), diff = Math.round((d - pk(todayK())) / 864e5), { fest, trip, tripText } = theme(list, k);
+    const name = { 0: 'Heute', 1: 'Morgen', '-1': 'Gestern' }[diff] || WD[d.getDay()], rest = list.filter(x => x !== fest && x !== trip);
+    const say = x => cut(x.text) + (x.kind === 'train' && x.secs && !x.done ? `, ${iv.dur(x.secs)}` : '');
+    const others = used => { const l = rest.filter(x => x !== used && !x.done), n = l.slice(0, 3).map(x => cut(x.text)); return l.length ? `${used ? 'Außerdem' : 'Dazu'}: ${join(l.length > 3 ? [...n.slice(0, 2), l.length - 2 + ' weitere'] : n)}` : ''; };
+    // Der Wochentag steht schon in der Kopfzeile
+    let a = fest ? Math.abs(diff) > 1 ? dot(fest.text.trim()) : `${name} ${diff < 0 ? 'war' : 'ist'} ${festText(fest)}.` : trip ? dot(tripText) : '';
+    const second = fest && trip ? dot(tripText) : '';
+
+    if (diff < 0) {
+      const done = rest.filter(x => x.done || x.kind === 'cal');
+      return [a || name + '.', second || (done.length ? dot(join(done.slice(0, 2).map(x => cut(x.text)))) : rest.length ? 'Nichts erledigt.' : 'Nichts eingetragen.'), ''];
     }
-    const h = new Date().getHours(), now = String(h).padStart(2, '0') + ':' + String(new Date().getMinutes()).padStart(2, '0');
-    const z = form?.now ? zone(F(form.now)) : -1;
-    const a = ['Du bist stark belastet.', 'Du bist im Trainingsbereich.', 'Du bist im Gleichgewicht.', 'Du bist erholt.', 'Du bist sehr ausgeruht.'][z] || (h < 11 ? 'Guten Morgen.' : h < 18 ? 'Guten Tag.' : 'Guten Abend.');
-    const todo = train.filter(t => !t.done), secs = todo.reduce((s, t) => s + (t.secs || 0), 0), open = list.filter(x => x.kind === 'item' && !x.done).length;
-    const b = todo.length ? (z === 0 ? 'Geh das Training locker an.' : secs ? `Heute ${iv.dur(secs)} Training.` : 'Heute steht Training an.')
-      : train.length ? 'Training ist erledigt.'
-      : open ? plural(open, 'Aufgabe', 'Aufgaben') + ' für heute.' : iv.connected() ? 'Heute ist trainingsfrei.' : 'Was hast du heute vor?';
-    const next = list.find(x => /^\d/.test(x.time || '') && x.time > now && !x.done);
-    return [a, b, next ? `Als Nächstes um ${next.time}: ${next.text}` : ''];
+    if (diff > 0) {
+      const next = rest.find(x => /^\d/.test(x.time || '')) || rest[0];
+      const b = next ? dot((/^\d/.test(next.time || '') ? `Um ${next.time} ` : '') + say(next)) : '';
+      return [a || name + '.', second || b || (a ? 'Sonst ist nichts geplant.' : 'Noch nichts geplant.'), second ? others() : others(next)];
+    }
+    const h = new Date().getHours(), now = String(h).padStart(2, '0') + ':' + String(new Date().getMinutes()).padStart(2, '0'), ms = Date.now();
+    a ||= h < 11 ? 'Guten Morgen.' : h < 18 ? 'Guten Tag.' : 'Guten Abend.';
+    const live = rest.find(x => x.kind === 'cal' && typeof x.s === 'number' && x.s <= ms && ms < x.e), next = rest.find(x => /^\d/.test(x.time || '') && x.time > now && !x.done);
+    const open = rest.filter(x => x.kind !== 'cal' && !x.done), train = open.find(x => x.kind === 'train'), todo = open.filter(x => x.kind === 'item');
+    const did = rest.filter(x => x.done), left = rest.filter(x => x !== live && (x.kind === 'cal' ? x.time > now && /^\d/.test(x.time) : !x.done));
+    const more = used => { const l = left.filter(x => x !== used), n = l.slice(0, 3).map(x => (x.time && x.time > now && /^\d/.test(x.time) ? x.time + ' ' : '') + cut(x.text)); return l.length ? `Außerdem: ${join(l.length > 3 ? [...n.slice(0, 2), l.length - 2 + ' weitere'] : n)}` : ''; };
+    if (live) return [a, dot(`Gerade ${cut(live.text)}`), more()];
+    if (next) return [a, dot(`Um ${next.time} ${say(next)}`), more(next)];
+    if (train) return [a, dot(`Offen ist noch ${say(train)}`), form?.now && zone(F(form.now)) === 0 ? 'Du bist stark belastet, geh es locker an.' : more(train)];
+    if (todo.length) return [a, todo.length === 1 ? dot(`Noch offen: ${cut(todo[0].text)}`) : `Noch ${todo.length} Aufgaben offen.`, todo.length > 1 ? join(todo.slice(0, 3).map(x => cut(x.text))) + (todo.length > 3 ? ' …' : '') : ''];
+    // Heute ist durch, also ein Blick auf morgen
+    const tk = key(addD(d, 1)), tl = plan(tk), tt = theme(tl, tk), tn = tl.filter(x => x !== tt.fest && x !== tt.trip);
+    const ahead = [tt.fest && festText(tt.fest), tt.tripText, ...tn.slice(0, 2).map(x => (/^\d/.test(x.time || '') ? x.time + ' ' : '') + cut(x.text))].filter(Boolean);
+    const b = did.length ? did.length === 1 ? dot(`${cut(did[0].text)} ist geschafft`) : 'Alles geschafft.' : second || (rest.length ? 'Für heute war es das.' : h < 18 ? 'Der Tag gehört dir.' : 'Der Abend gehört dir.');
+    return [a, b, ahead.length ? `Morgen: ${join(ahead)}` : ''];
   }
 
   /* ---- Kacheln ---- */
@@ -322,7 +352,7 @@
     if (b.dataset.turn) { turn(+b.dataset.turn); return; }
     if (b.dataset.view) { localStorage.setItem(VIEW, JSON.stringify(b.dataset.view)); paint(); return; }
     if (els.plan.contains(b)) zeit.click(els.plan, e);
-    if (b.dataset.m) { const d = pk(month + '-01'); month = key(new Date(d.getFullYear(), d.getMonth() + +b.dataset.m, 1)).slice(0, 7); paint(); }
+    if (b.dataset.m) { turn(+b.dataset.m, els.monat); return; }
     if (b.dataset.a === 'go') setTimeout(loadTrain); // Woche im Tab „Woche“ nachladen
     if (b.dataset.go) app.show(b.dataset.go);
     if (b.dataset.open) { openId = openId === b.dataset.open ? '' : b.dataset.open; paint(); }
@@ -350,8 +380,9 @@
   if (iv.connected()) iv.route().then(r => { route = r; paint(); });
   /* ---- Wischen: Seite umblättern oder Aufgabe löschen ---- */
   const calm = matchMedia('(prefers-reduced-motion:reduce)');
-  function turn(dir) {
-    const go = () => $(dir > 0 ? 'next' : dir < 0 ? 'prev' : 'todayBtn').click(), el = els.plan;
+  function flip(dir) { const d = pk(month + '-01'); month = key(new Date(d.getFullYear(), d.getMonth() + dir, 1)).slice(0, 7); paint(); }
+  function turn(dir, el = els.plan) {
+    const go = () => el === els.monat ? flip(dir) : $(dir > 0 ? 'next' : dir < 0 ? 'prev' : 'todayBtn').click();
     if (!dir || calm.matches) { el.style.transform = ''; go(); return; }
     const from = el.style.transform || 'none', away = `perspective(900px) translateX(${-dir * 60}%) rotateY(${dir * 28}deg)`;
     el.animate([{ transform: from, opacity: 1 }, { transform: away, opacity: 0 }], { duration: 150, easing: 'ease-in' }).finished.then(() => {
@@ -370,7 +401,7 @@
     toast('Gelöscht: ' + i.text.slice(0, 40), () => { S.items.push(i); saveItem(i); render(); });
   }
   root.addEventListener('pointerdown', e => {
-    const tile = e.target.closest('.t-plan,.t-liste');
+    const tile = e.target.closest('.t-plan,.t-liste,.t-monat');
     if (!tile || e.pointerType === 'mouse' || e.target.closest('.zt,input,.zb.sel:not(.fix)')) return;
     const own = e.target.closest('[data-sw],.zb.item'), id = own?.dataset.sw || own?.dataset.b, x0 = e.clientX, y0 = e.clientY, t0 = Date.now();
     let mode = '', dx = 0, red = null;
@@ -380,7 +411,7 @@
       if (!mode) {
         if (Math.abs(ev.clientY - y0) > 10 && Math.abs(ev.clientY - y0) > Math.abs(dx)) return end(ev);
         if (Math.abs(dx) < 12) return;
-        mode = own && dx < 0 ? 'del' : tile === els.plan ? 'page' : 'none';
+        mode = own && dx < 0 ? 'del' : tile !== els.liste ? 'page' : 'none';
         if (mode === 'del') {
           red = document.createElement('div');
           red.className = 'swdel';
@@ -405,7 +436,7 @@
       addEventListener('click', stop, { capture: true, once: true });
       setTimeout(() => removeEventListener('click', stop, { capture: true }), 60);
       if (mode === 'page') {
-        if (up && (fast || Math.abs(dx) > tile.offsetWidth * .25)) return turn(dx < 0 ? 1 : -1);
+        if (up && (fast || Math.abs(dx) > tile.offsetWidth * .25)) return turn(dx < 0 ? 1 : -1, tile);
         if (!calm.matches) tile.animate([{ transform: tile.style.transform }, { transform: 'none' }], 180);
         tile.style.transform = '';
       }

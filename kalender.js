@@ -153,6 +153,7 @@
       <details${on ? '' : ' open'}><summary>${on ? 'Weiteren Kalender per Link' : 'Per Link (ohne Passwort)'}</summary>
         <p class="mute">Geht mit jedem Kalender-Abo, zum Beispiel intervals.icu, Google oder Outlook. Bei Apple: Kalender-App → Kalender → ⓘ → „Öffentlicher Kalender“ einschalten und den Link kopieren.</p>
         <form class="in" id="calLink"><input name="l" autocomplete="off" autocapitalize="off" placeholder="webcal:// oder https://" aria-label="Kalender-Link"><button class="add">Hinzufügen</button></form></details>
+      ${c.links.includes(FEIER) || cals.some(x => /feiertag/i.test(x.name)) ? '' : '<button class="pill" id="calFeier">Deutsche Feiertage hinzufügen</button>'}
       ${c.user ? '' : `<details><summary>Apple privat mit App-Passwort (alle Kalender)</summary>
         <p class="mute">Auf account.apple.com unter „Anmelden und Sicherheit“ ein App-spezifisches Passwort erstellen. Nicht dein normales Apple-Passwort verwenden. Es bleibt auf diesem Gerät.</p>
         <form id="calAcc"><div class="in"><input name="u" type="email" autocomplete="off" placeholder="Apple-ID (E-Mail)" aria-label="Apple-ID"></div>
@@ -160,6 +161,7 @@
       ${c.user ? `<div class="wr"><label for="wrSel">Eigene Blöcke eintragen in</label><select id="wrSel"><option value="">Nicht eintragen</option>${[...(cals.some(x => x.id === 'planer') ? [] : [{ id: 'planer', name: 'Neuer Kalender „Planer“' }]), ...cals.filter(x => !x.host && !x.failed && !x.ro && x.link == null)].map(x => `<option value="${esc(x.id)}"${c.write === x.id ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select><p class="mute" id="wrState" role="status">${esc(window.eintragen?.status() || (c.write ? '' : 'Alles, was du ab heute mit Uhrzeit planst, erscheint dann auch in Apple.'))}</p></div>` : on ? '<p class="mute">Um eigene Blöcke in Apple einzutragen, verbinde Apple mit einem App-Passwort.</p>' : ''}
       ${on ? '<button class="pill" id="calOff">Trennen</button>' : ''}`;
   }
+  const FEIER = 'https://calendars.icloud.com/holidays/de_de.ics'; // Apples eigener Kalender „Deutsche Feiertage“
   const thisMonday = () => document.querySelector('#week .wd')?.dataset.k || monday(iso(new Date()));
   async function connect(extra, c) {
     state('Prüfe …');
@@ -201,6 +203,7 @@
     paint();
   });
   el.addEventListener('click', e => {
+    if (e.target.id === 'calFeier') { const c = conf(); connect({ links: [FEIER] }, { ...c, links: [...c.links, FEIER] }); return; }
     const i = e.target.dataset.rm;
     if (i != null) {
       if (!confirm('Diesen Kalender aus dem Planer entfernen?')) return;

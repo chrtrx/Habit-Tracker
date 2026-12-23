@@ -162,7 +162,7 @@ body:not([data-tab=heute]) #heute,.editing #heute,.editing main{display:none}
 .fit summary{min-height:44px;display:flex;align-items:center;color:var(--acc2);font-weight:500;cursor:pointer}.fit table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:15px}.fit th,.fit td{text-align:right;padding:7px 0;border-top:1px solid var(--line);font-weight:400}.fit th{color:var(--mute);font-size:14px}.fit th:first-child,.fit td:first-child{text-align:left}
 
 /* Blättern und Wischen */
-.t-plan,.t-liste,.zs{touch-action:pan-y}#heute{overflow-x:clip}
+.t-plan,.t-liste,.t-monat,.zs{touch-action:pan-y}#heute{overflow-x:clip}
 .pg{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;text-align:center;margin:-4px -8px 0}.pg button{width:44px;height:44px;border-radius:50%;background:var(--card2);font-size:20px}.pg small{font-size:14px;color:var(--mute)}
 .lk.back{display:block;margin:0 auto}
 .t-plan ul,.t-liste ul{position:relative}
