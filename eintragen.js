@@ -8,6 +8,7 @@
   const read = () => ({ cal: '', map: {}, gone: {}, ...json(STATE, {}) });
   const write = s => localStorage.setItem(STATE, JSON.stringify(s));
   const hash = s => { let a = 5381, b = 52711; for (const c of s) { a = (a * 33 ^ c.codePointAt(0)) >>> 0; b = (b * 31 + c.codePointAt(0)) >>> 0; } return a.toString(36) + b.toString(36); };
+  const title = t => String(t).trim().slice(0, 200) || 'Block';
   const today = () => iso(new Date());
   let busy = false, again = false, timer = 0, status = '';
 
@@ -17,13 +18,16 @@
     const put = (uid, t, day, time, min) => {
       const [y, m, d] = day.split('-').map(Number), s = +new Date(y, m - 1, d, +time.slice(0, 2), +time.slice(3, 5));
       const e = s + Math.max(5, Math.min(1440, min)) * 6e4;
-      out[uid] = { uid, t: String(t).trim().slice(0, 200) || 'Block', s, e, d: day };
+      out[uid] = { uid, t: title(t), s, e, d: day };
     };
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i);
       if (!k.startsWith(ITEMS)) continue;
       const it = json(k, null);
-      if (it?.date && it.time && it.date >= from) put('planer-' + String(it.id).toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 30).padStart(4, '0'), it.text, it.date, it.time, it.dur || 30);
+      if (!it?.date || it.date < from) continue;
+      const uid = 'planer-' + String(it.id).toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 30).padStart(4, '0');
+      if (it.time) put(uid, it.text, it.date, it.time, it.dur || 30);
+      else out[uid] = { uid, t: title(it.text), a: it.date, d: it.date }; // ohne Uhrzeit: ganztägig
     }
     for (const [id, time] of Object.entries(json(TRAIN, {}))) {
       const day = id.slice(0, 10), name = id.slice(11), uid = 'planer-t' + hash(id);
@@ -34,12 +38,12 @@
     }
     return out;
   }
-  const sig = o => hash(JSON.stringify([o.t, o.s, o.e]));
+  const sig = o => hash(JSON.stringify(o.a ? [o.t, o.a] : [o.t, o.s, o.e]));
 
   function diff(st, c) {
     const want = c.write ? wanted(c.writeFrom || today(), st.map) : {}, ops = [];
     if (st.cal && st.cal !== c.write) return { cal: st.cal, ops: Object.keys(st.map).map(uid => ({ uid, del: 1 })), want: {} };
-    for (const [uid, o] of Object.entries(want)) if (o && st.map[uid]?.h !== sig(o)) ops.push({ uid, t: o.t, s: o.s, e: o.e });
+    for (const [uid, o] of Object.entries(want)) if (o && st.map[uid]?.h !== sig(o)) ops.push(o.a ? { uid, t: o.t, a: o.a } : { uid, t: o.t, s: o.s, e: o.e });
     // Vergangenes Training verschwindet aus dem Merkzettel, der Kalendereintrag soll bleiben
     for (const uid in st.map) if (!(uid in want) && !(uid.startsWith('planer-t') && st.map[uid].d < today())) ops.push({ uid, del: 1 });
     return { cal: c.write, ops, want };
@@ -58,7 +62,7 @@
         const { cal, ops, want } = diff(st, cur);
         if (!ops.length) {
           if (st.cal !== (cur.write || '')) { st.cal = cur.write || ''; st.map = {}; write(st); if (cur.write) continue; }
-          say(cur.write ? 'Alle Blöcke sind eingetragen' : '');
+          say(cur.write ? 'Alle Einträge sind übertragen' : '');
           break;
         }
         say('Trage ein …');
@@ -71,7 +75,7 @@
         }
         for (const uid in st.gone) if (Date.now() - st.gone[uid] > 30 * 864e5) delete st.gone[uid];
         write(st);
-        if (r.failed.length) { say(r.failed.length === 1 ? 'Ein Block ließ sich nicht eintragen' : r.failed.length + ' Blöcke ließen sich nicht eintragen'); break; }
+        if (r.failed.length) { say(r.failed.length === 1 ? 'Ein Eintrag ließ sich nicht übertragen' : r.failed.length + ' Einträge ließen sich nicht übertragen'); break; }
       }
     } catch (e) { say(TEXT[e.code] || 'Apple antwortet gerade nicht, wird nachgeholt'); }
     busy = false;

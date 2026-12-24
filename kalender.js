@@ -167,7 +167,7 @@
         <p class="mute">Auf account.apple.com unter „Anmelden und Sicherheit“ ein App-spezifisches Passwort erstellen. Nicht dein normales Apple-Passwort verwenden. Es bleibt auf diesem Gerät.</p>
         <form id="calAcc"><div class="in"><input name="u" type="email" autocomplete="off" placeholder="Apple-ID (E-Mail)" aria-label="Apple-ID"></div>
         <div class="in"><input name="p" type="password" autocomplete="off" placeholder="xxxx-xxxx-xxxx-xxxx" aria-label="App-Passwort"><button class="add">Verbinden</button></div></form></details>`}
-      ${c.user ? `<div class="wr"><label for="wrSel">Eigene Blöcke eintragen in</label><select id="wrSel"><option value="">Nicht eintragen</option>${[...(cals.some(x => x.id === 'planer') ? [] : [{ id: 'planer', name: 'Neuer Kalender „Planer“' }]), ...cals.filter(x => !x.host && !x.failed && !x.ro && x.link == null)].map(x => `<option value="${esc(x.id)}"${c.write === x.id ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select><p class="mute" id="wrState" role="status">${esc(window.eintragen?.status() || (c.write ? '' : 'Alles, was du ab heute mit Uhrzeit planst, erscheint dann auch in Apple.'))}</p></div>` : on ? '<p class="mute">Um eigene Blöcke in Apple einzutragen, verbinde Apple mit einem App-Passwort.</p>' : ''}
+      ${c.user ? `<div class="wr"><label for="wrSel">Eigene Einträge übertragen nach</label><select id="wrSel"><option value="">Nicht übertragen</option>${[...(cals.some(x => x.id === 'planer') ? [] : [{ id: 'planer', name: 'Neuer Kalender „Planer“' }]), ...cals.filter(x => !x.host && !x.failed && !x.ro && x.link == null)].map(x => `<option value="${esc(x.id)}"${c.write === x.id ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select><p class="mute" id="wrState" role="status">${esc(window.eintragen?.status() || (c.write ? '' : 'Alles, was du ab heute planst, erscheint dann auch in Apple. Einträge ohne Uhrzeit werden ganztägig.'))}</p></div>` : on ? '<p class="mute">Um eigene Einträge nach Apple zu übertragen, verbinde Apple mit einem App-Passwort.</p>' : ''}
       ${on ? '<button class="pill" id="calOff">Trennen</button>' : ''}`;
   }
   const FEIER = 'https://calendars.icloud.com/holidays/de_de.ics'; // Apples eigener Kalender „Deutsche Feiertage“
@@ -224,7 +224,7 @@
       location.reload();
       return;
     }
-    if (e.target.id !== 'calOff' || !confirm('Alle Kalender trennen?' + (conf().write ? ' Bereits eingetragene Blöcke bleiben in Apple stehen.' : ''))) return;
+    if (e.target.id !== 'calOff' || !confirm('Alle Kalender trennen?' + (conf().write ? ' Bereits übertragene Einträge bleiben in Apple stehen.' : ''))) return;
     localStorage.removeItem(CONF);
     window.eintragen?.forget();
     forget();
