@@ -12,7 +12,7 @@
   const pk = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
   const shift = (k, n) => { const d = pk(k); d.setDate(d.getDate() + n); return iso(d); };
   const conf = () => ({ links: [], hide: [], colors: {}, ...read(CONF) });
-  const forget = () => ['planer:kalender-cache', 'planer:kalender-monate'].forEach(k => localStorage.removeItem(k));
+  const forget = () => ['planer:kalender-cache', 'planer:kalender-monate', 'planer:kalender-voraus'].forEach(k => localStorage.removeItem(k));
   const active = c => c.links.length > 0 || !!c.user;
   const TEXT = { login: 'Apple lehnt die Anmeldung ab: Apple-ID oder App-Passwort stimmt nicht', link: 'Unter diesem Link liegt kein lesbarer Kalender', net: 'Keine Verbindung' };
 
@@ -79,6 +79,20 @@
   let months = (() => { const m = read(MONTHS); return Array.isArray(m) ? m : []; })();
   const askedM = {};
   let lastM = null; // der gerade gezeigte Monat
+  // Die nächsten Tage für die Erinnerungen, auch über die gezeigte Woche hinaus
+  const VORAUS = 'planer:kalender-voraus';
+  let next = read(VORAUS), askedV = 0;
+  async function voraus(days, force) {
+    if (!active(conf()) || !force && Date.now() - askedV < 5 * 60e3) return;
+    const at = askedV = Date.now(), from = iso(new Date()), to = shift(from, days);
+    try {
+      const w = await load(from, conf(), to);
+      if (at !== askedV) return;
+      next = { ...keep(w, next), from, to, at };
+      write(VORAUS, next);
+      paint();
+    } catch { if (at === askedV) askedV = 0; }
+  }
   async function ensureMonth(from, to, force) {
     lastM = [from, to];
     if (!active(conf()) || !force && Date.now() - (askedM[from] || 0) < 2 * 60e3) return;
@@ -93,7 +107,7 @@
     } catch { if (askedM[from] === at) askedM[from] = Date.now() - 60e3; return false; }
   }
   function onDay(k) {
-    const w = [weeks[monday(k)], ...months.filter(m => m.from <= k && k < m.to)].filter(whole).sort((a, b) => (b.at || 0) - (a.at || 0))[0], c = conf(), seen = new Set();
+    const w = [weeks[monday(k)], ...[next, ...months].filter(m => m.from <= k && k < m.to)].filter(whole).sort((a, b) => (b.at || 0) - (a.at || 0))[0], c = conf(), seen = new Set();
     if (!w) return [];
     const by = Object.fromEntries(w.calendars.map(x => [x.id, x])), api = window.intervals?.connected();
     // Steht dieselbe Einheit schon über den API-Key im Plan, nicht doppelt zeigen
@@ -249,7 +263,7 @@
     location.reload();
   });
 
-  window.kalender = { anon: ANON, calendars, isIv, conf, setConf: c => write(CONF, c), post, iso, onDay, ensureMonth, inkOn, trainColor };
+  window.kalender = { anon: ANON, calendars, isIv, conf, setConf: c => write(CONF, c), post, iso, onDay, ensureMonth, voraus, inkOn, trainColor };
   tint();
   card();
   observe();

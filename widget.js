@@ -6,7 +6,6 @@
   const { S, day, habitsDue, key, addD, pk, todayK } = window.planer, { anon, calendars, conf, trainColor, isIv } = window.kalender;
   const read = () => { try { const s = JSON.parse(localStorage.getItem(STATE)); return s?.token && s.key && s.id ? s : null; } catch { return null; } };
   const write = s => localStorage.setItem(STATE, JSON.stringify(s));
-  const VOR = 'planer:widget-vor', ahead = () => { const v = localStorage.getItem(VOR); return v == null ? 10 : +v || 0; };
   const cut = (t, n = 80) => String(t ?? '').trim().slice(0, n);
 
   /* ---- Was das Widget wissen darf: keine Mindmap, keine Termin-Orte. Schlaf und Form nur für das Briefing ---- */
@@ -40,7 +39,7 @@
     const goals = S.goals.slice(0, 6).map(g => { const s = g.steps || []; return [cut(g.title, 50), s.length ? Math.round(s.filter(x => x.done).length / s.length * 100) : 0]; });
     let modus = ''; try { modus = JSON.parse(localStorage.getItem('np:modus')); } catch { /* egal */ }
     let ort = null; try { const o = JSON.parse(localStorage.getItem('np:wetter-ort')); if (o?.lat) ort = { lat: o.lat, lon: o.lon }; } catch { /* egal */ }
-    return { v: 1, days, live, goals, vor: ahead(), ort, brief: brief(), train: trainColor(), hell: modus === 'hell' ? 1 : 0 };
+    return { v: 1, days, live, goals, ort, brief: brief(), train: trainColor(), hell: modus === 'hell' ? 1 : 0 };
   }
 
   /* ---- Senden ---- */
@@ -104,8 +103,7 @@ Script.complete();
   function card() {
     const on = read();
     el.innerHTML = `<div class="hd"><h3>Widget</h3><small id="wgState"></small></div>` + (on
-      ? `<ol class="steps"><li>Lade die kostenlose App <a href="https://apps.apple.com/de/app/scriptable/id1405459188" target="_blank" rel="noopener">Scriptable</a>.</li><li>Tippe hier auf „Skript kopieren“.</li><li>In Scriptable oben rechts auf +, einfügen und unten auf ▶ tippen. Erlaube Kalender und Mitteilungen.</li><li>Homescreen gedrückt halten → Bearbeiten → Widget hinzufügen → Scriptable. Danach das Widget antippen und bei „Script“ dein Skript wählen.</li><li>Für das Tagesbriefing ein zweites Widget anlegen und bei „Parameter“ das Wort <b>briefing</b> eintragen.</li></ol>
-        <p class="mute" id="wgVorT">Minuten vor jedem Eintrag mit Uhrzeit erinnern</p><div class="seg" role="group" aria-labelledby="wgVorT" style="grid-template-columns:repeat(5,1fr)">${[[0, 'Aus'], [5, '5'], [10, '10'], [15, '15'], [30, '30']].map(([v, n]) => `<button data-vor="${v}" aria-pressed="${v === ahead()}">${n}</button>`).join('')}</div><p class="mute sm">Die Mitteilung kommt von Scriptable. Halte sie gedrückt, dann läuft der Timer.</p>
+      ? `<ol class="steps"><li>Lade die kostenlose App <a href="https://apps.apple.com/de/app/scriptable/id1405459188" target="_blank" rel="noopener">Scriptable</a>.</li><li>Tippe hier auf „Skript kopieren“.</li><li>In Scriptable oben rechts auf +, einfügen und unten auf ▶ tippen. Erlaube den Kalender.</li><li>Homescreen gedrückt halten → Bearbeiten → Widget hinzufügen → Scriptable. Danach das Widget antippen und bei „Script“ dein Skript wählen.</li><li>Für das Tagesbriefing ein zweites Widget anlegen und bei „Parameter“ das Wort <b>briefing</b> eintragen.</li></ol>
         <button class="add" id="wgCopy">Skript kopieren</button><button class="pill" id="wgOff">Ausschalten</button><p class="msg" role="status"></p><textarea id="wgText" readonly hidden aria-label="Widget-Skript"></textarea>`
       : `<p class="mute">Zeigt deinen Tag auf dem Homescreen. Dafür schickt der Planer Einträge und Termine von heute und morgen, Gewohnheiten, Ziele, Wetterort, Schlaf und Form verschlüsselt an deinen Server. Den Schlüssel haben nur dieses Gerät und dein Widget.</p><button class="add" id="wgOn">Widget einrichten</button><p class="msg" role="alert"></p>`);
     state();
@@ -117,8 +115,7 @@ Script.complete();
     catch { const a = document.getElementById('wgText'); a.hidden = false; a.value = t; a.focus(); a.select(); say('Bitte den markierten Text kopieren.'); }
   }
   el.addEventListener('click', async e => {
-    const id = e.target.id, vor = e.target.dataset?.vor;
-    if (vor != null) { localStorage.setItem(VOR, vor); el.querySelectorAll('[data-vor]').forEach(b => b.setAttribute('aria-pressed', b === e.target)); send(); return; }
+    const id = e.target.id;
     if (id === 'wgCopy') copy();
     if (id === 'wgOn') {
       if (!fresh) { say('Das geht nur über die sichere Adresse des Planers.'); return; }

@@ -341,3 +341,8 @@ header #todayBtn{padding-inline:12px;flex:none}
 .steps{margin:0 0 14px;padding-left:22px}.steps li{padding:4px 0;line-height:1.45}.steps a{color:var(--acc2)}#wgText{width:100%;min-height:120px;margin-top:10px;border:0;border-radius:14px;padding:12px;background:var(--card2);color:var(--ink);font:12px/1.4 ui-monospace,monospace}#wgText[hidden]{display:none}#wgOff{margin-left:8px}
 .ae{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%}.ae input{width:100%;min-width:0;min-height:48px;border:0;border-radius:14px;background:var(--card2);color:var(--ink);padding:0 14px;font-size:16px;-webkit-appearance:none;appearance:none;text-align:left}.ae #aeT{grid-column:1/-1}.ae label{display:block;font-size:13px;color:var(--mute);min-width:0}.ae label input{margin-top:4px}.ae button{min-height:48px;border-radius:14px;font-size:16px;font-weight:600}.ae button[data-ax]{background:var(--card2);font-weight:500}
 .goal .gh b{min-width:0;overflow-wrap:anywhere}.hab .nm,#toast{overflow-wrap:anywhere;min-width:0}
+
+/* Timer aus einer Erinnerung */
+#erTimer{border:0;border-radius:28px;padding:28px 24px 24px;width:min(360px,calc(100vw - 40px));background:var(--card);color:var(--ink);text-align:center}#erTimer::backdrop{background:#0b0811a6}
+#erTimer p{margin:0;font-size:20px;font-weight:600;overflow-wrap:anywhere}#erTimer b{display:block;font-size:72px;line-height:1.2;font-weight:600;font-variant-numeric:tabular-nums}#erTimer small{display:block;color:var(--mute);font-size:15px;margin-bottom:22px}#erTimer .add{width:100%;justify-content:center;margin:0}
+#er .pill{margin-left:8px}
