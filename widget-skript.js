@@ -79,19 +79,20 @@ function wrap(t, size, w) {
   if (!a) return [clip(t, size, w)];
   return words.length ? [a, clip(words.join(' '), size, w)] : [a];
 }
-function brush(w, h, hell) {
+// oy: so viel Platz bleibt oben frei, dort steht die Zeile mit dem laufenden Timer
+function brush(w, h, hell, oy = 0) {
   const g = new DrawContext(), ink = hell ? '#211a2b' : '#f6f3f9';
-  g.size = new Size(w, h); g.opaque = false; g.respectScreenScale = true;
+  g.size = new Size(w, h - oy); g.opaque = false; g.respectScreenScale = true;
   const col = (c, a) => new Color(c, a == null ? 1 : a);
-  const box = (x, y, bw, bh, r, c, a) => { const p = new Path(); p.addRoundedRect(new Rect(x, y, bw, bh), r, r); g.addPath(p); g.setFillColor(col(c, a)); g.fillPath(); };
+  const box = (x, y, bw, bh, r, c, a) => { const p = new Path(); p.addRoundedRect(new Rect(x, y - oy, bw, bh), r, r); g.addPath(p); g.setFillColor(col(c, a)); g.fillPath(); };
   const text = (t, x, y, tw, size, o = {}) => {
     g.setFont(o.b ? Font.semiboldSystemFont(size) : Font.regularSystemFont(size));
     g.setTextColor(col(o.c || ink, o.a));
     o.right ? g.setTextAlignedRight() : g.setTextAlignedLeft();
-    g.drawTextInRect(clip(t, size, tw), new Rect(x, y, tw + 2, size * 1.35));
+    g.drawTextInRect(clip(t, size, tw), new Rect(x, y - oy, tw + 2, size * 1.35));
   };
-  const line = (x1, y1, x2, y2, lw, c, a) => { const p = new Path(); p.move(new Point(x1, y1)); p.addLine(new Point(x2, y2)); g.addPath(p); g.setStrokeColor(col(c, a)); g.setLineWidth(lw); g.strokePath(); };
-  const ring = (x, y, d, lw, c, a) => { g.setStrokeColor(col(c, a)); g.setLineWidth(lw); g.strokeEllipse(new Rect(x, y, d, d)); };
+  const line = (x1, y1, x2, y2, lw, c, a) => { const p = new Path(); p.move(new Point(x1, y1 - oy)); p.addLine(new Point(x2, y2 - oy)); g.addPath(p); g.setStrokeColor(col(c, a)); g.setLineWidth(lw); g.strokePath(); };
+  const ring = (x, y, d, lw, c, a) => { g.setStrokeColor(col(c, a)); g.setLineWidth(lw); g.strokeEllipse(new Rect(x, y - oy, d, d)); };
   // Die Ziffern aus kleinen Kreisen wie im Planer
   const digits = (t, x, y, high) => {
     const u = high / 7;
@@ -107,7 +108,7 @@ function brush(w, h, hell) {
     box(x, y, d, d, d / 2, '#a98be8', 1);
     line(x + d * .28, y + d * .52, x + d * .44, y + d * .68, d * .11, '#17131c'); line(x + d * .44, y + d * .68, x + d * .74, y + d * .34, d * .11, '#17131c');
   };
-  return { g, w, h, ink, hell, box, text, line, ring, digits, tick };
+  return { g, w, h, oy, ink, hell, box, text, line, ring, digits, tick };
 }
 const WD = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'], MON = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
 
@@ -171,7 +172,7 @@ const habText = d => d.hab.length ? `${d.hab.filter(x => x[1]).length} von ${d.h
 function small(z, days) {
   const p = 15, w = z.w - 2 * p, { live, soon, morrow } = next(days), today = days[0], tomorrow = !live && !soon.length && !today.open.length && morrow.length;
   const x = live || soon[0] || (tomorrow ? morrow[0] : null), after = live ? soon[0] : tomorrow ? morrow[1] : soon[1];
-  z.text(live ? 'Jetzt' : x ? (tomorrow ? 'Morgen' : 'Als Nächstes') : `${WD[today.date.getDay()]}, ${today.date.getDate()}.`, p, p - 2, w, 12, { b: true, a: .7 });
+  if (!z.oy) z.text(live ? 'Jetzt' : x ? (tomorrow ? 'Morgen' : 'Als Nächstes') : `${WD[today.date.getDay()]}, ${today.date.getDate()}.`, p, p - 2, w, 12, { b: true, a: .7 });
   if (!x) {
     const o = today.open;
     z.text(o.length ? (o.length === 1 ? '1 Aufgabe offen' : `${o.length} Aufgaben offen`) : 'Nichts mehr geplant', p, p + 22, w, 15, { b: true });
@@ -187,22 +188,22 @@ function small(z, days) {
   if (foot) z.text(foot, p, z.h - p - 14, w, 12, { a: .75 });
 }
 function medium(z, days) {
-  const p = 15, { live, soon, morrow } = next(days), tomorrow = !live && !soon.length && morrow.length, d = tomorrow ? days[1] : days[0], side = 92;
-  z.text(tomorrow ? 'Morgen' : WD[d.date.getDay()], p, p - 2, side, 13, { b: true, c: z.hell ? '#a63a0c' : '#ff9a66' });
-  z.digits(String(d.date.getDate()), p, p + 21, 38);
-  z.text(MON[d.date.getMonth()], p, p + 65, side, 13, { a: .7 });
+  const p = 15, top = z.oy ? z.oy + 4 : p, { live, soon, morrow } = next(days), tomorrow = !live && !soon.length && morrow.length, d = tomorrow ? days[1] : days[0], side = 92;
+  z.text(tomorrow ? 'Morgen' : WD[d.date.getDay()], p, top - 2, side, 13, { b: true, c: z.hell ? '#a63a0c' : '#ff9a66' });
+  z.digits(String(d.date.getDate()), p, top + 21, z.oy ? 32 : 38);
+  z.text(MON[d.date.getMonth()], p, top + (z.oy ? 57 : 65), side, 13, { a: .7 });
   const foot = [d.allDay[0] && d.allDay[0].t, d.open.length ? (d.open.length === 1 ? '1 Aufgabe' : `${d.open.length} Aufgaben`) : '', d.hab.length ? `${d.hab.filter(x => x[1]).length}/${d.hab.length} erledigt` : ''].filter(Boolean);
-  foot.slice(-2).forEach((t, i, l) => z.text(t, p, z.h - p - 15 - (l.length - 1 - i) * 17, side, 12, { a: .85 }));
+  foot.slice(z.oy ? -1 : -2).forEach((t, i, l) => z.text(t, p, z.h - p - 15 - (l.length - 1 - i) * 17, side, 12, { a: .85 }));
   // Fünf Stunden: ab jetzt, oder ab dem nächsten Eintrag, wenn bis dahin nichts ist
   const first = live || soon[0], span = 300;
   let a = tomorrow ? morrow[0].s - 30 : first && first.s > nowM + span - 60 ? first.s - 30 : nowM - 45;
   a = Math.max(0, Math.min(1440 - span, a));
   const x = p + side + 12;
-  strip(z, d.timed, x, p + 3, z.w - x - p, z.h - 2 * p - 6, a, a + span, tomorrow ? null : nowM);
+  strip(z, d.timed, x, top + 3, z.w - x - p, z.h - top - p - 6, a, a + span, tomorrow ? null : nowM);
 }
 function large(z, days, p0) {
   const p = 17, w = z.w - 2 * p, { live, soon, morrow } = next(days), today = days[0], tomorrow = !live && !soon.length && !today.open.length && morrow.length, d = tomorrow ? days[1] : today;
-  z.text(titleOf(d), p, p - 3, w, 17, { b: true });
+  if (!z.oy) z.text(titleOf(d), p, p - 3, w, 17, { b: true });
   let y = p + 24, bottom = z.h - p;
   const chips = d.allDay.map(x => [x.t, x.c]).concat(d.open.map(x => [x.t, x.c]));
   if (chips.length) {
@@ -240,24 +241,192 @@ function large(z, days, p0) {
   strip(z, d.timed, p, y + 6, w, bottom - y - 8, a, b, tomorrow ? null : nowM);
 }
 
+/* ---- Erinnerungen: für heute und morgen vorausgeplant, sie kommen auch ohne Netz ---- */
+const uhr = d => two(d.getHours()) + ':' + two(d.getMinutes()), inMin = n => n <= 1 ? 'In 1 Minute' : `In ${n} Minuten`;
+const startOf = (d, m) => new Date(d.date.getFullYear(), d.date.getMonth(), d.date.getDate(), 0, m);
+const logbuch = files.joinPath(files.libraryDirectory(), 'planer-erinnert.txt');
+const kenn = t => { let h = 5381; for (const c of t) h = (h * 33 ^ c.codePointAt(0)) >>> 0; return h.toString(36); };
+async function remind(plan, days) {
+  if (!plan && files.fileExists(store)) return; // Auszug gerade nicht lesbar: Geplantes stehen lassen
+  try {
+    let done = {};
+    try { done = JSON.parse(files.readString(logbuch)) || {}; } catch (e) { /* noch keins */ }
+    const vor = plan ? plan.vor == null ? 10 : plan.vor : 0, want = {}, now = Date.now();
+    if (vor) days.forEach(d => d.timed.forEach(x => {
+      const at = startOf(d, x.s), left = at - now;
+      // Um Mitternacht beginnt meist nur der Rest eines Termins vom Vortag
+      if (x.f || !x.s || left < 6e4) return;
+      want['planer-' + kOf(d.date) + '-' + x.s + '-' + kenn(x.t.trim())] = { t: x.t, at, when: +at - vor * 6e4, d: x.d };
+    }));
+    const old = (await Notification.allPending()).map(n => n.identifier).filter(i => String(i).startsWith('planer-') && !want[i]);
+    if (old.length) await Notification.removePending(old);
+    const book = {};
+    for (const [id, x] of Object.entries(want).sort((a, b) => a[1].when - b[1].when).slice(0, 40)) {
+      const late = x.when <= now + 3e3, n = new Notification();
+      book[id] = 1;
+      if (late && done[id]) continue; // schon gemeldet, auch wenn du sie weggewischt hast
+      n.identifier = id; n.threadIdentifier = 'planer'; n.sound = 'default';
+      n.title = x.t;
+      n.body = `${inMin(late ? Math.max(1, Math.round((x.at - now) / 6e4)) : vor)}, um ${uhr(x.at)} Uhr`;
+      n.userInfo = { t: x.t, at: +x.at };
+      n.scriptName = Script.name(); // lange drücken zeigt den laufenden Timer
+      n.preferredContentHeight = 190;
+      n.openURL = 'calshow:' + Math.round((x.at - new Date(2001, 0, 1)) / 1000);
+      n.setTriggerDate(new Date(late ? now + 3e3 : x.when));
+      await n.schedule();
+    }
+    files.writeString(logbuch, JSON.stringify(book));
+  } catch (e) { /* Mitteilungen nicht erlaubt */ }
+}
+// Läuft in der Mitteilung selbst, wenn man sie gedrückt hält
+async function countdown({ t, at }) {
+  const safe = String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), v = new WebView();
+  await v.loadHTML(`<meta name="viewport" content="width=device-width,initial-scale=1"><style>:root{color-scheme:light dark}body{margin:0;height:190px;display:flex;flex-direction:column;justify-content:center;align-items:center;font:600 17px -apple-system,sans-serif;background:light-dark(#fff,#17151b);color:light-dark(#211a2b,#f6f3f9);text-align:center}p{margin:0 20px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:88%}b{font-size:58px;font-variant-numeric:tabular-nums;line-height:1.25}small{font-weight:400;opacity:.7;font-size:15px}</style><p>${safe}</p><b id="b"></b><small id="s"></small><script>const at=${+at};function f(){const r=Math.round((at-Date.now())/1000),n=Math.abs(r),h=Math.floor(n/3600),p=x=>String(x).padStart(2,'0');b.textContent=(h?h+':'+p(Math.floor(n/60)%60):Math.floor(n/60))+':'+p(n%60);s.textContent=r>=0?'bis zum Beginn um ${uhr(new Date(+at))} Uhr':'seit dem Beginn'}f();setInterval(f,250)</script>`);
+  await v.present();
+}
+
+/* ---- Tagesbriefing ---- */
+async function weather(ort) {
+  if (!ort) return null;
+  const path = files.joinPath(files.libraryDirectory(), 'planer-wetter.txt'), k = kOf(DAY) + ort.lat + ort.lon;
+  let old = null;
+  try { old = JSON.parse(files.readString(path)); } catch (e) { /* noch keins */ }
+  if (old && old.k !== k) old = null;
+  if (old && Date.now() - old.at < 40 * 6e4) return old.h;
+  try {
+    const r = new Request(`https://api.brightsky.dev/weather?lat=${ort.lat}&lon=${ort.lon}&date=${dayAt(0).toISOString()}&last_date=${dayAt(1).toISOString()}`);
+    r.timeoutInterval = 8;
+    const from = +dayAt(0), h = (await r.loadJSON()).weather.filter(x => x.temperature != null).map(x => [Math.round((new Date(x.timestamp) - from) / 36e5), x.temperature, x.precipitation || 0, x.precipitation_probability == null ? null : x.precipitation_probability, String(x.icon || '').replace(/-(day|night)$/, '')]);
+    if (!h.length) throw new Error('leer');
+    files.writeString(path, JSON.stringify({ k, at: Date.now(), h }));
+    return h;
+  } catch (e) { return old && old.h; }
+}
+function skyText(h) {
+  const SKY = { clear: 'klar', 'partly-cloudy': 'leicht bewölkt', cloudy: 'bedeckt', wind: 'windig', fog: 'neblig', rain: 'regnerisch', sleet: 'nasskalt mit Schneeregen', snow: 'verschneit', hail: 'stürmisch mit Hagel', thunderstorm: 'gewittrig' };
+  const hour = NOW.getHours(), day = h.filter(x => x[0] < 24), rest = day.filter(x => x[0] >= hour), core = rest.filter(x => x[0] >= 8 && x[0] <= 20), use = core.length ? core : rest, n = {};
+  if (!use.length) return '';
+  use.forEach(x => { n[x[4]] = (n[x[4]] || 0) + 1; });
+  const top = Object.keys(n).sort((a, b) => n[b] - n[a])[0], deg = v => String(Math.round(v) || 0).replace('-', '−') + '°', lo = deg(Math.min(...day.map(x => x[1]))), hi = deg(Math.max(...day.map(x => x[1])));
+  // Niederschlag steht am Ende der Stunde, in der er fällt
+  const wet = h.filter(x => x[0] > hour && x[2] >= .1 && (x[3] == null || x[3] >= 50)).map(x => x[0] - 1);
+  const word = ['rain', 'sleet', 'snow', 'hail', 'thunderstorm'].includes(top), snow = n.snow || n.sleet;
+  const rain = word || !wet.length ? '' : wet[0] <= hour ? `, gerade ${snow ? 'mit Schnee' : 'nass'}` : `, ${snow ? 'Schnee' : 'Regen'} ab ${wet[0]} Uhr`;
+  return `${hour < 17 ? 'Heute wird es' : 'Es bleibt'} ${SKY[top] || 'wechselhaft'} bei ${lo === hi ? hi : lo + ' bis ' + hi}${rain}.`;
+}
+// Sätze mit Rang: Bei wenig Platz fallen die mit dem höchsten Rang zuerst weg
+function briefing(p, days, sky) {
+  const list = [], add = (rank, t) => list.push([rank, t]), b = p.brief || {}, today = kOf(DAY), h = NOW.getHours(), join = l => l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' und ' + l[l.length - 1];
+  if (sky) { const t = skyText(sky); if (t) add(2, t); }
+  if (b.d === today && b.s && h < 18) {
+    const m = Math.round(b.s / 60), diff = b.sm ? Math.round((b.s - b.sm) / 60) : 0;
+    const more = Math.abs(diff) < 60 ? `${Math.abs(diff)} Minuten` : `${Math.floor(Math.abs(diff) / 60)}:${two(Math.abs(diff) % 60)} Stunden`;
+    add(4, `Du hast ${Math.floor(m / 60)}:${two(m % 60)} Stunden geschlafen${Math.abs(diff) < 20 ? b.sm ? ', wie üblich' : '' : `, ${more} ${diff > 0 ? 'mehr' : 'weniger'} als sonst`}.`);
+  }
+  const t = days[0], left = t.timed.filter(x => !x.f && x.s + x.d > nowM), say = l => join([...l.slice(0, l.length > 3 ? 2 : 3).map(x => `${clip(x.t, 10, 170)} um ${hm(x.s)}`), ...(l.length > 3 ? [`${l.length - 2} weitere Einträge`] : [])]);
+  const whole = t.allDay.map(x => x.t.trim()).slice(0, 2), open = t.open.filter(x => x.k !== 't');
+  if (left.length) add(1, `${h < 12 ? 'Heute steht an' : 'Noch vor dir'}: ${say(left)}.`);
+  else if (h < 12 && !open.length) add(1, 'Dein Kalender ist heute frei.');
+  if (whole.length) add(6, `Ganztägig: ${join(whole)}.`);
+  if (open.length) add(5, open.length === 1 ? `Offen ist noch: ${open[0].t.trim()}.` : `Dazu ${open.length} offene Aufgaben.`);
+  // Bereitschaft: Form aus dem Training, HRV und Ruhepuls von heute gegen den eigenen Schnitt
+  if (b.f != null && h < 20) {
+    const train = t.open.concat(left).find(x => x.k === 't'), name = train ? `: ${train.t.trim()}` : '', tired = b.d === today && b.low;
+    add(3, b.f < -30 ? 'Du bist stark belastet, gönn dir heute Ruhe.' : tired ? `Deine Erholung liegt unter deinem Schnitt, trainiere locker${name}.` : b.f < -10 ? `Du bist gut im Training und kannst weitermachen${name}.` : `Du bist erholt und bereit zu trainieren${name}.`);
+  }
+  if (h >= 18) { const n = days[1].timed.filter(x => !x.f); if (n.length) add(left.length ? 4 : 1, `Morgen: ${say(n)}.`); }
+  return list.length ? list : [[1, 'Heute ist nichts geplant.']];
+}
+
+/* ---- Zusammenbauen ---- */
+if (config.runsInNotification && args.notification && args.notification.userInfo && args.notification.userInfo.at) { await countdown(args.notification.userInfo); return; }
 const plan = await fetchPlan(), ev = await liveEvents((plan && plan.live) || []);
 const days = [dayPlan(plan, ev, 0), dayPlan(plan, ev, 1)];
+await remind(plan, days);
+
+// Neu zeichnen, sobald sich etwas ändert: Beginn, Ende oder kurz vorher. Wann genau, entscheidet das iPhone.
+function refresh() {
+  const vor = (plan && plan.vor) || 10, l = [Date.now() + 10 * 6e4];
+  days[0].timed.forEach(x => [x.s - vor, x.s, x.s + x.d].forEach(m => l.push(+startOf(days[0], m))));
+  return new Date(Math.min(...l.filter(v => v > Date.now() + 6e4)));
+}
+// Der nächste Eintrag der kommenden drei Stunden bekommt einen Timer, der von selbst weiterläuft
+const soonest = days[0].timed.find(x => !x.f && x.s > nowM && x.s <= nowM + 180);
+const hell = !!(plan && plan.hell), INK = new Color(hell ? '#211a2b' : '#f6f3f9'), WARM = new Color(hell ? '#a63a0c' : '#ff9a66');
+function timer(box, x, size, width) {
+  const s = box.addStack();
+  s.size = new Size(width, Math.ceil(size * 1.4));
+  const d = s.addDate(startOf(days[0], x.s));
+  d.applyTimerStyle(); d.rightAlignText(); d.font = Font.semiboldSystemFont(size); d.textColor = WARM; d.lineLimit = 1; d.minimumScaleFactor = .7;
+}
+function label(box, t, size, bold, color) {
+  const x = box.addText(t);
+  x.font = bold ? Font.semiboldSystemFont(size) : Font.regularSystemFont(size);
+  x.textColor = color || INK; x.lineLimit = 1; x.minimumScaleFactor = .8;
+  return x;
+}
 async function build(family) {
-  const w = new ListWidget(), hell = !!(plan && plan.hell), [W, H] = sizeOf(family), z = brush(W, H, hell);
+  const w = new ListWidget(), [W, H] = sizeOf(family), x = plan && soonest, busy = days[0].timed.some(q => !q.f && q.s <= nowM && q.s + q.d > nowM);
+  // Im kleinen Widget steht oben der laufende Eintrag, dann gehört der Timer nicht dorthin
+  const oy = x && !(family === 'small' && busy) ? family === 'large' ? 40 : 32 : 0, z = brush(W, H, hell, oy);
   w.backgroundColor = new Color(hell ? '#ffffff' : '#17151b');
   if (!plan) {
     z.text('Planer', 15, 13, W - 30, 13, { b: true, a: .7 });
     wrap('Öffne den Planer einmal', 16, W - 30).forEach((t, i) => z.text(t, 15, 38 + i * 21, W - 30, 16, { b: true }));
   } else (family === 'small' ? small : family === 'medium' ? medium : large)(z, days, plan);
   w.setPadding(0, 0, 0, 0);
+  if (oy) {
+    const p = family === 'large' ? 17 : 15, size = family === 'large' ? 17 : family === 'medium' ? 14 : 12, s = w.addStack();
+    s.size = new Size(W, oy); s.setPadding(p - 5, p, 0, p); s.centerAlignContent();
+    label(s, family === 'large' ? clip(`${WD[days[0].date.getDay()].slice(0, 2)} ${days[0].date.getDate()}. ${MON[days[0].date.getMonth()]}`, size, W - 150) : family === 'medium' ? clip('Gleich: ' + x.t, size, W - 120) : 'Beginnt in', size, true, family === 'small' ? new Color(hell ? '#211a2b' : '#f6f3f9', .7) : INK);
+    s.addSpacer();
+    timer(s, x, size, family === 'large' ? 90 : family === 'medium' ? 74 : 54);
+  }
   const img = w.addImage(z.g.getImage());
   img.centerAlignImage();
-  w.url = 'calshow:' + Math.round((NOW - new Date(2001, 0, 1)) / 1000);
-  w.refreshAfterDate = new Date(Date.now() + 10 * 6e4);
   return w;
 }
-const family = ['small', 'medium'].includes(config.widgetFamily) ? config.widgetFamily : 'large';
-const widget = await build(family);
-if (config.runsInWidget) Script.setWidget(widget);
-else await widget.presentLarge();
+async function brief(family) {
+  const w = new ListWidget(), small = family === 'small', h = NOW.getHours();
+  w.backgroundColor = new Color(hell ? '#ffffff' : '#17151b');
+  w.setPadding(14, 16, 14, 16);
+  const s = w.addStack();
+  s.centerAlignContent();
+  label(s, h < 11 ? 'Guten Morgen' : h < 18 ? 'Dein Tag' : 'Guten Abend', small ? 12 : 14, true, WARM);
+  s.addSpacer();
+  if (!small) label(s, `${WD[DAY.getDay()].slice(0, 2)} ${DAY.getDate()}. ${MON[DAY.getMonth()]}`, 13, false, new Color(hell ? '#211a2b' : '#f6f3f9', .7));
+  w.addSpacer(small ? 6 : 8);
+  let list = plan ? briefing(plan, days, await weather(plan.ort)) : [[1, 'Öffne den Planer einmal.']];
+  const [W, H] = sizeOf(family), room = H - 28 - (small ? 25 : 28), sizes = small ? [15, 14, 13, 12] : family === 'medium' ? [18, 17, 16, 15, 14, 13] : [21, 20, 19, 18, 17, 16, 15];
+  const say = () => list.map(x => x[1]).join(' ');
+  const high = size => { let n = 1, x = 0; for (const word of say().split(' ')) { const l = widthOf(word + ' ', size); if (x && x + l > W - 32) { n++; x = 0; } x += l; } return n * size * 1.24; };
+  let size = sizes.find(v => high(v) <= room);
+  while (!size && list.length > 1) { const worst = Math.max(...list.map(x => x[0])); list = list.filter(x => x[0] !== worst); size = sizes.find(v => high(v) <= room); }
+  const t = w.addText(say());
+  t.font = Font.regularSystemFont(size || sizes[sizes.length - 1]); t.textColor = INK; t.minimumScaleFactor = .7;
+  w.addSpacer();
+  return w;
+}
+// Sperrbildschirm: nächster Eintrag mit Timer
+function lockscreen(family) {
+  const w = new ListWidget(), x = days[0].timed.find(q => !q.f && q.s > nowM), T = x && x.s <= nowM + 180;
+  const dark = new Color('#ffffff');
+  if (family === 'accessoryInline') label(w, x ? `${hm(x.s)} ${x.t}` : 'Nichts mehr geplant', 14, false, dark);
+  else if (family === 'accessoryCircular') {
+    w.addAccessoryWidgetBackground = true;
+    if (T) { const d = w.addDate(startOf(days[0], x.s)); d.applyTimerStyle(); d.centerAlignText(); d.font = Font.semiboldSystemFont(14); d.textColor = dark; d.lineLimit = 1; d.minimumScaleFactor = .5; } else label(w, x ? hm(x.s) : '–', 14, true, dark).centerAlignText();
+  } else {
+    label(w, x ? x.t : 'Nichts mehr geplant', 15, true, dark);
+    if (x) label(w, `${hm(x.s)} bis ${hm(x.s + x.d)}`, 13, false, dark);
+    if (T) { const d = w.addDate(startOf(days[0], x.s)); d.applyTimerStyle(); d.font = Font.semiboldSystemFont(15); d.textColor = dark; d.lineLimit = 1; }
+  }
+  return w;
+}
+const fam = String(config.widgetFamily || ''), wantBrief = /brief/i.test(String(args.widgetParameter || ''));
+const family = ['small', 'medium'].includes(fam) ? fam : 'large';
+const widget = fam.startsWith('accessory') ? lockscreen(fam) : wantBrief ? await brief(family) : await build(family);
+widget.url = 'calshow:' + Math.round((NOW - new Date(2001, 0, 1)) / 1000);
+widget.refreshAfterDate = refresh();
+Script.setWidget(widget);
+if (!config.runsInWidget && !config.runsInAccessoryWidget) await widget.presentLarge();
 // PLANER-WIDGET-ENDE
