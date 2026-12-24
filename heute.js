@@ -16,7 +16,7 @@
 
   const VIEW = 'np:plan-ansicht';
   const strahl = () => localStorage.getItem(VIEW) !== '"liste"';
-  const zeit = window.makeZeit({ S, plan, saveItem, render, repaint: force => { if (force) els.plan.last = null; paint(); }, parse, todayK, pk, esc, toast, go: dir => hold(els.plan, () => $(dir > 0 ? 'next' : 'prev').click()) });
+  const zeit = window.makeZeit({ S, plan, saveItem, render, repaint: force => { if (force) els.plan.last = null; paint(); }, parse, todayK, pk, esc, toast });
   // Die Kachel bleibt beim Tageswechsel an ihrer Stelle, auch wenn sich darüber die Höhe ändert
   function hold(el, fn) {
     const seg = () => (el.querySelector('.seg') || el).getBoundingClientRect().top, y = seg();
