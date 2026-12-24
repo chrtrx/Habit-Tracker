@@ -17,6 +17,15 @@
   const TEXT = { login: 'Apple lehnt die Anmeldung ab: Apple-ID oder App-Passwort stimmt nicht', link: 'Unter diesem Link liegt kein lesbarer Kalender', net: 'Keine Verbindung' };
 
   const whole = w => Array.isArray(w?.calendars) && Array.isArray(w.events);
+  // Antwortet eine Quelle gerade nicht, bleiben ihre letzten Termine stehen, statt zu verschwinden
+  function keep(neu, alt) {
+    if (!whole(alt)) return neu;
+    const aus = (neu.errors || []).map(x => x.source), da = new Set(neu.calendars.filter(c => !c.failed).map(c => c.id));
+    const alte = alt.calendars.filter(c => !da.has(c.id) && (neu.calendars.some(n => n.id === c.id) || aus.includes(c.link ?? 'apple')));
+    if (!alte.length) return neu;
+    const ids = new Set(alte.map(c => c.id));
+    return { ...neu, calendars: [...neu.calendars, ...alte.filter(c => !neu.calendars.some(n => n.id === c.id))], events: [...neu.events, ...alt.events.filter(e => ids.has(e.c))] };
+  }
   async function load(from, c = conf(), to = shift(from, 7)) {
     const w = await post({ from, to, start: +pk(from), end: +pk(to), links: c.links, user: c.user, pass: c.pass });
     if (!whole(w)) throw Object.assign(new Error(), { code: 'net' }); // abgerissene Antwort nie als Stand übernehmen
@@ -78,7 +87,7 @@
       const m = await load(from, conf(), to);
       // Eine langsame ältere Antwort darf eine neuere nicht überschreiben
       if ((months.find(x => x.from === from)?.at || 0) > at) return;
-      months = [{ ...m, from, to, at }, ...months.filter(x => x.from !== from)].slice(0, 4);
+      months = [{ ...keep(m, months.find(x => x.from === from)), from, to, at }, ...months.filter(x => x.from !== from)].slice(0, 4);
       write(MONTHS, months);
       paint();
     } catch { if (askedM[from] === at) askedM[from] = Date.now() - 60e3; return false; }
@@ -96,7 +105,7 @@
       if (e.a) return e.s <= k && (k < e.e || k === e.s) ? [{ ...e, time: '', o: 0 }] : [];
       const s = new Date(e.s), n = new Date(e.e), a = pk(k), b = pk(shift(k, 1));
       if (!(s < b && (n > a || (+s === +n && s >= a)))) return [];
-      return [{ ...e, time: s < a ? 'bis ' + (n >= b ? '24:00' : hm(n)) : hm(s), o: s < a ? 1 : +s }];
+      return [{ ...e, s: +s, e: +n, time: s < a ? 'bis ' + (n >= b ? '24:00' : hm(n)) : hm(s), o: s < a ? 1 : +s }];
     }).sort((x, y) => x.o - y.o).map(e => ({ ...e, color: colorOf(by[e.c]) }));
   }
   const weeks = {}, asked = {};
@@ -130,7 +139,7 @@
     try {
       const w = await load(k);
       if ((weeks[k]?.at || 0) > at) return;
-      weeks[k] = { ...w, at };
+      weeks[k] = { ...keep(w, weeks[k]), at };
       const c = read(CACHE);
       c[k] = weeks[k];
       Object.keys(c).sort().slice(0, -8).forEach(x => delete c[x]);

@@ -116,10 +116,10 @@
       const c = document.createElement('section');
       c.className = 'card';
       c.id = 'cForm';
-      const day = f.day.split('-');
-      const fill = () => { c.innerHTML = `<div class="hd"><h2>Fitness und Form</h2><small>Stand ${+day[2]}.${+day[1]}.</small></div>${window.fitness.html()}`; window.fitness.settle(); };
+      const fill = () => { const day = f.day.split('-'); c.innerHTML = `<div class="hd"><h2>Fitness und Form</h2><small>Stand ${+day[2]}.${+day[1]}.</small></div>${window.fitness.html()}`; window.fitness.settle(); };
       fill();
       addEventListener('fitness', fill);
+      addEventListener('form', e => { f = e.detail; fill(); });
       $('cBody').after(c);
       window.fitness.settle();
       show(tab, true);
@@ -170,6 +170,24 @@
     if (document.visibilityState !== 'visible') { left = Date.now(); return; }
     // Nach einer Pause oder über Nacht startet der Plan wieder bei heute
     if (d !== last || Date.now() - left > 10 * 60e3) { last = d; $('todayBtn')?.click(); dispatchEvent(new Event('zurueck')); }
+  });
+
+  // Bleibt die App um Mitternacht offen, wandert die Ansicht mit, wenn gerade heute zu sehen war
+  setInterval(() => {
+    const d = new Date().toDateString();
+    if (document.visibilityState !== 'visible' || d === last || document.activeElement?.matches('input,textarea')) return;
+    const { S, key } = window.planer, war = S.view === key(new Date(last));
+    last = d;
+    war ? $('todayBtn')?.click() : window.planer.render();
+    dispatchEvent(new Event('zurueck'));
+    dispatchEvent(new Event('auffrischen'));
+  }, 20e3);
+  // Form, Schlaf und Strecke neu holen, wenn die App länger im Hintergrund war
+  let geholt = Date.now();
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible' || Date.now() - geholt < 20 * 60e3) return;
+    geholt = Date.now();
+    dispatchEvent(new Event('auffrischen'));
   });
 
   navigator.storage?.persist?.().catch(() => {});

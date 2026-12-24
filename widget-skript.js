@@ -45,8 +45,9 @@ function dayPlan(p, ev, n) {
     own.forEach(x => { seen[x.t + '|' + (x.s == null ? '' : x.s)] = 1; });
     const fresh = ev.list.filter(e => e.s < to && (e.e > from || e.s >= from)).map(e => {
       if (e.a) return { t: e.t, k: 'c', c: e.c };
-      const s = Math.round((Math.max(from, e.s) - from) / 6e4);
-      return { t: e.t, k: 'c', c: e.c, s, d: Math.max(5, Math.round((Math.min(to, e.e) - from) / 6e4) - s) };
+      // Nach der Wanduhr, am Tag der Zeitumstellung stimmt der Abstand zu Mitternacht nicht
+      const at = v => { const x = new Date(v); return v <= from ? 0 : v >= to ? 1440 : x.getHours() * 60 + x.getMinutes(); }, s = at(e.s);
+      return { t: e.t, k: 'c', c: e.c, s, d: Math.max(5, at(e.e) - s) };
     });
     cal = cal.filter(x => !ev.names.includes(x.n)).concat(fresh).filter(x => { const id = x.t.trim() + '|' + (x.s == null ? '' : x.s); return !seen[id] && (seen[id] = 1); });
   }

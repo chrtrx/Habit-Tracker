@@ -16,6 +16,7 @@ window.fitness = (() => {
   const sign = n => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n);
   const MON = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
   const day = k => { const [, m, d] = k.split('-'); return `${+d}. ${MON[m - 1]}`; };
+  const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
   let data = null, shown = [];
 
   const W = 340, L = 30, R = 82, H1 = 170, GAP = 10, H2 = 104, Y0 = H1 + GAP, H = Y0 + H2 + 24;
@@ -62,7 +63,7 @@ window.fitness = (() => {
     svg.querySelector('.c3').style.fill = ZONES[z].c;
     el.querySelector('.v3').className = 'v3 n' + z;
     set('.v1', Math.round(p[1])); set('.v2', Math.round(p[2])); set('.v3', sign(g.f));
-    set('.fd', i === shown.length - 1 ? 'Heute, ' + ZONES[z].long : day(p[0]) + ', ' + ZONES[z].long);
+    set('.fd', p[0] === today() ? 'Heute, ' + ZONES[z].long : day(p[0]) + ', ' + ZONES[z].long);
   }
   function html() {
     if (!data?.length) return '<p class="mute">Noch keine Werte aus intervals.icu.</p>';
@@ -93,7 +94,9 @@ window.fitness = (() => {
   });
   if (iv.connected()) {
     data = iv.fitnessCache();
-    iv.fitness().then(d => { if (d) { data = d; changed(); } });
+    const pull = () => iv.fitness().then(d => { if (d) { data = d; changed(); } });
+    pull();
+    addEventListener('auffrischen', pull);
   }
   return { html, settle, ZONES, zone, sign, form, ready: () => !!data?.length };
 })();
