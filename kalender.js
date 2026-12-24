@@ -16,8 +16,11 @@
   const active = c => c.links.length > 0 || !!c.user;
   const TEXT = { login: 'Apple lehnt die Anmeldung ab: Apple-ID oder App-Passwort stimmt nicht', link: 'Unter diesem Link liegt kein lesbarer Kalender', net: 'Keine Verbindung' };
 
+  const whole = w => Array.isArray(w?.calendars) && Array.isArray(w.events);
   async function load(from, c = conf(), to = shift(from, 7)) {
-    return post({ from, to, start: +pk(from), end: +pk(to), links: c.links, user: c.user, pass: c.pass });
+    const w = await post({ from, to, start: +pk(from), end: +pk(to), links: c.links, user: c.user, pass: c.pass });
+    if (!whole(w)) throw Object.assign(new Error(), { code: 'net' }); // abgerissene Antwort nie als Stand übernehmen
+    return w;
   }
   async function post(body) {
     let r;
@@ -81,7 +84,7 @@
     } catch { if (askedM[from] === at) askedM[from] = Date.now() - 60e3; return false; }
   }
   function onDay(k) {
-    const w = [weeks[monday(k)], ...months.filter(m => m.from <= k && k < m.to)].filter(Boolean).sort((a, b) => (b.at || 0) - (a.at || 0))[0], c = conf(), seen = new Set();
+    const w = [weeks[monday(k)], ...months.filter(m => m.from <= k && k < m.to)].filter(whole).sort((a, b) => (b.at || 0) - (a.at || 0))[0], c = conf(), seen = new Set();
     if (!w) return [];
     const by = Object.fromEntries(w.calendars.map(x => [x.id, x])), api = window.intervals?.connected();
     // Steht dieselbe Einheit schon über den API-Key im Plan, nicht doppelt zeigen
