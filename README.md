@@ -11,11 +11,12 @@ Tages-, Wochen- und Jahresplaner als Homescreen-App (PWA), gehostet über GitHub
 - `heute.js`: Kacheln der Seite „Heute“ mit Einrasten beim Scrollen, Bearbeitungsmodus, Training und Strecke unter „Körper“
 - `zeitstrahl.js`: Tag planen im Tagesplan, mit Bausteinen und Uhrzeit-Linie
 - `koerper.js`: Verlauf von Schlaf, Schlafphasen, HRV und Ruhepuls
-- `mindmap.js`: Gedankenraum als Schmierblatt (Canvas): Zettel, freie Blasen, Stift, Suche. Je weiter man hineinzoomt, desto mehr steht da. Inhalte liegen nur auf dem Gerät
+- `mindmap.js`: Gedankenraum als Schmierblatt (Canvas): Zettel, freie Blasen, Stift, Suche. Je weiter man hineinzoomt, desto mehr steht da. Inhalte liegen auf dem Gerät und, wenn eingeschaltet, verschlüsselt im Abgleich
 - `intervals.js`: Training und Form aus intervals.icu, der Schlüssel bleibt auf dem Gerät
 - `kalender.js`: Termine und Farben aus Apple-Kalender und Abo-Links, geholt über die Supabase-Funktion `supabase/functions/planer-kalender` (speichert nichts)
 - `eintragen.js`: schreibt eigene Blöcke in den Apple-Kalender, nur Einträge mit der Kennung `planer-…`
 - `erinnern.js`: Push-Mitteilungen vor jedem Eintrag mit Uhrzeit. Verschlüsselt den Text für das Gerät, `supabase/functions/planer-push` stellt ihn zur rechten Minute zu (`supabase/migrations/planer_push.sql`)
+- `abgleich.js`: gleicht das Schmierblatt nach dem Einschalten verschlüsselt zwischen den eigenen Geräten ab und führt Änderungen Punkt für Punkt zusammen (`supabase/functions/planer-blatt`, Code nur auf den Geräten)
 - `claude.js`: legt nach dem Einschalten einen verschlüsselten Auszug ab, den Claude über einen persönlichen Link liest (`supabase/functions/planer-claude`, MCP, nur lesend, ohne JWT-Prüfung einspielen)
 - `widget.js`: schickt nach dem Einschalten einen verschlüsselten Auszug (heute, morgen, Gewohnheiten, Ziele, Wetterort, Schlaf und Form) an `supabase/functions/planer-widget`
 - `widget-skript.js`: das Homescreen-Widget samt Tagesbriefing (Parameter `briefing`), läuft in der App Scriptable und wird von dem dort eingefügten Startskript geladen
