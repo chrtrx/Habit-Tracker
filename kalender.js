@@ -14,7 +14,7 @@
   const conf = () => ({ links: [], hide: [], colors: {}, ...read(CONF) });
   const forget = () => ['planer:kalender-cache', 'planer:kalender-monate'].forEach(k => localStorage.removeItem(k));
   const active = c => c.links.length > 0 || !!c.user;
-  const TEXT = { login: 'Apple-ID oder App-Passwort stimmt nicht', link: 'Unter diesem Link liegt kein lesbarer Kalender', net: 'Keine Verbindung' };
+  const TEXT = { login: 'Apple lehnt die Anmeldung ab: Apple-ID oder App-Passwort stimmt nicht', link: 'Unter diesem Link liegt kein lesbarer Kalender', net: 'Keine Verbindung' };
 
   async function load(from, c = conf(), to = shift(from, 7)) {
     return post({ from, to, start: +pk(from), end: +pk(to), links: c.links, user: c.user, pass: c.pass });
@@ -149,6 +149,9 @@
   $('cConnect').append(el);
   let shown = '';
   const state = t => { $('calState').textContent = t; };
+  // Beim Verbinden steht die Meldung direkt unter dem Knopf, den man gerade gedrückt hat
+  let asking = null;
+  const tell = t => { const m = asking?.isConnected && asking.querySelector('.msg'); if (!m) return state(t); m.textContent = t; m.scrollIntoView({ block: 'nearest' }); };
   const host = l => { try { return new URL(l.replace(/^webcals?:/i, 'https:')).hostname; } catch { return 'Link'; } };
   const rm = (i, n) => `<button class="x" data-rm="${+i}" aria-label="${esc(n)} entfernen">×</button>`;
   function card() {
@@ -160,22 +163,22 @@
         + c.links.map((l, i) => cals.some(x => x.link === i) ? '' : `<div><label class="mute">${esc(host(l))}</label>${rm(i, host(l))}</div>`).join('') : ''}</div>
       <details${on ? '' : ' open'}><summary>${on ? 'Weiteren Kalender per Link' : 'Per Link (ohne Passwort)'}</summary>
         <p class="mute">Geht mit jedem Kalender-Abo, zum Beispiel intervals.icu, Google oder Outlook. Bei Apple: Kalender-App → Kalender → ⓘ → „Öffentlicher Kalender“ einschalten und den Link kopieren.</p>
-        <form class="in" id="calLink"><input name="l" autocomplete="off" autocapitalize="off" placeholder="webcal:// oder https://" aria-label="Kalender-Link"><button class="add">Hinzufügen</button></form></details>
+        <form class="in" id="calLink"><input name="l" autocomplete="off" autocapitalize="off" placeholder="webcal:// oder https://" aria-label="Kalender-Link"><button class="add">Hinzufügen</button><p class="msg" role="alert"></p></form></details>
       ${on ? '<button class="pill" id="calSync">Jetzt aktualisieren</button>' : ''}
       ${c.links.includes(FEIER) || cals.some(x => /feiertag/i.test(x.name)) ? '' : '<button class="pill" id="calFeier">Deutsche Feiertage hinzufügen</button>'}
       ${c.user ? '' : `<details><summary>Apple privat mit App-Passwort (alle Kalender)</summary>
         <p class="mute">Auf account.apple.com unter „Anmelden und Sicherheit“ ein App-spezifisches Passwort erstellen. Nicht dein normales Apple-Passwort verwenden. Es bleibt auf diesem Gerät.</p>
-        <form id="calAcc"><div class="in"><input name="u" type="email" autocomplete="off" placeholder="Apple-ID (E-Mail)" aria-label="Apple-ID"></div>
-        <div class="in"><input name="p" type="password" autocomplete="off" placeholder="xxxx-xxxx-xxxx-xxxx" aria-label="App-Passwort"><button class="add">Verbinden</button></div></form></details>`}
+        <form id="calAcc" novalidate><div class="in"><input name="u" type="text" inputmode="email" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" placeholder="Apple-ID (E-Mail)" aria-label="Apple-ID"></div>
+        <div class="in"><input name="p" type="password" autocomplete="off" placeholder="xxxx-xxxx-xxxx-xxxx" aria-label="App-Passwort"><button class="add">Verbinden</button></div><p class="msg" role="alert"></p></form></details>`}
       ${c.user ? `<div class="wr"><label for="wrSel">Eigene Einträge übertragen nach</label><select id="wrSel"><option value="">Nicht übertragen</option>${[...(cals.some(x => x.id === 'planer') ? [] : [{ id: 'planer', name: 'Neuer Kalender „Planer“' }]), ...cals.filter(x => !x.host && !x.failed && !x.ro && x.link == null)].map(x => `<option value="${esc(x.id)}"${c.write === x.id ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select><p class="mute" id="wrState" role="status">${esc(window.eintragen?.status() || (c.write ? '' : 'Alles, was du ab heute planst, erscheint dann auch in Apple. Einträge ohne Uhrzeit werden ganztägig.'))}</p></div>` : on ? '<p class="mute">Um eigene Einträge nach Apple zu übertragen, verbinde Apple mit einem App-Passwort.</p>' : ''}
       ${on ? '<button class="pill" id="calOff">Trennen</button>' : ''}`;
   }
   const FEIER = 'https://calendars.icloud.com/holidays/de_de.ics'; // Apples eigener Kalender „Deutsche Feiertage“
   const thisMonday = () => document.querySelector('#week .wd')?.dataset.k || monday(iso(new Date()));
   async function connect(extra, c) {
-    state('Prüfe …');
+    tell('Prüfe …');
     // Nur die neue Quelle prüfen, damit eine alte Störung nicht verwirrt
-    try { await load(thisMonday(), { links: [], ...extra }); } catch (e) { state(TEXT[e.code] || (extra.links ? 'Link nicht lesbar, bitte prüfen' : 'Apple antwortet gerade nicht')); return; }
+    try { await load(thisMonday(), { links: [], ...extra }); } catch (e) { tell(TEXT[e.code] || (extra.links ? 'Link nicht lesbar, bitte prüfen' : 'Apple antwortet gerade nicht')); return; }
     write(CONF, c);
     forget();
     location.reload();
@@ -183,15 +186,18 @@
   el.addEventListener('submit', e => {
     e.preventDefault();
     const f = e.target.elements, c = conf();
+    asking = e.target;
     if (e.target.id === 'calLink') {
       const l = f.l.value.match(/(webcals?|https?):\/\/\S+/i)?.[0];
-      if (!l) state('Bitte einen Link einfügen, der mit webcal:// oder https:// beginnt');
-      else if (c.links.includes(l)) state('Dieser Kalender ist schon verbunden');
+      if (!l) tell('Bitte einen Link einfügen, der mit webcal:// oder https:// beginnt');
+      else if (c.links.includes(l)) tell('Dieser Kalender ist schon verbunden');
       else connect({ links: [l] }, { ...c, links: [...c.links, l] });
     } else {
-      const user = f.u.value.trim(), pass = f.p.value.trim();
-      if (!user || !pass) return;
-      if (!/^[a-z]{4}(-?[a-z]{4}){3}$/i.test(pass)) { state('Das ist kein App-spezifisches Passwort'); return; }
+      // Leerzeichen und jede Art von Strich aus dem Kopieren stören nicht
+      const user = f.u.value.replace(/\s/g, ''), raw = f.p.value.replace(/[^\p{L}\p{N}]/gu, '').toLowerCase(), pass = raw.replace(/(.{4})(?=.)/g, '$1-');
+      if (!/^[^@]+@[^@]+\.[^@]+$/.test(user)) { tell('Trag bitte oben deine Apple-ID ein, das ist eine E-Mail-Adresse.'); return; }
+      if (!raw) { tell('Trag bitte das App-Passwort ein.'); return; }
+      if (!/^[a-z]{16}$/.test(raw)) { tell(`Das ist kein App-Passwort. Es besteht aus genau 16 Buchstaben ohne Ziffern, eingegeben sind ${raw.length} Zeichen. Dein normales Apple-Passwort geht hier nicht.`); return; }
       connect({ user, pass }, { ...c, user, pass });
     }
   });
