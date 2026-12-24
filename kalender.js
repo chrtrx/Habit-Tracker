@@ -240,7 +240,7 @@
     location.reload();
   });
 
-  window.kalender = { conf, setConf: c => write(CONF, c), post, iso, onDay, ensureMonth, inkOn, trainColor };
+  window.kalender = { anon: ANON, calendars, isIv, conf, setConf: c => write(CONF, c), post, iso, onDay, ensureMonth, inkOn, trainColor };
   tint();
   card();
   observe();

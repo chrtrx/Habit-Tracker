@@ -19,7 +19,7 @@
   box.className = 'card w12';
   box.id = 'cData';
   box.innerHTML = `<div class="hd"><h2>Deine Daten</h2></div><div id="data">
-    <p class="mute">Alles liegt nur auf diesem Gerät. Sichere es ab und zu, zum Beispiel in „Dateien“.</p>
+    <p class="mute">Deine Einträge liegen auf diesem Gerät. Weitergegeben wird nur, was du unter „Verbindungen“ einschaltest. Sichere sie ab und zu, zum Beispiel in „Dateien“.</p>
     <button class="add" id="exp">Sichern</button><button class="pill" id="imp">Wiederherstellen</button>
     <input type="file" id="impF" accept=".json,application/json" hidden></div>`;
   document.querySelector('main').append(box);
