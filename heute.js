@@ -30,12 +30,13 @@
 
   /* ---- Tagesplan: Termine, Training und Aufgaben in einer Liste ---- */
   function plan(k) {
-    const cal = (window.kalender?.onDay(k) || []).map(e => ({ kind: 'cal', time: e.time, sort: e.time ? (e.time.startsWith('bis') ? '00:01' : e.time) : '00:00', text: e.t, sub: e.l || (e.time ? '' : 'Ganztägig'), color: e.color, s: e.s, e: e.e }));
+    const cal = (window.kalender?.onDay(k) || []).map(e => ({ kind: 'cal', time: e.time, sort: e.time ? (e.time.startsWith('bis') ? '00:01' : e.time) : '00:00', text: e.t, sub: e.l || (e.time ? '' : 'Ganztägig'), color: e.color, c: e.c, s: e.s, e: e.e }));
     const train = iv.itemsOn(k).map(t => ({ ...t, time: t.time || (t.done ? '' : zeit.trainTime(k, t.name)) })).map(t => ({ kind: 'train', id: zeit.tid(k, t.name), time: t.time, sort: t.time || '98', text: t.name, sub: [t.art !== t.name && t.art, iv.dur(t.secs)].filter(Boolean).join(', '), done: t.done, secs: t.secs, art: t.art }));
     const items = itemsOn(k).map(i => ({ kind: 'item', id: i.id, time: i.time, sort: i.time || '99', text: i.text, done: i.done, dur: i.dur }));
     return [...cal, ...train, ...items].sort((a, b) => a.sort.localeCompare(b.sort));
   }
 
+  window.tagesplan = plan;
   const { ZONES, zone, sign, form: calc } = window.fitness, F = x => x ? calc(...x) : null;
 
   /* ---- Karte „Als Nächstes“: erst das Besondere, dann das Nächste, dann der Rest ---- */
