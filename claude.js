@@ -64,7 +64,7 @@
     el.innerHTML = `<div class="hd"><h3>Claude</h3><small id="clState" role="status"></small></div>` + (read()
       ? `<ol class="steps"><li>Tippe auf „Link kopieren“.</li><li>Öffne <a href="https://claude.ai/customize/connectors" target="_blank" rel="noopener">claude.ai → Konnektoren</a> im Browser, tippe auf + und füge einen eigenen (benutzerdefinierten) Konnektor hinzu.</li><li>Name <b>Planer</b>, bei der Adresse den Link einfügen.</li></ol><p class="mute sm">Der Link ist wie ein Passwort. Wer ihn hat, kann heute und morgen lesen.</p>
         <button class="add" id="clCopy">Link kopieren</button><button class="pill" id="clOff">Ausschalten</button><p class="msg" role="status"></p><textarea id="clText" readonly hidden aria-label="Link für Claude"></textarea>`
-      : `<p class="mute">Für Widgets in der Claude-App. Claude kann dann Einträge, Termine und Gewohnheiten von heute und morgen, deine Ziele und das Wetter an deinem Ort lesen, aber nichts ändern. Gespeichert ist alles verschlüsselt, beim Abruf entschlüsselt es dein Server kurz. Schlaf, Form und Mindmap bleiben hier.</p><button class="add" id="clOn">Verbindung einrichten</button><p class="msg" role="alert"></p>`);
+      : `<p class="mute">Für Widgets in der Claude-App. Claude kann dann Einträge, Termine und Gewohnheiten von heute und morgen, deine Ziele und das Wetter an deinem Ort lesen, aber nichts ändern. Gespeichert ist alles verschlüsselt, beim Abruf entschlüsselt es dein Server kurz. Schlaf, Form und Mindmap sind nie dabei.</p><button class="add" id="clOn">Verbindung einrichten</button><p class="msg" role="alert"></p>`);
     state();
   }
   const say = t => { el.querySelector('.msg').textContent = t; };

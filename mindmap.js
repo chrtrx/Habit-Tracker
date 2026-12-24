@@ -1,12 +1,13 @@
 // Gedankenraum: Übersicht als Karte im Tab „Ziele“, dazu ein großes Schmierblatt mit Zetteln, freien Blasen und Stift.
-// Baum: { t Text, c Unterpunkte, d erledigt }. Fürs Blatt: x y Platz, k Farbe, f Schriftgröße freier Blasen, s Striche. An der Wurzel: z freie Blasen.
-// Inhalte liegen nur auf dem Gerät. Das Repo ist öffentlich, hier gehören keine privaten Punkte hinein.
+// Baum: { t Text, c Unterpunkte, d erledigt }. Fürs Blatt: x y Platz, k Farbe, f Schriftgröße freier Blasen, s Striche, i feste Kennung für den Abgleich. An der Wurzel: z freie Blasen.
+// Inhalte liegen auf dem Gerät und, wenn eingeschaltet, verschlüsselt im Abgleich (abgleich.js). Das Repo ist öffentlich, hier gehören keine privaten Punkte hinein.
 (() => {
   const KEY = 'np:mindmap'; // „np:“, damit die Karte mit ins Backup kommt
   const MAX = 800, LEN = 200;
   const { S, saveItem, delItem: del, render, toast } = window.planer;
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-  const node = t => ({ t: String(t).trim().slice(0, LEN), c: [] });
+  const tag = () => [...crypto.getRandomValues(new Uint8Array(8))].map(b => (b & 31).toString(32)).join('');
+  const node = t => ({ i: tag(), t: String(t).trim().slice(0, LEN), c: [] });
   const num = (o, k) => { if (k in o && !Number.isFinite(o[k])) delete o[k]; };
   // Prüft den Baum und wirft kaputte Angaben fürs Blatt weg, statt die Karte zu verlieren
   const valid = n => {
@@ -18,8 +19,11 @@
   };
   let root = (() => { try { const r = JSON.parse(localStorage.getItem(KEY)); return valid(r) ? r : null; } catch { return null; } })();
   let paste = false;
+  // Jeder Punkt braucht eine eigene Kennung, sonst lassen sich zwei Geräte nicht zusammenführen
+  function ids(r) { const seen = new Set(); (function f(n) { for (const x of [...n.c, ...(n.z || [])]) { if (typeof x.i !== 'string' || !/^\w{1,16}$/.test(x.i) || seen.has(x.i)) x.i = tag(); seen.add(x.i); f(x); } })(r); return r; }
+  if (root) ids(root);
 
-  const save = () => { try { root ? localStorage.setItem(KEY, JSON.stringify(root)) : localStorage.removeItem(KEY); } catch { alert('Der Speicher ist voll, die Änderung wurde nicht gesichert.'); } };
+  const save = () => { try { root ? localStorage.setItem(KEY, JSON.stringify(root)) : localStorage.removeItem(KEY); } catch { alert('Der Speicher ist voll, die Änderung wurde nicht gesichert.'); } dispatchEvent(new Event('mindmap')); };
   const count = n => [...n.c, ...(n.z || [])].reduce((s, x) => s + 1 + count(x), 0);
 
   // Fortschritt zählt nur Punkte ohne Unterpunkte
@@ -66,7 +70,8 @@
   }
   const areas = () => `<ul>${root.c.map((c, i) => `<li><button class="tx" data-go="${i}">${esc(c.t)}<small>${state(c)}</small></button></li>`).join('')}</ul>`;
 
-  function draw() {
+  function draw() { show(); dispatchEvent(new Event('mindmap-karte')); }
+  function show() {
     const top = `<div class="hd"><h2>Gedankenraum</h2>${root ? `<small>${plural(count(root), 'Eintrag', 'Einträge')}</small>` : ''}</div>`;
     if (paste || !root) {
       el.innerHTML = top + `<p class="mute">${root ? 'Der eingefügte Text ersetzt deine jetzige Karte.' : 'Sammle hier, was dich beschäftigt: Bereiche, Themen und Stichpunkte.'}</p>
@@ -326,7 +331,8 @@
   const parentOf = n => { let r = null; (function f(p) { for (const c of [...p.c, ...(p.z || [])]) { if (c === n) r = p; else if (!r) f(c); } })(root); return r; };
   const listOf = n => { const p = parentOf(n); return p.c.includes(n) ? p.c : p.z; };
   const has = (n, x) => n === x || n.c.some(c => has(c, x));
-  const note = f => { past.push(f); if (past.length > 60) past.shift(); return () => { const i = past.lastIndexOf(f); if (i >= 0) { past.splice(i, 1); f(); } }; };
+  let era = 0; // zählt hoch, wenn etwas vom anderen Gerät kam: ältere Schritte würden das sonst mit zurücknehmen
+  const note = g => { const mine = era, f = () => { if (mine === era) g(); }; past.push(f); if (past.length > 60) past.shift(); return () => { const i = past.lastIndexOf(f); if (i >= 0) { past.splice(i, 1); f(); } }; };
   // Zustand merken, damit jede Änderung zurückgenommen werden kann
   function snap() {
     const l = [], r = root, keepSel = sel;
@@ -653,6 +659,25 @@
     toast(old ? 'Karte ersetzt' : `${count(root)} Einträge übernommen`, () => { root = old; if (!all.hidden) leave(); save(); draw(); });
   }
   el.addEventListener('submit', e => { e.preventDefault(); take(parse(e.target.querySelector('textarea').value)); });
+
+  // Zugang für den Abgleich
+  window.gedankenraum = {
+    lesen: () => { flush(); return root; },
+    pruefen: t => valid(t) ? ids(t) : null,
+    zahl: () => root ? count(root) : 0,
+    offen: () => !all.hidden,
+    belegt: () => fingers.size > 0 || !!drag || !!line,
+    setzen(t) {
+      clearTimeout(later); later = 0;
+      const byId = id => { let r = null; if (id) (function f(n) { for (const x of [...n.c, ...(n.z || [])]) { if (x.i === id) r = x; if (!r) f(x); } })(t); return r; };
+      const top = n => n && (n === root ? t : byId(n.i));
+      const s = top(sel), en = top(edit?.n);
+      era++; past = []; tap = { t: -1e9 }; root = t; sel = s; cards = new WeakMap();
+      if (edit?.n) { if (en) edit.n = en; else { edit = null; field.blur(); toast('Der Eintrag wurde auf dem anderen Gerät gelöscht'); } }
+      if (!all.hidden) { place(); bars(); redraw(); if (!found.hidden) search(); }
+      save(); if (!paste) draw();
+    },
+  };
 
   draw();
   window.app.show(window.app.tab(), true);
