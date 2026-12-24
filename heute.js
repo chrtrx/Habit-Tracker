@@ -3,8 +3,8 @@
 // Klick-Aktionen (data-a), damit Speichern und Rückgängig dort bleiben, wo sie sind.
 (() => {
   const $ = id => document.getElementById(id);
-  const { S, day, itemsOn, habitsDue, streak, parse, saveItem, render, key, pk, addD, todayK, loadTrain, toast, delItem } = window.planer;
-  const iv = window.intervals, app = window.app;
+  const { S, day, itemsOn, habitsDue, streak, saveItem, render, key, pk, addD, todayK, loadTrain, toast, delItem } = window.planer;
+  const iv = window.intervals, app = window.app, parse = window.lies;
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const WD = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
   const MON = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
@@ -12,11 +12,11 @@
   const hm = s => Math.floor(s / 3600) + ':' + String(Math.round(s % 3600 / 60)).padStart(2, '0');
   const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
   const tick = '<svg viewBox="0 0 14 11" aria-hidden="true"><path d="m1 5 4 4 8-8"/></svg>';
-  let form = null, route = null, openId = '', month = '', monthFor = '';
+  let form = null, route = null, openId = '', aendern = '', month = '', monthFor = '';
 
   const VIEW = 'np:plan-ansicht';
   const strahl = () => localStorage.getItem(VIEW) !== '"liste"';
-  const zeit = window.makeZeit({ S, plan, saveItem, render, repaint: force => { if (force) els.plan.last = null; paint(); }, parse, todayK, pk, esc, toast });
+  const zeit = window.makeZeit({ S, plan, saveItem, render, repaint: force => { if (force) els.plan.last = null; paint(); }, parse, todayK, pk, esc, toast, drop: i => delItem(i), form: id => aendern === id ? formular(id) : '' });
   // Die Kachel bleibt beim Tageswechsel an ihrer Stelle, auch wenn sich darüber die Höhe ändert
   function hold(el, fn) {
     const seg = () => (el.querySelector('.seg') || el).getBoundingClientRect().top, y = seg();
@@ -60,8 +60,8 @@
     let a = fest ? Math.abs(diff) > 1 ? dot(fest.text.trim()) : `${name} ${diff < 0 ? 'war' : 'ist'} ${festText(fest)}.` : trip ? dot(tripText) : '';
     const second = fest && trip ? dot(tripText) : '';
 
-    const at = x => /^\d/.test(x.time || ''), mins = t => +t.slice(0, 2) * 60 + +t.slice(3, 5), until = x => x.kind === 'cal' && typeof x.e === 'number' && x.e < +addD(d, 1) ? 'bis ' + new Date(x.e).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr' : '';
-    const about = x => x.kind === 'cal' ? [x.sub, until(x)].filter(Boolean).join(', ') : x.kind === 'train' && x.secs ? iv.dur(x.secs) : '';
+    const at = x => /^\d/.test(x.time || ''), mins = t => +t.slice(0, 2) * 60 + +t.slice(3, 5), until = x => typeof x.e === 'number' && x.e < +addD(d, 1) ? 'bis ' + new Date(x.e).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr' : '';
+    const about = x => x.kind === 'cal' ? [x.sub, until(x)].filter(Boolean).join(', ') : x.was ? until(x) : x.kind === 'train' && x.secs ? iv.dur(x.secs) : '';
     const label = l => ({ top: fest || trip ? a.replace(/\.$/, '') : l, top2: second.replace(/\.$/, '') });
     if (diff < 0) {
       const done = rest.filter(x => x.done || x.kind === 'cal');
@@ -73,9 +73,11 @@
       return at(next) ? { ...base, big: next.time, unit: 'Uhr', title: cut(next.text), sub: about(next) } : { ...base, title: cut(next.text), sub: about(next) };
     }
     const D = new Date(), h = D.getHours(), now = String(h).padStart(2, '0') + ':' + String(D.getMinutes()).padStart(2, '0'), ms = Date.now(), min = n => n === 1 ? 'Minute' : 'Minuten';
-    const live = rest.find(x => x.kind === 'cal' && typeof x.s === 'number' && x.s <= ms && ms < x.e), next = rest.find(x => at(x) && x.time > now && !x.done);
+    // Auch ein eigener Eintrag oder ein eingeplantes Training läuft, nicht nur ein Termin
+    const lauf = x => { if (x.kind === 'cal' || x.done || !at(x)) return x; const a = new Date(+d); a.setHours(+x.time.slice(0, 2), +x.time.slice(3, 5)); return { ...x, s: +a, e: +a + (x.kind === 'train' ? x.secs / 60 || 30 : x.dur || 30) * 6e4, was: x }; };
+    const live = rest.map(lauf).find(x => typeof x.s === 'number' && x.time && x.s <= ms && ms < x.e), next = rest.find(x => at(x) && x.time > now && !x.done);
     const open = rest.filter(x => x.kind !== 'cal' && !x.done), train = open.find(x => x.kind === 'train'), todo = open.filter(x => x.kind === 'item');
-    const did = rest.filter(x => x.done), left = rest.filter(x => x !== live && (x.kind === 'cal' ? x.time > now && at(x) : !x.done));
+    const did = rest.filter(x => x.done), left = rest.filter(x => x !== live && x !== live?.was && (x.kind === 'cal' ? x.time > now && at(x) : !x.done));
     const more = used => { const l = left.filter(x => x !== used), n = l.slice(0, 3).map(x => (x.time && x.time > now && at(x) ? x.time + ' ' : '') + cut(x.text)); return l.length ? `Außerdem: ${join(l.length > 3 ? [...n.slice(0, 2), l.length - 2 + ' weitere'] : n)}` : ''; };
     if (live) {
       const n = Math.ceil((live.e - ms) / 6e4), t = { ...label('Läuft gerade'), pill: fest || trip ? 'Läuft gerade' : '', title: cut(live.text), sub: about(live), more: more() };
@@ -147,6 +149,8 @@
       name: 'Tagesliste', html() {
         const l = plan(S.view), can = l.filter(x => x.kind !== 'cal'), isT = S.view === todayK(), ms = Date.now(), max = l.length > 6 ? 5 : 6;
         if (!l.length) return '';
+        // Volle Tage beginnen beim Nächsten, nicht bei dem, was schon vorbei ist
+        const jetzt = new Date().toTimeString().slice(0, 5), vorbei = x => x.done || (x.time && (x.kind === 'cal' ? x.e <= ms : x.time < jetzt)), erst = l.findIndex(x => !vorbei(x)), ab = isT && l.length > max ? Math.min(erst < 0 ? l.length : erst, l.length - max) : 0;
         const next = isT && l.find(x => x.kind === 'cal' && typeof x.s === 'number' && x.time && x.s > ms);
         const row = x => {
           const timed = x.kind === 'cal' && x.time, live = isT && timed && x.s <= ms && ms < x.e, over = timed && x.e <= ms, wait = x === next && Math.round((x.s - ms) / 6e4);
@@ -156,7 +160,7 @@
           return `<li class="e ${x.kind}${x.done ? ' done' : ''}${over ? ' vorbei' : ''}"${x.kind === 'item' ? ` data-sw="${esc(x.id)}"` : ''} style="--c:${c}${x.kind === 'cal' ? `;--i:${window.kalender.inkOn(x.color)}` : x.kind === 'train' ? ';--i:var(--train-ink)' : ''}"><u>${icon(x)}</u>${x.kind === 'item' ? `<button class="tx" data-open="${esc(x.id)}">${text}</button>` : `<span class="tx">${text}</span>`}${right}${x.kind === 'item' && x.id === openId ? more(x.id, true) : ''}</li>`;
         };
         const v = pk(S.view), diff = Math.round((v - pk(todayK())) / 864e5);
-        return hd({ 0: 'Heute', 1: 'Morgen', '-1': 'Gestern' }[diff] || WD[v.getDay()], can.length ? `${can.filter(x => x.done).length} von ${can.length} erledigt` : '') + '<ul>' + l.slice(0, max).map(row).join('') + '</ul>' + (l.length > max ? `<button class="lk" data-plan>${l.length - max} weitere im Tagesplan</button>` : '');
+        return hd({ 0: 'Heute', 1: 'Morgen', '-1': 'Gestern' }[diff] || WD[v.getDay()], can.length ? `${can.filter(x => x.done).length} von ${can.length} erledigt` : '') + '<ul>' + l.slice(ab, ab + max).map(row).join('') + '</ul>' + (l.length > max ? `<button class="lk" data-plan>${l.length - max} weitere im Tagesplan</button>` : '');
       }
     },
     erholung: {
@@ -255,7 +259,12 @@
       }
     }
   };
-  const more = (id, dated) => `<div class="more"><button data-mv="${dated ? 'morgen' : 'heute'}" data-id="${esc(id)}">${dated ? 'Einen Tag später' : 'Auf diesen Tag legen'}</button>${dated ? `<button data-mv="liste" data-id="${esc(id)}">Ohne Datum</button>` : ''}<button data-a="del" data-id="${esc(id)}">Löschen</button></div>`;
+  // Text, Tag und Uhrzeit eines Eintrags ändern
+  function formular(id) {
+    const i = S.items.find(x => x.id === id);
+    return i ? `<form class="ae" data-af="${esc(id)}"><input id="aeT" maxlength="300" autocomplete="off" enterkeyhint="done" aria-label="Text" value="${esc(i.text)}"><label>Tag<input id="aeD" type="date" value="${esc(i.date || '')}"></label><label>Uhrzeit<input id="aeZ" type="time" value="${esc(i.time || '')}"></label><button class="add">Speichern</button><button type="button" data-ax>Abbrechen</button></form>` : '';
+  }
+  const more = (id, dated) => aendern === id ? `<div class="more">${formular(id)}</div>` : `<div class="more"><button data-ae="${esc(id)}">Ändern</button><button data-mv="${dated ? 'morgen' : 'heute'}" data-id="${esc(id)}">${dated ? 'Einen Tag später' : 'Auf diesen Tag legen'}</button>${dated ? `<button data-mv="liste" data-id="${esc(id)}">Ohne Datum</button>` : ''}<button data-a="del" data-id="${esc(id)}">Löschen</button></div>`;
 
   const root = document.createElement('section');
   root.id = 'heute';
@@ -360,13 +369,13 @@
       if (off.includes(id)) return false;
       const e = els[id], h = TILES[id].once && e.innerHTML ? e.last : TILES[id].html();
       if (h !== e.last) {
-        const box = e.querySelector('.zs')?.scrollTop, row = e.querySelector('.zt')?.scrollLeft, act = e.contains(document.activeElement) && document.activeElement.id, val = $('zIn')?.value;
+        const box = e.querySelector('.zs')?.scrollTop, row = e.querySelector('.zt')?.scrollLeft, act = e.contains(document.activeElement) && document.activeElement.id, val = [...e.querySelectorAll('input[id]')].map(i => [i.id, i.value]);
         if (e.querySelector('.zs')?.clientHeight === 0) zeit.recenter(); // unsichtbar geht das Scrollen verloren
         e.last = h;
         e.innerHTML = h;
         if (box != null && e.querySelector('.zs')) e.querySelector('.zs').scrollTop = box;
         if (row && e.querySelector('.zt')) e.querySelector('.zt').scrollLeft = row;
-        if (val && $('zIn')) $('zIn').value = val;
+        for (const [i, v] of val) { const n = e.querySelector('#' + i); if (n) n.value = v; }
         if (act) $(act)?.focus();
       }
       return !!h;
@@ -494,16 +503,28 @@
   root.addEventListener('submit', e => {
     e.preventDefault();
     if (e.target.dataset.zf != null) return zeit.submit(els.plan, e.target);
+    if (e.target.dataset.af != null) {
+      const i = S.items.find(x => x.id === e.target.dataset.af), f = e.target.elements, t = f.aeT.value.trim();
+      if (i && t) { const old = { ...i }; i.text = t; i.date = f.aeD.value || (f.aeZ.value ? S.view : null); i.time = f.aeZ.value.slice(0, 5); saveItem(i); toast('Geändert: ' + t.slice(0, 40), () => { Object.assign(i, old); saveItem(i); render(); }); }
+      aendern = openId = '';
+      document.activeElement?.blur();
+      render(); paint();
+      return;
+    }
     const v = $('nIn').value.trim();
     if (!v) return;
     const p = parse(v);
-    $('qIn').value = v;
-    $('qForm').requestSubmit();
+    const it = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), text: p.text, date: p.date || (p.time ? todayK() : null), time: p.time, done: false, created: Date.now() };
+    if (p.dur) it.dur = p.dur;
+    p.date = it.date;
+    S.items.push(it);
+    saveItem(it);
+    render();
     $('nIn').value = '';
     const d = p.date && pk(p.date);
-    $('nMsg').textContent = d ? `Eingetragen für ${p.date === todayK() ? 'heute' : WD[d.getDay()] + ', ' + d.getDate() + '.' + (d.getMonth() + 1) + '.'}${p.time ? ' um ' + p.time : ''}` : 'Auf deiner Liste, ohne Datum';
+    if ($('nMsg')) $('nMsg').textContent = d ? `Eingetragen für ${p.date === todayK() ? 'heute' : WD[d.getDay()] + ', ' + d.getDate() + '.' + (d.getMonth() + 1) + '.'}${p.time ? ' um ' + p.time : ''}` : 'Auf deiner Liste, ohne Datum';
     clearTimeout(root.msg);
-    root.msg = setTimeout(() => { $('nMsg').textContent = ''; }, 4000);
+    root.msg = setTimeout(() => { if ($('nMsg')) $('nMsg').textContent = ''; }, 4000);
   });
   root.addEventListener('click', e => {
     const b = e.target.closest('button');
@@ -516,7 +537,9 @@
     if (b.dataset.m) { turn(+b.dataset.m, els.monat); return; }
     if (b.dataset.a === 'go') setTimeout(loadTrain); // Woche im Tab „Woche“ nachladen
     if (b.dataset.go) app.show(b.dataset.go);
-    if (b.dataset.open) { openId = openId === b.dataset.open ? '' : b.dataset.open; paint(); }
+    if (b.dataset.ae) { aendern = b.dataset.ae; paint(); $('aeT')?.focus(); return; }
+    if (b.dataset.ax != null) { aendern = ''; paint(); return; }
+    if (b.dataset.open) { aendern = ''; openId = openId === b.dataset.open ? '' : b.dataset.open; paint(); }
     if (b.dataset.mv) {
       const i = S.items.find(x => x.id === b.dataset.id);
       if (!i) return;
@@ -545,8 +568,12 @@
     if (!els.plan.querySelector('.zs')?.scrollTop) zeit.recenter();
     paint();
   });
-  if (iv.connected()) iv.form().then(f => { form = f; paint(); });
+  if (iv.connected()) iv.form().then(f => { if (f) form = f; paint(); });
   if (iv.connected()) iv.route().then(r => { route = r; paint(); });
+  if (iv.connected()) addEventListener('auffrischen', () => {
+    iv.form().then(f => { if (f) { form = f; dispatchEvent(new CustomEvent('form', { detail: f })); paint(); } });
+    iv.route().then(r => { if (r) { route = r; paint(); } });
+  });
   /* ---- Wischen: Seite umblättern oder Aufgabe löschen ---- */
   const calm = matchMedia('(prefers-reduced-motion:reduce)');
   function flip(dir) { const d = pk(month + '-01'); month = key(new Date(d.getFullYear(), d.getMonth() + dir, 1)).slice(0, 7); paint(); }

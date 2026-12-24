@@ -19,7 +19,7 @@
         if (x.done) o.f = 1;
         if (x.kind === 'cal') {
           o.c = x.color; o.n = cals.find(q => q.id === x.c)?.name || '';
-          if (x.time) { o.s = Math.round((Math.max(a, x.s) - a) / 6e4); o.d = Math.max(5, Math.round((Math.min(b, x.e) - a) / 6e4) - o.s); }
+          if (x.time) { const at = v => { const t = new Date(v); return v <= a ? 0 : v >= b ? 1440 : t.getHours() * 60 + t.getMinutes(); }; o.s = at(x.s); o.d = Math.max(5, at(x.e) - o.s); }
         } else if (x.time) { o.s = min(x.time); o.d = x.kind === 'train' ? Math.max(15, Math.round((x.secs || 1800) / 60)) : x.dur || 30; }
         return o;
       });

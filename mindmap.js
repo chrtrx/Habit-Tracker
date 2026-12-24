@@ -268,7 +268,7 @@
     else if (a === 'sib') { write('neu', parentOf(n)); edit.after = n; }
     else if (a === 'ren') write('ren', n);
     else if (a === 'tick') { if (n.d) delete n.d; else n.d = 1; done(); }
-    else if (a === 'del') { const undo = snap(), p = parentOf(n); p.c.splice(p.c.indexOf(n), 1); sel = p === root ? null : p; done(); toast('Gelöscht: ' + n.t.slice(0, 40), undo); }
+    else if (a === 'del') { edit = null; field.blur(); const undo = snap(), p = parentOf(n); p.c.splice(p.c.indexOf(n), 1); sel = p === root ? null : p; done(); toast('Gelöscht: ' + n.t.slice(0, 40), undo); }
     else if (a === 'todo') {
       const it = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), text: n.t, date: null, time: '', done: false, created: Date.now() };
       S.items.push(it);

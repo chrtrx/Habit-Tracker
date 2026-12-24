@@ -374,7 +374,7 @@ document.addEventListener('click',e=>{
 $('prev').onclick=()=>{S.view=key(addD(viewD(),-1));render();loadTrain()};
 $('next').onclick=()=>{S.view=key(addD(viewD(),1));render();loadTrain()};
 $('todayBtn').onclick=()=>{S.view=todayK();render();loadTrain()};
-$('qForm').addEventListener('submit',e=>{e.preventDefault();const v=$('qIn').value.trim();if(!v)return;const p=parse(v);const it={id:uid(),text:p.text,date:p.date,time:p.time,done:false,created:Date.now()};S.items.push(it);saveItem(it);$('qIn').value='';render()});
+$('qForm').addEventListener('submit',e=>{e.preventDefault();const v=$('qIn').value.trim();if(!v)return;const p=window.lies(v);const it={id:uid(),text:p.text,date:p.date||(p.time?todayK():null),time:p.time,...(p.dur?{dur:p.dur}:{}),done:false,created:Date.now()};S.items.push(it);saveItem(it);$('qIn').value='';render()});
 $('hForm').addEventListener('submit',e=>{e.preventDefault();const v=$('hIn').value.trim();if(!v)return;const h={id:uid(),name:v,days:S.hDays.slice(),created:Date.now()};S.habits.push(h);saveHabit(h);$('hIn').value='';render()});
 $('gForm').addEventListener('submit',e=>{e.preventDefault();const v=$('gIn').value.trim();if(!v)return;const g={id:uid(),title:v,steps:[],created:Date.now()};S.goals.push(g);saveGoal(g);$('gIn').value='';rGoals()});
 $('goals').addEventListener('submit',e=>{e.preventDefault();const f=e.target,g=S.goals.find(x=>x.id===f.dataset.g),inp=f.querySelector('input'),v=inp.value.trim();if(!g||!v)return;g.steps=g.steps||[];g.steps.push({t:v,done:false});saveGoal(g);rGoals();rYear();const ni=$('st-'+g.id);ni&&ni.focus()});
@@ -423,11 +423,12 @@ async function start(hot){
   try{await load()}catch(e){status('Laden fehlgeschlagen, bitte neu laden');render();rSliders();return}
   status();render();rSliders();loadTrain();initDict();
 }
-window.planer={S,day,itemsOn,habitsDue,streak,parse,saveItem,render,key,pk,addD,todayK,loadTrain,toast,delItem:i=>del(P.items()+"/"+i.id)};
+window.planer={S,day,itemsOn,habitsDue,streak,saveItem,render,key,pk,addD,todayK,loadTrain,toast,delItem:i=>del(P.items()+"/"+i.id)};
 const hot=window.claude?.hot;
 hot?.ready?hot.ready(start):start(hot?.data??{});
 }
 </script>
+<script src="eingabe.js"></script>
 <script src="wetter.js"></script>
 <script src="fitness.js"></script>
 <script src="app.js"></script>

@@ -1,6 +1,6 @@
 // Zeitstrahl im Tagesplan: Tag planen mit Terminen, Aufgaben und Bausteinen.
 // Lädt vor heute.js und bekommt von dort Zugriff auf Plan und Planer-Funktionen.
-window.makeZeit = ({ S, plan, saveItem, render, repaint, parse, todayK, pk, esc, toast }) => {
+window.makeZeit = ({ S, plan, saveItem, render, repaint, parse, todayK, pk, esc, toast, form, drop }) => {
   const PX = 56, STEP = 15, DUR = 30;
   const BKEY = 'np:bausteine', TKEY = 'np:trainingszeit'; // „np:“, damit beides ins Backup kommt
   const START = [['Fokuszeit', 90], ['Pause', 15], ['Essen', 45], ['Spaziergang', 30], ['Haushalt', 30]];
@@ -27,11 +27,12 @@ window.makeZeit = ({ S, plan, saveItem, render, repaint, parse, todayK, pk, esc,
 
   // Alles mit Uhrzeit als Block, der Rest wartet oben
   function split(k) {
-    const day0 = +pk(k), timed = [], open = [], allDay = [];
+    const day0 = pk(k), day1 = new Date(day0.getFullYear(), day0.getMonth(), day0.getDate() + 1), timed = [], open = [], allDay = [];
     for (const x of plan(k)) {
       if (x.kind === 'cal') {
         if (!x.time) { allDay.push(x); continue; }
-        const at = v => Math.round((new Date(v) - day0) / 6e4), s = Math.max(0, at(x.s)), e = Math.min(1440, at(x.e));
+        // Nach der Wanduhr rechnen, am Tag der Zeitumstellung hat der Tag keine 24 Stunden
+        const at = v => { const d = new Date(v); return d < day0 ? 0 : d >= day1 ? 1440 : d.getHours() * 60 + d.getMinutes(); }, s = at(x.s), e = at(x.e);
         timed.push({ ...x, id: 'c' + timed.length, s, d: Math.max(STEP, e - s), fixed: true });
       } else if (!x.time) open.push(x);
       else timed.push({ ...x, s: mins(x.time), d: x.kind === 'train' ? Math.max(STEP, Math.round((x.secs || 1800) / 60)) : x.dur || DUR, fixed: x.kind === 'train' && x.done });
@@ -69,9 +70,10 @@ window.makeZeit = ({ S, plan, saveItem, render, repaint, parse, todayK, pk, esc,
   function panel(list) {
     const x = list.find(i => i.id === sel);
     if (!x) return `<form class="zf" data-zf><input id="zIn" autocomplete="off" enterkeyhint="done" placeholder="${slot == null ? 'Eigener Eintrag' : 'Was um ' + hm(slot) + '?'}" aria-label="Eigener Eintrag"><button aria-label="Einplanen">+</button></form>`;
+    if (x.kind === 'item' && form(x.id)) return `<div class="zp">${form(x.id)}</div>`;
     const note = x.kind === 'cal' ? 'Kommt aus deinem Kalender und lässt sich nur dort ändern.' : x.fixed ? 'Absolviertes Training aus intervals.icu.' : '';
     return `<div class="zp"><p><b>${esc(x.text)}</b> <span>${hm(x.s)}–${hm(x.s + x.d)}, ${len(x.d)}</span></p>${note ? `<p class="mute">${note}</p>` : `<div class="acts">
-      <button data-z="-15" aria-label="15 Minuten früher">Früher</button><button data-z="15" aria-label="15 Minuten später">Später</button>${x.kind === 'item' ? `<button data-len="-15" aria-label="15 Minuten kürzer"${x.d > STEP ? '' : ' disabled'}>Kürzer</button><button data-len="15" aria-label="15 Minuten länger">Länger</button><button data-a="tog" data-id="${esc(x.id)}">${x.done ? 'Wieder offen' : 'Erledigt'}</button><button data-keep>Als Baustein merken</button><button data-z="off">Ohne Uhrzeit</button><button data-a="del" data-id="${esc(x.id)}">Löschen</button>` : '<button data-z="off">Ohne Uhrzeit</button>'}</div>`}</div>`;
+      <button data-z="-15" aria-label="15 Minuten früher">Früher</button><button data-z="15" aria-label="15 Minuten später">Später</button>${x.kind === 'item' ? `<button data-len="-15" aria-label="15 Minuten kürzer"${x.d > STEP ? '' : ' disabled'}>Kürzer</button><button data-len="15" aria-label="15 Minuten länger">Länger</button><button data-a="tog" data-id="${esc(x.id)}">${x.done ? 'Wieder offen' : 'Erledigt'}</button><button data-ae="${esc(x.id)}">Ändern</button><button data-keep>Als Baustein merken</button><button data-z="off">Ohne Uhrzeit</button><button data-a="del" data-id="${esc(x.id)}">Löschen</button>` : '<button data-z="off">Ohne Uhrzeit</button>'}</div>`}</div>`;
   }
 
   function html() {
@@ -130,12 +132,18 @@ window.makeZeit = ({ S, plan, saveItem, render, repaint, parse, todayK, pk, esc,
     if (i) { i.date = S.view; i.time = time; if (d) i.dur = d; saveItem(i); render(); }
     else { setTrain(id, time); repaint(); }
   }
-  function add(el, text, d, m) {
-    const i = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), text, date: S.view, time: hm(m), dur: d, done: false, created: Date.now() };
+  function add(el, text, d, m, k = S.view) {
+    const i = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), text, date: k, time: hm(m), dur: d, done: false, created: Date.now() };
     S.items.push(i);
     saveItem(i);
-    sel = i.id;
     slot = null;
+    if (k !== S.view) { // Datum in der Eingabe: dort eintragen und es sagen
+      sel = '';
+      render();
+      repaint();
+      return toast(`Eingetragen am ${pk(k).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}, ${i.time} Uhr`, () => { S.items = S.items.filter(x => x !== i); drop(i); render(); });
+    }
+    sel = i.id;
     render();
     repaint();
     reveal(el, m, true);
@@ -164,7 +172,9 @@ window.makeZeit = ({ S, plan, saveItem, render, repaint, parse, todayK, pk, esc,
     if (!v) return;
     const p = parse(v);
     f.querySelector('input').value = '';
-    add(el, p.text, DUR, p.time ? mins(p.time) : free(S.view, DUR));
+    const k = p.date || S.view, d = p.dur || DUR;
+    if (k !== S.view) slot = null;
+    add(el, p.text, d, p.time ? mins(p.time) : free(k, d), k);
   }
   function bind(el) {
     const pick = id => { sel = sel === id ? '' : id; slot = null; repaint(); };

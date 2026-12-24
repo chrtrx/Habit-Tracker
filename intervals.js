@@ -50,7 +50,7 @@
     Object.keys(c).filter(x => x !== 'form').sort().slice(0, -8).forEach(x => delete c[x]);
     try { localStorage.setItem(CACHE, JSON.stringify(c)); } catch {}
   }
-  const mem = {}, months = {}, ROUTE = 'planer:intervals-route', FIT = 'planer:intervals-fitness', VIT = 'planer:intervals-koerper';
+  const mem = {}, frisch = {}, months = {}, ROUTE = 'planer:intervals-route', FIT = 'planer:intervals-fitness', VIT = 'planer:intervals-koerper';
   const pending = new Set();
   // Lädt einen Zeitraum einmal und meldet sich, wenn er da ist
   function ensure(id, from, to, put) {
@@ -110,7 +110,7 @@
       const old = readCache()[from];
       if (old) emit(old); // sofort anzeigen, dann auffrischen
       else emit({ rows: [] });
-      week(from, to).then(w => { writeCache(from, w); mem[from] = w; if (live) { emit(w); tell({ week: w }); } })
+      week(from, to).then(w => { writeCache(from, w); mem[from] = w; frisch[from] = Date.now(); if (live) { emit(w); tell({ week: w }); } })
         .catch(e => { if (live) tell({ week: old, error: e.status === 401 || e.status === 403 ? 'key' : 'net' }); });
       return { unsubscribe() { live = false; } };
     }
@@ -119,7 +119,8 @@
 
   window.intervals = {
     dur, route, weekOf: k => getKey() ? (mem[k] ||= readCache()[k]) : null,
-    ensureWeek: k => { if (!mem[k]) ensure(k, k, shift(k, 6), w => { mem[k] = w; writeCache(k, w); }); },
+    // Aus dem Speicher ist eine Woche sofort da, nach einer halben Stunde wird sie trotzdem neu geholt
+    ensureWeek: k => { if (!mem[k] || Date.now() - (frisch[k] || 0) > 30 * 60e3) ensure(k, k, shift(k, 6), w => { mem[k] = w; frisch[k] = Date.now(); writeCache(k, w); }); },
     ensureMonth: (from, to) => ensure('m' + from, from, to, w => { months[from] = { to, items: w.items }; }),
     itemsOn(k) {
       const mon = shift(k, -((new Date(+k.slice(0, 4), k.slice(5, 7) - 1, +k.slice(8)).getDay() + 6) % 7));
