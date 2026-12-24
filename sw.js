@@ -1,6 +1,6 @@
-const CACHE = 'planer-v26';
+const CACHE = 'planer-v27';
 const FONTS = 'planer-fonts-v1';
-const ASSETS = ['./', './index.html', './app.css', './dunkel.css', './modus.js', './wetter.js', './doto.woff2', './fitness.js', './app.js', './intervals.js', './kalender.js', './koerper.js', './eintragen.js', './zeitstrahl.js', './heute.js', './mindmap.js', './geheim.js', './eingabe.js', './widget.js', './manifest.json', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
+const ASSETS = ['./', './index.html', './app.css', './dunkel.css', './modus.js', './wetter.js', './doto.woff2', './fitness.js', './app.js', './intervals.js', './kalender.js', './koerper.js', './eintragen.js', './zeitstrahl.js', './heute.js', './mindmap.js', './geheim.js', './eingabe.js', './widget.js', './erinnern.js', './manifest.json', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
@@ -38,5 +38,22 @@ self.addEventListener('fetch', e => {
     if (!cached) return net;
     const slow = new Promise(r => setTimeout(() => r(cached), 3000));
     return Promise.race([net.then(r => r.ok ? r : cached, () => cached), slow]);
+  })());
+});
+
+// Erinnerungen. Neuere iPhones zeigen sie selbst an, dieser Weg gilt für alle anderen.
+self.addEventListener('push', e => {
+  let n = {};
+  try { n = e.data.json().notification || {}; } catch { /* unlesbar, trotzdem etwas zeigen, sonst sperrt iOS die Mitteilungen */ }
+  e.waitUntil(self.registration.showNotification(n.title || 'Planer', { body: n.body || 'Gleich steht etwas an', tag: n.tag, lang: 'de', icon: './icon-192.png', data: { url: n.navigate || './index.html' } }));
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const url = new URL(e.notification.data?.url || './index.html', self.registration.scope).href;
+  e.waitUntil((async () => {
+    const [w] = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    if (!w) return self.clients.openWindow(url);
+    await w.focus().catch(() => {});
+    w.postMessage({ timer: url });
   })());
 });

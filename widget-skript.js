@@ -241,49 +241,12 @@ function large(z, days, p0) {
   strip(z, d.timed, p, y + 6, w, bottom - y - 8, a, b, tomorrow ? null : nowM);
 }
 
-/* ---- Erinnerungen: für heute und morgen vorausgeplant, sie kommen auch ohne Netz ---- */
-const uhr = d => two(d.getHours()) + ':' + two(d.getMinutes()), inMin = n => n <= 1 ? 'In 1 Minute' : `In ${n} Minuten`;
 const startOf = (d, m) => new Date(d.date.getFullYear(), d.date.getMonth(), d.date.getDate(), 0, m);
-const logbuch = files.joinPath(files.libraryDirectory(), 'planer-erinnert.txt');
-const kenn = t => { let h = 5381; for (const c of t) h = (h * 33 ^ c.codePointAt(0)) >>> 0; return h.toString(36); };
-async function remind(plan, days) {
-  if (!plan && files.fileExists(store)) return; // Auszug gerade nicht lesbar: Geplantes stehen lassen
-  try {
-    let done = {};
-    try { done = JSON.parse(files.readString(logbuch)) || {}; } catch (e) { /* noch keins */ }
-    const vor = plan ? plan.vor == null ? 10 : plan.vor : 0, want = {}, now = Date.now();
-    if (vor) days.forEach(d => d.timed.forEach(x => {
-      const at = startOf(d, x.s), left = at - now;
-      // Um Mitternacht beginnt meist nur der Rest eines Termins vom Vortag
-      if (x.f || !x.s || left < 6e4) return;
-      want['planer-' + kOf(d.date) + '-' + x.s + '-' + kenn(x.t.trim())] = { t: x.t, at, when: +at - vor * 6e4, d: x.d };
-    }));
-    const old = (await Notification.allPending()).map(n => n.identifier).filter(i => String(i).startsWith('planer-') && !want[i]);
-    if (old.length) await Notification.removePending(old);
-    const book = {};
-    for (const [id, x] of Object.entries(want).sort((a, b) => a[1].when - b[1].when).slice(0, 40)) {
-      const late = x.when <= now + 3e3, n = new Notification();
-      book[id] = 1;
-      if (late && done[id]) continue; // schon gemeldet, auch wenn du sie weggewischt hast
-      n.identifier = id; n.threadIdentifier = 'planer'; n.sound = 'default';
-      n.title = x.t;
-      n.body = `${inMin(late ? Math.max(1, Math.round((x.at - now) / 6e4)) : vor)}, um ${uhr(x.at)} Uhr`;
-      n.userInfo = { t: x.t, at: +x.at };
-      n.scriptName = Script.name(); // lange drücken zeigt den laufenden Timer
-      n.preferredContentHeight = 190;
-      n.openURL = 'calshow:' + Math.round((x.at - new Date(2001, 0, 1)) / 1000);
-      n.setTriggerDate(new Date(late ? now + 3e3 : x.when));
-      await n.schedule();
-    }
-    files.writeString(logbuch, JSON.stringify(book));
-  } catch (e) { /* Mitteilungen nicht erlaubt */ }
-}
-// Läuft in der Mitteilung selbst, wenn man sie gedrückt hält
-async function countdown({ t, at }) {
-  const safe = String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), v = new WebView();
-  await v.loadHTML(`<meta name="viewport" content="width=device-width,initial-scale=1"><style>:root{color-scheme:light dark}body{margin:0;height:190px;display:flex;flex-direction:column;justify-content:center;align-items:center;font:600 17px -apple-system,sans-serif;background:light-dark(#fff,#17151b);color:light-dark(#211a2b,#f6f3f9);text-align:center}p{margin:0 20px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:88%}b{font-size:58px;font-variant-numeric:tabular-nums;line-height:1.25}small{font-weight:400;opacity:.7;font-size:15px}</style><p>${safe}</p><b id="b"></b><small id="s"></small><script>const at=${+at};function f(){const r=Math.round((at-Date.now())/1000),n=Math.abs(r),h=Math.floor(n/3600),p=x=>String(x).padStart(2,'0');b.textContent=(h?h+':'+p(Math.floor(n/60)%60):Math.floor(n/60))+':'+p(n%60);s.textContent=r>=0?'bis zum Beginn um ${uhr(new Date(+at))} Uhr':'seit dem Beginn'}f();setInterval(f,250)</script>`);
-  await v.present();
-}
+// Erinnerungen schickt jetzt der Planer selbst. Früher hier vorausgeplante entfernen, sonst kämen sie doppelt.
+try {
+  const alt = (await Notification.allPending()).map(n => n.identifier).filter(i => String(i).startsWith('planer-'));
+  if (alt.length) await Notification.removePending(alt);
+} catch (e) { /* Mitteilungen waren nie erlaubt */ }
 
 /* ---- Tagesbriefing ---- */
 async function weather(ort) {
@@ -339,15 +302,13 @@ function briefing(p, days, sky) {
 }
 
 /* ---- Zusammenbauen ---- */
-if (config.runsInNotification && args.notification && args.notification.userInfo && args.notification.userInfo.at) { await countdown(args.notification.userInfo); return; }
 const plan = await fetchPlan(), ev = await liveEvents((plan && plan.live) || []);
 const days = [dayPlan(plan, ev, 0), dayPlan(plan, ev, 1)];
-await remind(plan, days);
 
 // Neu zeichnen, sobald sich etwas ändert: Beginn, Ende oder kurz vorher. Wann genau, entscheidet das iPhone.
 function refresh() {
-  const vor = (plan && plan.vor) || 10, l = [Date.now() + 10 * 6e4];
-  days[0].timed.forEach(x => [x.s - vor, x.s, x.s + x.d].forEach(m => l.push(+startOf(days[0], m))));
+  const l = [Date.now() + 10 * 6e4];
+  days[0].timed.forEach(x => [x.s - 10, x.s, x.s + x.d].forEach(m => l.push(+startOf(days[0], m))));
   return new Date(Math.min(...l.filter(v => v > Date.now() + 6e4)));
 }
 // Der nächste Eintrag der kommenden drei Stunden bekommt einen Timer, der von selbst weiterläuft

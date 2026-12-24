@@ -25,7 +25,7 @@ swap(/<\/head>/, `<meta name="theme-color" content="#ffd9c2">
 <script src="modus.js"></script>
 <script src="intervals.js"></script>
 </head>`, 'head');
-swap(/<\/body>/, '<script src="eingabe.js"></script>\n<script src="wetter.js"></script>\n<script src="fitness.js"></script>\n<script src="app.js"></script>\n<script src="koerper.js"></script>\n<script src="kalender.js"></script>\n<script src="eintragen.js"></script>\n<script src="zeitstrahl.js"></script>\n<script src="heute.js"></script>\n<script src="mindmap.js"></script>\n<script src="geheim.js"></script>\n<script src="widget.js"></script>\n</body>', 'body');
+swap(/<\/body>/, '<script src="eingabe.js"></script>\n<script src="wetter.js"></script>\n<script src="fitness.js"></script>\n<script src="app.js"></script>\n<script src="koerper.js"></script>\n<script src="kalender.js"></script>\n<script src="eintragen.js"></script>\n<script src="zeitstrahl.js"></script>\n<script src="heute.js"></script>\n<script src="mindmap.js"></script>\n<script src="erinnern.js"></script>\n<script src="geheim.js"></script>\n<script src="widget.js"></script>\n</body>', 'body');
 // heute.js braucht Zugriff auf Zustand und Funktionen des Planers
 swap(/const p=parse\(v\);const it=\{id:uid\(\),text:p\.text,date:p\.date,time:p\.time,done:false,created:Date\.now\(\)\};/, 'const p=window.lies(v);const it={id:uid(),text:p.text,date:p.date||(p.time?todayK():null),time:p.time,...(p.dur?{dur:p.dur}:{}),done:false,created:Date.now()};', 'Eingabe');
 swap(/const hot=window\.claude\?\.hot;\n(?=hot\?\.ready)/, 'window.planer={S,day,itemsOn,habitsDue,streak,saveItem,render,key,pk,addD,todayK,loadTrain,toast,delItem:i=>del(P.items()+"/"+i.id)};\nconst hot=window.claude?.hot;\n', 'Start');
