@@ -86,7 +86,7 @@ window.wetter = (() => {
   }
   async function load(force) {
     const o = read(ORT), w = read(CACHE);
-    if (!o || busy || !force && w?.ort === o.n && w.day === today() && Date.now() - w.at < 15 * 60e3) return;
+    if (!o || busy || !force && w && w.ort === o.n && w.day === today() && Date.now() - w.at < 15 * 60e3) return;
     busy = true;
     try {
       const at = `lat=${o.lat}&lon=${o.lon}`, a = new Date(), b = new Date(); a.setHours(0, 0, 0, 0); b.setHours(24, 0, 0, 0);

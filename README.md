@@ -16,6 +16,7 @@ Tages-, Wochen- und Jahresplaner als Homescreen-App (PWA), gehostet über GitHub
 - `kalender.js`: Termine und Farben aus Apple-Kalender und Abo-Links, geholt über die Supabase-Funktion `supabase/functions/planer-kalender` (speichert nichts)
 - `eintragen.js`: schreibt eigene Blöcke in den Apple-Kalender, nur Einträge mit der Kennung `planer-…`
 - `erinnern.js`: Push-Mitteilungen vor jedem Eintrag mit Uhrzeit. Verschlüsselt den Text für das Gerät, `supabase/functions/planer-push` stellt ihn zur rechten Minute zu (`supabase/migrations/planer_push.sql`)
+- `claude.js`: legt nach dem Einschalten einen verschlüsselten Auszug ab, den Claude über einen persönlichen Link liest (`supabase/functions/planer-claude`, MCP, nur lesend, ohne JWT-Prüfung einspielen)
 - `widget.js`: schickt nach dem Einschalten einen verschlüsselten Auszug (heute, morgen, Gewohnheiten, Ziele, Wetterort, Schlaf und Form) an `supabase/functions/planer-widget`
 - `widget-skript.js`: das Homescreen-Widget samt Tagesbriefing (Parameter `briefing`), läuft in der App Scriptable und wird von dem dort eingefügten Startskript geladen
 - `geheim.js`: ChaCha20-Poly1305 für beide Seiten, der Server sieht nur verschlüsselten Text
