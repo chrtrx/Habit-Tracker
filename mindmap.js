@@ -1,4 +1,4 @@
-// Gedankenraum: Übersicht als Karte im Tab „Ziele“, dazu ein großes Schmierblatt mit Zetteln, freien Blasen und Stift.
+// Gedankenraum: Übersicht als Karte im Tab „Ziele“, dazu ein großes Schmierblatt: runde Blasen, die ineinanderfließen, Punkte an feinen Linien, freie Blasen und Stift.
 // Baum: { t Text, c Unterpunkte, d erledigt }. Fürs Blatt: x y Platz, k Farbe, f Schriftgröße freier Blasen, s Striche, i feste Kennung für den Abgleich. An der Wurzel: z freie Blasen.
 // Inhalte liegen auf dem Gerät und, wenn eingeschaltet, verschlüsselt im Abgleich (abgleich.js). Das Repo ist öffentlich, hier gehören keine privaten Punkte hinein.
 (() => {
@@ -62,11 +62,12 @@
 
   // Übersicht: Mitte und Bereiche, ein Tipp öffnet die große Fläche an dieser Stelle
   function map() {
-    const n = root.c.length, X = 180, Y = 214, rx = n > 2 ? 120 : 0, ry = 160, pc = (v, of) => (v / of * 100).toFixed(2) + '%';
+    const n = root.c.length, X = 180, Y = 214, rx = n > 2 ? 126 : 0, ry = 160, pc = (v, of) => (v / of * 100).toFixed(2) + '%';
     const pos = root.c.map((_, i) => { const a = -Math.PI / 2 + i * 2 * Math.PI / n; return [X + rx * Math.cos(a), Y + ry * Math.sin(a), a]; });
-    return `<div class="mm${n > 6 ? ' eng' : ''}"><svg viewBox="0 0 360 430" aria-hidden="true">${pos.map(([x, y, a], i) => `<path style="stroke:${COLORS[root.c[i].k ?? -1] || color(i)}" d="M${X} ${Y}Q${(X + (x - X) * .5 - 22 * Math.sin(a)).toFixed(1)} ${(Y + (y - Y) * .5 + 22 * Math.cos(a)).toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)}"/>`).join('')}</svg>
+    const tone = i => COLORS[root.c[i].k ?? -1] || color(i);
+    return `<div class="mm${n > 6 ? ' eng' : ''}"><svg viewBox="0 0 360 430" aria-hidden="true"><defs>${pos.map(([x, y], i) => `<linearGradient id="mz${i}" gradientUnits="userSpaceOnUse" x1="${X}" y1="${Y}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}"><stop offset=".3" stop-color="#8d3190"/><stop offset=".8" stop-color="${tone(i)}"/></linearGradient>`).join('')}</defs>${pos.map(([x, y], i) => `<path fill="url(#mz${i})" d="${neck(X, Y, 58, x, y, n > 6 ? 38 : 47)}"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${n > 6 ? 38 : 47}" fill="${tone(i)}"/>`).join('')}<circle cx="${X}" cy="${Y}" r="58" fill="#8d3190"/></svg>
       <button class="mid" data-do="open"><span>${esc(split(root.t)[1])}</span><small>${state(root)}</small></button>
-      ${root.c.map((c, i) => `<button class="nd" data-go="${i}" style="--c:${COLORS[c.k ?? -1] || color(i)};left:${pc(pos[i][0], 360)};top:${pc(pos[i][1], 430)}">${icon(c.t)}<span>${esc(split(c.t)[1])}</span><small>${state(c)}</small></button>`).join('')}</div>`;
+      ${root.c.map((c, i) => `<button class="nd" data-go="${i}" style="--c:${COLORS[c.k ?? -1] || color(i)};left:${pc(pos[i][0], 360)};top:${pc(pos[i][1], 430)}">${split(c.t)[0] ? icon(c.t) : ''}<span>${esc(split(c.t)[1])}</span><small>${state(c)}</small></button>`).join('')}</div>`;
   }
   const areas = () => `<ul>${root.c.map((c, i) => `<li><button class="tx" data-go="${i}">${esc(c.t)}<small>${state(c)}</small></button></li>`).join('')}</ul>`;
 
@@ -84,7 +85,7 @@
       <div class="acts"><button class="pill" data-do="copy">Als Text kopieren</button><button class="pill" data-do="paste">Text einfügen</button></div>`;
   }
 
-  /* ---- Große Fläche: ein Blatt mit Zetteln. Je näher man herangeht, desto mehr steht da ---- */
+  /* ---- Große Fläche. Je näher man herangeht, desto mehr steht da ---- */
   const I = p => `<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
   const ACT = {
     neu: ['Blase', '<path d="M12 5v14M5 12h14"/>'], pen: ['Zeichnen', '<path d="M4 20c4 0 3-4 6-4s2 3 5 3 5-2 5-2M8 12l8-8 3 3-8 8-4 1z"/>'], undo: ['Zurück', '<path d="M8 5 4 9l4 4M4 9h10a5 5 0 0 1 0 10h-3"/>'], tidy: ['Ordnen', '<path d="M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z"/>'],
@@ -108,8 +109,8 @@
   const INAME = ['Schwarz oder Weiß', 'Orange', 'Blau', 'Pink', 'Grün'];
   let sel = null, edit = null, cam = { x: 0, y: 0, k: 1 }, run = 0, W = 1, H = 1, dark = false, pend = 0, pen = false, pc = 0, rub = false, line = null, past = [], drag = null;
 
-  /* ---- Maße: Zettel sind 138 breit, Punkte darin brechen um ---- */
-  const CW = 138, PAD = 9, TF = 10.5, RF = [5.2, 4, 3.1, 2.5];
+  /* ---- Maße: Mitte, Bereiche und Themen sind Kreise. Die Punkte eines Themas fächern sich auf seiner Außenseite auf ---- */
+  const RM = 64, RA = 46, RT = 30, TF = 8.2, RF = [5.2, 4.5, 4, 3.6], LW = 104;
   let wide = new Map(), cards = new WeakMap();
   const tw = t => { let w = wide.get(t); if (w == null) { g.font = `600 100px ${FONT}`; w = g.measureText(t).width / 100; wide.set(t, w); } return w; };
   function wrap(t, max) {
@@ -121,77 +122,161 @@
     if (l || !out.length) out.push(l);
     return out;
   }
-  function cardOf(n, s) {
+  // Text in einen Kreis setzen: so groß wie möglich, sehr lange Texte machen den Kreis größer. Ein Emoji steht über dem Namen
+  const discs = new Map();
+  function disc(t, R, max, min) {
+    const key = R + '|' + max + '|' + t, old = discs.get(key);
+    if (old) return old;
+    const [e, name] = split(t), long = Math.min(11, Math.max(...name.split(/\s+/).map(tw)) + .01); let best = null; // Wörter nur trennen, wenn sie sehr lang sind
+    for (const m of [4, 5.5, 7, 9, 12, 16, 22]) {
+      const ls = [...(e ? [e] : []), ...wrap(name, Math.max(m, long))], q = Math.max(...ls.map((l, i) => Math.hypot(tw(l) / 2, Math.abs(i - (ls.length - 1) / 2) * 1.12 + .42)));
+      if (!best || q < best.q - .01) best = { q, ls };
+    }
+    const f = clamp(R * .76 / best.q, min, max), d = { f, ls: best.ls, R: Math.max(R, best.q * f / .76) };
+    if (discs.size > 3000) discs.clear();
+    discs.set(key, d);
+    return d;
+  }
+  // Ein Thema mit seinen Punkten. Alles gemessen von der Mitte des Kreises, side: 1 rechts, -1 links
+  function cardOf(n, s, side = 1) {
     const old = cards.get(n);
-    if (old && old.s === s) return old;
-    const f = TF * s, w = CW * s, ls = wrap(n.t, (w - 2 * PAD * s) / f), rows = [];
-    let y = PAD * s + ls.length * f * 1.15 + 5 * s;
-    (function flow(l, d, x) {
+    if (old && old.s === s && old.side === side) return old;
+    const d = disc(n.t, RT, TF, 4.4), R = d.R * s, rows = [];
+    let y = 0;
+    (function flow(l, dep, from) {
       for (const c of l) {
-        const rf = RF[Math.min(d, 3)] * s, rl = wrap(c.t, (w - x - PAD * s - rf * 1.6) / rf), h = rl.length * rf * 1.22 + rf * .75;
-        rows.push({ n: c, d, x, y, h, f: rf, ls: rl, end: 0 }); const me = rows.at(-1);
-        y += h; flow(c.c, d + 1, x + rf * 1.2); me.end = y;
+        const f = RF[Math.min(dep, 3)] * s, ls = wrap(c.t, LW * s / f), h = ls.length * f * 1.2 + f * .95, r = { n: c, d: dep, y, h, f, ls, from, end: 0 };
+        rows.push(r); y += h; flow(c.c, dep + 1, r); r.end = y;
       }
-    })(n.c, 0, PAD * s);
-    const r = { s, w, h: Math.max((n.c.length ? 58 : 32) * s, y + (n.c.length ? 6 * s : 1)), f, ls, rows };
-    cards.set(n, r);
-    return r;
+    })(n.c, 0, null);
+    for (const r of rows) {
+      r.y -= y / 2; r.end -= y / 2; r.my = r.y + r.f * 1.08;
+      const arc = Math.max(R * .62, Math.sqrt(Math.max(0, (R + 13 * s) ** 2 - r.my ** 2)));
+      r.x = Math.max(arc, r.from ? Math.abs(r.from.x) + 9 * s : 0) * side; r.w = r.f * 1.7 + Math.max(...r.ls.map(tw)) * r.f;
+    }
+    const out = Math.max(R, ...rows.map(r => Math.abs(r.x) + r.w)), t = Math.max(R, y / 2);
+    const cd = { s, side, R, f: d.f * s, ls: d.ls, rows, l: side > 0 ? -R : -out, t: -t, w: R + out, h: 2 * t };
+    cards.set(n, cd);
+    return cd;
   }
 
   /* ---- Blatt: jedes Thema hat einen freien Platz, gemessen vom Thema darüber ---- */
   let sheet = [], where = new Map();
   const free = () => root.z ||= [];
   const tint = (n, i) => COLORS[n.k ?? -1] || (i < 0 ? '#f2c14e' : color(i));
+  const sideOf = (n, a) => Math.sign(Math.abs(n.x) > 2 ? n.x : a.x) || 1; // die Punkte zeigen vom Bereich weg
   function build() {
     sheet = []; where = new Map();
     const put = o => { sheet.push(o); where.set(o.n, o); o.cd?.rows.forEach(r => where.set(r.n, { kind: 'row', n: r.n, card: o, r })); return o; };
-    const mid = put({ kind: 'mid', n: root, x: root.x || 0, y: root.y || 0, c: '#8d3190' });
-    root.c.forEach((a, i) => { const c = tint(a, i), o = put({ kind: 'area', n: a, x: mid.x + a.x, y: mid.y + a.y, c }); a.c.forEach(n => put({ kind: 'card', n, up: a, x: o.x + n.x, y: o.y + n.y, c: COLORS[n.k ?? -1] || c, cd: cardOf(n, 1) })); });
-    for (const n of root.z || []) put({ kind: 'free', n, x: n.x, y: n.y, c: tint(n, -1), cd: n.c.length ? cardOf(n, n.f / TF) : null });
+    const mid = put({ kind: 'mid', n: root, x: root.x || 0, y: root.y || 0, c: '#8d3190', d: disc(root.t, RM, 17, 7) });
+    root.c.forEach((a, i) => { const c = tint(a, i), o = put({ kind: 'area', n: a, x: mid.x + a.x, y: mid.y + a.y, c, d: disc(a.t, RA, 14, 6) }); a.c.forEach(n => put({ kind: 'card', n, up: a, x: o.x + n.x, y: o.y + n.y, c: COLORS[n.k ?? -1] || c, cd: cardOf(n, 1, sideOf(n, a)) })); });
+    for (const n of root.z || []) put({ kind: 'free', n, x: n.x, y: n.y, c: tint(n, -1), cd: cardOf(n, n.f / TF) });
   }
-  // Blasen haben Mindestgrößen auf dem Bildschirm, damit der Überblick lesbar bleibt
-  const pillF = o => o.kind === 'mid' ? clamp(13 / cam.k, 30, 80) : o.kind === 'area' ? clamp(12.5 / cam.k, 26, 58) : o.n.f;
+  // Von Weitem werden die Kreise größer, damit der Überblick lesbar bleibt. Dann sind die Punkte ausgeblendet
+  const swell = o => o.kind === 'free' ? 1 : 1 + ({ mid: .5, area: .68, card: .5 })[o.kind] * clamp((.92 - cam.k) / .5, 0, 1);
+  function circ(o) { const d = o.cd || o.d, m = swell(o); return { x: o.x, y: o.y, R: d.R * m, f: d.f * m, ls: d.ls }; }
+  const round_ = o => { const c = circ(o); return { l: c.x - c.R, t: c.y - c.R, w: 2 * c.R, h: 2 * c.R }; };
   function box(o) {
-    if (o.kind === 'row') { const b = box(o.card), r = o.r; return { l: b.l + r.x - r.f * .4, t: b.t + r.y, w: b.w - r.x - r.f * .4, h: r.h }; }
-    if (o.cd) return { l: o.x - o.cd.w / 2, t: o.y, w: o.cd.w, h: o.cd.h };
-    const f = pillF(o), ls = wrap(o.n.t, o.kind === 'free' ? 15 : 9), w = Math.max(...ls.map(tw)) * f + f * 1.6, h = (ls.length * 1.15 + .85) * f, lift = o.kind === 'area' ? Math.max(0, h / 2 - 25) : 0;
-    return { l: o.x - w / 2, t: o.y - h / 2 - lift, w, h, f, ls };
+    if (o.kind === 'row') { const r = o.r, x = o.card.x + r.x, m = r.f * .7; return { l: r.x > 0 ? x - m : x + m - r.w, t: o.card.y + r.y, w: r.w, h: r.h }; }
+    if (!o.cd) return round_(o);
+    return { l: o.x + o.cd.l, t: o.y + o.cd.t, w: o.cd.w, h: o.cd.h };
   }
+  const fontOf = o => o.kind === 'row' ? o.r.f : circ(o).f;
 
-  // Themen ohne Platz bekommen einen. all: alles neu ordnen
-  function place(anew) {
-    if (anew) for (const a of root.c) { delete a.x; delete a.y; for (const n of a.c) { delete n.x; delete n.y; } }
-    const fine = n => Number.isFinite(n.x) && Number.isFinite(n.y), first = !root.c.some(fine);
-    const inner = a => {
-      const cols = a.c.length > 6 ? 3 : a.c.length > 1 ? 2 : 1, step = CW + 8, low = Array(cols).fill(34);
-      const slot = x => clamp(Math.round(x / step + (cols - 1) / 2), 0, cols - 1);
-      for (const n of a.c) if (fine(n)) { const i = slot(n.x); low[i] = Math.max(low[i], n.y + cardOf(n, 1).h + 8); }
-      for (const n of a.c) if (!fine(n)) { const i = low.indexOf(Math.min(...low)); n.x = (i - (cols - 1) / 2) * step; n.y = low[i]; low[i] += cardOf(n, 1).h + 8; }
-      return { w: Math.max(200, cols * step), h: Math.max(...low) };
-    };
-    const size = root.c.map(inner);
-    if (first && root.c.length) {
-      const n = root.c.length, cols = n < 5 ? Math.min(n, 2) : 3, cw = Math.max(...size.map(s => s.w)) + 44, cells = [];
-      const rows = n < 5 ? Math.ceil(n / 2) : Math.ceil((n + 1) / 3), midRow = Math.floor((rows - 1) / 2);
-      for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) if (n < 5 || r !== midRow || c !== 1) cells.push([r, c]);
-      let y = 0, mx = 0, my = 0; const pos = [];
-      for (let r = 0; r < rows; r++) {
-        const at = cells.map((c, i) => [c, i]).filter(([c, i]) => c[0] === r && i < n), tall = Math.max(150, ...at.map(([, i]) => size[i].h)), last = at.length;
-        at.forEach(([c, i], j) => { pos[i] = [((n < 5 || r !== midRow ? j - (last - 1) / 2 : c[1] - 1)) * cw, y]; });
-        if (n >= 5 && r === midRow) my = y + tall / 2 - 20;
-        y += tall + 74;
-        if (n < 5 && r === 0) { my = y - 4; y += 92; }
+  // Platzbedarf rund um die Mitte, mit Luft für größere Kreise im Überblick
+  const room = (n, side) => { const c = cardOf(n, 1, side), m = c.R * 1.5, l = Math.min(c.l, -m), t = Math.min(c.t, -m); return { l, t, r: Math.max(c.l + c.w, m), b: Math.max(c.t + c.h, m) }; };
+  const ball = R => ({ l: -R, t: -R, r: R, b: R });
+  const lapX = (a, b, m) => Math.min(a.x + a.e.r - b.x - b.e.l, b.x + b.e.r - a.x - a.e.l) + m, lapY = (a, b, m) => Math.min(a.y + a.e.b - b.y - b.e.t, b.y + b.e.b - a.y - a.e.t) + m;
+  // Alles neu ordnen: Bereiche rund um die Mitte, Themen nach außen aufgefächert, dann auseinanderschieben, bis nichts mehr überlappt
+  function ringed() {
+    const N = root.c.length, busy = Math.max(0, N - 5) * 38 + Math.max(0, root.c.reduce((q, a) => q + a.c.length, 0) / (N || 1) - 3) * 16, items = [{ x: 0, y: 0, e: ball(RM * 1.4), fix: 1 }];
+    root.c.forEach((a, i) => {
+      const w = -Math.PI / 2 + (N === 2 ? .5 : 0) + i * 2 * Math.PI / N, A = { n: a, x: Math.cos(w) * (175 + busy), y: Math.sin(w) * (205 + busy), e: ball(disc(a.t, RA, 14, 6).R * 1.5), far: 172 + busy }, m = a.c.length;
+      items.push(A);
+      a.c.forEach((n, j) => {
+        const v = w + (m > 1 ? (j / (m - 1) - .5) * Math.min(N > 5 ? 3 : 3.8, 1.15 * (m - 1)) : 0), side = Math.sign(+Math.cos(v).toFixed(3)) || (j % 2 ? -1 : 1), d = 112 + Math.floor(j / 8) * 60;
+        items.push({ n, up: A, side, x: A.x + Math.cos(v) * d, y: A.y + Math.sin(v) * d, e: room(n, side), far: 104 });
+      });
+    });
+    for (let t = 0; t < 420; t++) {
+      const pull = t < 330 ? .07 : 0;
+      for (const o of items) if (!o.fix && pull) { const u = o.up || items[0], dx = o.x - u.x, dy = o.y - u.y, d = Math.hypot(dx, dy) || 1, m = (d - o.far) / d * pull; o.x -= dx * m; o.y -= dy * m; }
+      for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) {
+        const a = items[i], b = items[j], px = lapX(a, b, 9); if (px <= 0) continue; const py = lapY(a, b, 9); if (py <= 0) continue;
+        const wa = a.fix ? 0 : b.fix ? 1 : .5, k = px < py ? 'x' : 'y', v = Math.min(px, py) * (Math.sign(b[k] - a[k]) || 1);
+        a[k] -= v * wa; b[k] += v * (1 - wa);
       }
-      root.c.forEach((a, i) => { a.x = pos[i][0] - mx; a.y = pos[i][1] - my; });
-    } else for (const a of root.c) if (!fine(a)) { a.x = 0; a.y = Math.max(150, ...root.c.filter(fine).map(b => b.y + Math.max(40, ...b.c.map(n => n.y + cardOf(n, 1).h)) + 70)); }
+      for (const o of items) if (o.up && (o.x - o.up.x) * o.side < 5) o.x = o.up.x + 5 * o.side;
+    }
+    // Wer dabei zu weit weggeschoben wurde, sucht sich näher am Bereich einen freien Platz
+    for (const o of items) if (o.up && (Math.hypot(o.x - o.up.x, o.y - o.up.y) > 165 || items.some(q => q !== o && lapX(q, o, 0) > 1 && lapY(q, o, 0) > 1))) {
+      const n = {}; seekSpot(n, o.up.x, o.up.y, Math.atan2(o.y - o.up.y, o.x - o.up.x), 96, x => room(o.n, Math.sign(Math.abs(x) > 2 ? x : o.up.x) || 1), items.filter(q => q !== o));
+      if (Math.hypot(n.x, n.y) < Math.hypot(o.x - o.up.x, o.y - o.up.y) || items.some(q => q !== o && lapX(q, o, 0) > 1 && lapY(q, o, 0) > 1)) { o.x = o.up.x + n.x; o.y = o.up.y + n.y; const v = Math.abs(n.x) > 2 ? n.x : o.up.x; o.e = room(o.n, Math.sign(v) || 1); }
+    }
+    // Freie Blasen bleiben, wo sie sind, außer sie lägen jetzt auf etwas anderem
+    for (const n of root.z || []) {
+      const c = cardOf(n, n.f / TF), e = { l: c.l, t: c.t, r: c.l + c.w, b: c.t + c.h }, me = { x: n.x, y: n.y, e };
+      if (!items.some(t => lapX(t, me, 5) > 0 && lapY(t, me, 5) > 0)) { items.push(me); continue; }
+      const q = {}, o = seekSpot(q, n.x, n.y, Math.atan2(n.y, n.x), 13, () => e, items); n.x = o.x; n.y = o.y; items.push(o);
+    }
+    for (const o of items) if (o.n) { o.n.x = +(o.x - (o.up?.x || 0)).toFixed(1); o.n.y = +(o.y - (o.up?.y || 0)).toFixed(1); }
+  }
+  // Nächster freier Platz um einen Punkt, zuerst in Richtung dir
+  function seekSpot(n, cx, cy, dir, from, size, taken) {
+    for (let d = from; d < from + 900; d += 13) for (let i = 0; i < 36; i++) {
+      const w = dir + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * Math.PI / 18, x = Math.cos(w) * d, y = Math.sin(w) * d, o = { x: cx + x, y: cy + y, e: size(x) };
+      if (taken.some(t => lapX(t, o, 5) > 0 && lapY(t, o, 5) > 0)) continue;
+      n.x = +x.toFixed(1); n.y = +y.toFixed(1); return o;
+    }
+    n.x = Math.cos(dir) * from; n.y = Math.sin(dir) * from;
+    return { x: cx + n.x, y: cy + n.y, e: size(n.x) };
+  }
+  // Themen ohne Platz bekommen einen freien in der Nähe. anew: alles neu ordnen
+  function place(anew) {
+    const fine = n => Number.isFinite(n.x) && Number.isFinite(n.y);
+    if (!(root.v >= 3)) { root.v = 3; anew = true; } // Kreise brauchen andere Plätze als früher
+    if (anew || !root.c.some(fine)) ringed();
+    else {
+      const taken = [{ x: 0, y: 0, e: ball(RM * 1.4) }], add = (x, y, e) => taken.push({ x, y, e });
+      for (const a of root.c) if (fine(a)) { add(a.x, a.y, ball(RA * 1.5)); for (const n of a.c) if (fine(n)) add(a.x + n.x, a.y + n.y, room(n, sideOf(n, a))); }
+      const find = (n, cx, cy, dir, from, size) => taken.push(seekSpot(n, cx, cy, dir, from, size, taken));
+      root.c.forEach((a, i) => { if (!fine(a)) find(a, 0, 0, -Math.PI / 2 + i * 2.4, 172, () => ball(RA * 1.5)); });
+      for (const a of root.c) for (const n of a.c) if (!fine(n)) find(n, a.x, a.y, Math.atan2(a.y, a.x), 104, x => room(n, sideOf({ x }, a)));
+    }
     build();
   }
-  // Wird ein Zettel länger, rücken die darunter nach
-  function grow(n, before) {
-    const o = where.get(n), up = o?.up;
-    if (!up) return;
-    const d = cardOf(n, 1).h - before;
-    if (d) for (const x of up.c) if (x !== n && Math.abs(x.x - n.x) < CW && x.y >= n.y + before - 4) x.y += d;
+  // Braucht ein Thema mehr Platz, rücken die Nachbarn nach, die es sonst überdecken würde
+  const spanOf = n => { const o = where.get(n); return o?.kind === 'card' ? { x: o.x, y: o.y, e: room(n, o.cd.side) } : null; };
+  function grow(n, was, depth = 0) {
+    build();
+    const now = spanOf(n);
+    if (!was || !now || depth > 5) return;
+    const hits = (a, b) => lapX(a, b, 0) > 0 && lapY(a, b, 0) > 0;
+    for (const o of sheet.filter(o => o.kind === 'card' && o.n !== n)) {
+      const b = spanOf(o.n);
+      if (hits(was, b) || !hits(now, b)) continue;
+      o.n.y += lapY(now, b, 6) * (b.y >= now.y ? 1 : -1);
+      grow(o.n, b, depth + 1);
+    }
+  }
+
+  function joint(o, a, b) {
+    const key = [a.x, a.y, a.R, b.x, b.y, b.R].join();
+    if (o.nk !== key) { o.nk = key; const d = neck(a.x, a.y, a.R, b.x, b.y, b.R); o.np = d ? new Path2D(d) : null; }
+    return o.np;
+  }
+  // Weiche Verbindung zwischen zwei Kreisen, wie ineinanderlaufende Tropfen
+  function neck(ax, ay, ar, bx, by, br) {
+    const d = Math.hypot(bx - ax, by - ay), gap = d - ar - br;
+    if (gap < 1) return '';
+    const ux = (bx - ax) / d, uy = (by - ay) / d, half = Math.min(ar, br) * .2, F = v => v.toFixed(2), P = (l, q) => F(ax + ux * l - uy * q) + ' ' + F(ay + uy * l + ux * q), W = .82;
+    const end = (r, g) => { const h = (r * Math.sin(W) - half) / Math.cos(W) * .72; return { l: r * Math.cos(W), q: r * Math.sin(W), cl: r * Math.cos(W) + h * Math.sin(W), cq: r * Math.sin(W) - h * Math.cos(W), m: r + g }; };
+    const a = end(ar, Math.min(ar * .85, gap * .5)), b = end(br, Math.min(br * .85, gap * .5)), side = (s, back) => {
+      const p = [[a.l, a.q], [a.cl, a.cq], [a.m - (a.m - a.l) * .45, half], [a.m, half], [d - b.m, half], [d - b.m + (b.m - b.l) * .45, half], [d - b.cl, b.cq], [d - b.l, b.q]].map(([l, q]) => P(l, q * s));
+      if (back) p.reverse();
+      return `${back ? 'L' : 'M'}${p[0]}C${p[1]} ${p[2]} ${p[3]}L${p[4]}C${p[5]} ${p[6]} ${p[7]}`;
+    };
+    return side(1) + side(-1, true) + 'Z';
   }
 
   /* ---- Zeichnen ---- */
@@ -199,7 +284,7 @@
   const mix = (a, b, p) => { const k = a + b + p; if (!mixed.has(k)) { const v = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), x = v(a), y = v(b); mixed.set(k, '#' + x.map((q, i) => Math.round(q * p + y[i] * (1 - p)).toString(16).padStart(2, '0')).join('')); } return mixed.get(k); };
   const seen = f => clamp((f * cam.k - 5) / 3, 0, 1); // wie gut diese Schrift gerade lesbar ist
   const round = (l, t, w, h, r) => { g.beginPath(); g.roundRect(l, t, w, h, r); };
-  const words = (ls, x, y, f, c, align, b = 600) => { g.fillStyle = c; g.font = `${b} ${f}px ${FONT}`; g.textAlign = align; g.textBaseline = 'middle'; ls.forEach((s, i) => g.fillText(s, x, y + i * f * 1.18)); };
+  const words = (ls, x, y, f, c, align, b = 600, lh = 1.2) => { g.fillStyle = c; g.font = `${b} ${f}px ${FONT}`; g.textAlign = align; g.textBaseline = 'middle'; ls.forEach((s, i) => g.fillText(s, x, y + i * f * lh)); };
   function trace(s) { const p = s.p; g.beginPath(); g.moveTo(p[0], p[1]); for (let i = 2; i < p.length - 2; i += 2) g.quadraticCurveTo(p[i], p[i + 1], (p[i] + p[i + 2]) / 2, (p[i + 1] + p[i + 3]) / 2); g.lineTo(p.at(-2) + .001, p.at(-1)); g.strokeStyle = INK[s.c] || (dark ? '#f6f3f9' : '#33244f'); g.lineWidth = s.w; g.stroke(); }
   function hook(x, y, f) { g.strokeStyle = dark ? '#7ed492' : '#2f7d4f'; g.lineWidth = f * .17; g.beginPath(); g.moveTo(x - f * .38, y); g.lineTo(x - f * .08, y + f * .3); g.lineTo(x + f * .5, y - f * .38); g.stroke(); }
 
@@ -222,48 +307,60 @@
     for (let x = ((cam.x % s) + s) % s; x < W; x += s) for (let y = ((cam.y % s) + s) % s; y < H; y += s) g.rect(x - .8, y - .8, 1.6, 1.6);
     g.fill();
     g.translate(cam.x, cam.y); g.scale(k, k);
-    const X0 = -cam.x / k, Y0 = -cam.y / k, X1 = X0 + W / k, Y1 = Y0 + H / k, mid = sheet[0];
-    g.lineWidth = clamp(2.2 / k, 2.5, 7);
-    for (const o of sheet) if (o.kind === 'area') { g.strokeStyle = o.c; g.beginPath(); g.moveTo(mid.x, mid.y); g.quadraticCurveTo(mid.x + (o.x - mid.x) * .12, o.y - (o.y - mid.y) * .22, o.x, o.y); g.stroke(); }
-    for (const o of sheet) if (o.cd) {
-      const b = box(o), cd = o.cd, u = cd.s;
-      if (b.l > X1 || b.l + b.w < X0 || b.t > Y1 || b.t + b.h < Y0) continue;
-      round(b.l, b.t + 2 * u, b.w, b.h, 9 * u); g.fillStyle = dark ? '#00000066' : '#1c102e1c'; g.fill();
-      round(b.l, b.t, b.w, b.h, 9 * u); g.fillStyle = mix(o.c, dark ? '#17151b' : '#ffffff', dark ? .24 : .3); g.fill();
-      const ta = seen(cd.f);
-      if (ta) { g.globalAlpha = ta; words(cd.ls, b.l + PAD * u, b.t + PAD * u + cd.f * .55, cd.f, ink, 'left'); g.globalAlpha = 1; if (o.n.d) hook(b.l + b.w - 11 * u, b.t + 14 * u, cd.f); }
-      for (const r of cd.rows) {
-        const y = b.t + r.y, x = b.l + r.x, a = seen(r.f);
-        if (y > Y1) break; if (y + r.h < Y0) continue;
-        // Von Weitem nur Striche, von Nahem der Text
-        if (a < .3) { g.globalAlpha = (1 - a / .3) * (dark ? .3 : .22); g.fillStyle = ink; g.fillRect(x, y + r.h / 2 - r.f * .16, Math.min(b.w - r.x - PAD * u, tw(r.ls[0]) * r.f), r.f * .32); g.globalAlpha = 1; }
-        if (!a) continue;
-        const my = y + r.f * .95, dot = r.f * .36; g.globalAlpha = clamp((a - .3) / .7, 0, 1);
-        g.beginPath(); g.arc(x + dot, my, r.n.c.length ? dot * .6 : dot, 0, 7);
-        if (r.n.c.length) { g.fillStyle = mix(o.c, ink, .7); g.fill(); } else { g.lineWidth = r.f * .1; g.strokeStyle = mute; g.stroke(); if (r.n.d) hook(x + dot, my, r.f * .75); }
-        words(r.ls, x + r.f * 1.25, my, r.f, r.n.d ? mute : ink, 'left', r.d ? 500 : 600); g.globalAlpha = 1;
-      }
+    const X0 = -cam.x / k, Y0 = -cam.y / k, X1 = X0 + W / k, Y1 = Y0 + H / k, mid = sheet[0], paper = dark ? '#17151b' : '#ffffff';
+    const out = (l, t, r, b) => l > X1 || r < X0 || t > Y1 || b < Y0, dot = (x, y, r, c) => { g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = c; g.fill(); };
+    // Außen eine helle Haut, die ineinanderfließt, innen der kräftige Kern
+    const core = o => o.kind === 'mid' || o.kind === 'area' ? o.c : mix(o.c, paper, dark ? .5 : .66), skin = o => mix(o.kind === 'mid' ? '#8d3190' : o.c, paper, o.kind === 'mid' ? (dark ? .62 : .5) : o.kind === 'area' ? (dark ? .5 : .58) : dark ? .3 : .36);
+    for (const o of sheet) if (o.kind === 'area' || o.kind === 'card') {
+      const u = o.kind === 'area' ? mid : where.get(o.up), a = circ(u), b = circ(o);
+      if (out(Math.min(a.x, b.x) - a.R, Math.min(a.y, b.y) - a.R, Math.max(a.x, b.x) + a.R, Math.max(a.y, b.y) + a.R)) continue;
+      const d = joint(o, a, b), n = Math.hypot(b.x - a.x, b.y - a.y) || 1, ux = (b.x - a.x) / n, uy = (b.y - a.y) / n;
+      if (!d) continue;
+      const l = g.createLinearGradient(a.x + ux * a.R, a.y + uy * a.R, b.x - ux * b.R, b.y - uy * b.R); l.addColorStop(0, skin(u)); l.addColorStop(1, skin(o)); g.fillStyle = l;
+      g.fill(d);
     }
-    for (const o of sheet) if (!o.cd) {
-      const b = box(o);
-      if (b.l > X1 || b.l + b.w < X0 || b.t > Y1 || b.t + b.h < Y0 || b.f * k < 1.5) continue;
-      const r = Math.min(b.h / 2, b.f * 1.05);
-      round(b.l, b.t + b.f * .1, b.w, b.h, r); g.fillStyle = dark ? '#00000066' : '#1c102e1c'; g.fill();
-      if (o.kind === 'mid') { const l = g.createLinearGradient(0, b.t, 0, b.t + b.h); l.addColorStop(0, '#ab3a83'); l.addColorStop(.5, '#6a288c'); l.addColorStop(1, '#2a0d3d'); g.fillStyle = l; } else g.fillStyle = o.kind === 'area' ? o.c : mix(o.c, dark ? '#17151b' : '#ffffff', dark ? .34 : .5);
-      round(b.l, b.t, b.w, b.h, r); g.fill();
-      if (b.f * k > 4) words(b.ls, b.l + b.w / 2, b.t + b.h / 2 - (b.ls.length - 1) * b.f * .59, b.f, o.kind === 'mid' ? '#fff' : o.kind === 'area' ? '#17131c' : ink, 'center');
-      if (o.n.d) hook(b.l + b.w - b.f * .2, b.t + b.f * .1, b.f);
+    // Punkte: feine Linien, kleine Kugeln, daneben der Text. Sie erscheinen erst beim Hineinzoomen
+    for (const o of sheet) if (o.cd?.rows.length) {
+      const cd = o.cd, near = clamp((k * cd.s - .58) / .28, 0, 1), b = box(o), c = mix(o.c, ink, dark ? .8 : .62);
+      if (!near || out(b.l, b.t, b.l + b.w, b.t + b.h)) continue;
+      g.globalAlpha = near * .6; g.strokeStyle = c; g.lineWidth = .55 * cd.s; g.beginPath();
+      for (const r of cd.rows) { const p = r.from; g.moveTo(o.x + (p ? p.x : 0), o.y + (p ? p.my : 0)); g.lineTo(o.x + r.x, o.y + r.my); }
+      g.stroke();
+      g.globalAlpha = near; g.fillStyle = c; g.beginPath();
+      for (const r of cd.rows) if (!r.n.d) { const q = r.f * (r.d ? .26 : .34); g.moveTo(o.x + r.x + q, o.y + r.my); g.arc(o.x + r.x, o.y + r.my, q, 0, 7); }
+      g.fill();
+      for (const r of cd.rows) {
+        const x = o.x + r.x, y = o.y + r.my, a = clamp((seen(r.f) - .2) / .8, 0, 1);
+        if (o.y + r.y > Y1) break; if (o.y + r.y + r.h < Y0) continue;
+        if (r.n.d && !a) { g.globalAlpha = near; dot(x, y, r.f * .3, mute); }
+        if (!a) continue;
+        g.globalAlpha = a;
+        if (r.n.d) { dot(x, y, r.f * .5, bg); hook(x, y, r.f * .8); }
+        words(r.ls, x + r.f * .8 * cd.side, y, r.f, r.n.d ? mute : ink, cd.side > 0 ? 'left' : 'right', r.d ? 500 : 600);
+      }
+      g.globalAlpha = 1;
+    }
+    for (const o of sheet) {
+      const c = circ(o);
+      if (out(c.x - c.R, c.y - c.R, c.x + c.R, c.y + c.R)) continue;
+      dot(c.x, c.y, c.R, skin(o));
+      let fill = core(o);
+      if (o.kind === 'mid') { fill = g.createLinearGradient(0, c.y - c.R, 0, c.y + c.R); fill.addColorStop(0, '#ab3a83'); fill.addColorStop(.5, '#6a288c'); fill.addColorStop(1, '#2a0d3d'); }
+      dot(c.x, c.y, c.R * .86, fill);
+      const a = clamp((c.f * k - 3) / 2.5, 0, 1);
+      if (a) { g.globalAlpha = a; words(c.ls, c.x, c.y - (c.ls.length - 1) * c.f * .56, c.f, o.kind === 'mid' ? '#fff' : o.kind === 'area' ? '#17131c' : ink, 'center', 600, 1.12); g.globalAlpha = 1; }
+      if (o.n.d) { dot(c.x + c.R * .7, c.y - c.R * .7, c.R * .24, bg); hook(c.x + c.R * .7, c.y - c.R * .7, c.R * .3); }
     }
     for (const o of sheet) if (o.n.s) { if (o.kind !== 'mid') g.translate(o.x, o.y); o.n.s.forEach(trace); if (o.kind !== 'mid') g.translate(-o.x, -o.y); }
     if (line) trace(line);
-    const ring = (b, c) => { const m = 3.5 / k; round(b.l - m, b.t - m, b.w + 2 * m, b.h + 2 * m, Math.min(b.h / 2 + m, 12 / k)); g.strokeStyle = c; g.lineWidth = 2.5 / k; g.stroke(); };
+    const ring = (o, c) => { const m = 3.5 / k; if (o.kind !== 'row') { const q = circ(o); g.beginPath(); g.arc(q.x, q.y, q.R + m, 0, 7); g.strokeStyle = c; g.lineWidth = 2.5 / k; return g.stroke(); } const b = box(o); round(b.l - m, b.t - m, b.w + 2 * m, b.h + 2 * m, Math.min(b.h / 2 + m, 12 / k)); g.strokeStyle = c; g.lineWidth = 2.5 / k; g.stroke(); };
     const so = sel && where.get(sel);
-    if (so) ring(box(so), ink);
-    if (edit?.at) { const f = edit.at.f; round(edit.at.x - f * 4, edit.at.y - f, f * 8, f * 2, f); g.setLineDash([f * .4, f * .4]); g.strokeStyle = mute; g.lineWidth = f * .1; g.stroke(); g.setLineDash([]); }
+    if (so) ring(so, ink);
+    if (edit?.at) { const f = edit.at.f; g.beginPath(); g.arc(edit.at.x, edit.at.y, f * RT / TF, 0, 7); g.setLineDash([f * .4, f * .4]); g.strokeStyle = mute; g.lineWidth = f * .1; g.stroke(); g.setLineDash([]); }
     if (drag?.to && !drag.to.same) {
       const { o, y } = drag.to;
-      ring(box(o), '#ff6a2b');
-      if (y != null) { const b = box(o); g.beginPath(); g.moveTo(b.l + PAD, y); g.lineTo(b.l + b.w - PAD, y); g.lineWidth = 3 / k; g.stroke(); }
+      ring(o, '#ff6a2b');
+      if (y != null) { const b = box(o), m = o.cd.R * .7; g.strokeStyle = '#ff6a2b'; g.beginPath(); g.moveTo(o.cd.side > 0 ? o.x + m : b.l, y); g.lineTo(o.cd.side > 0 ? b.l + b.w : o.x - m, y); g.lineWidth = 3 / k; g.stroke(); }
     }
     if (drag?.row) { const f = 14 / k, t = [drag.n.t.length > 26 ? drag.n.t.slice(0, 25) + '…' : drag.n.t], w = tw(t[0]) * f + f * 1.6, y = drag.y - 46 / k; round(drag.x - w / 2, y - f, w, f * 2, f); g.fillStyle = dark ? '#f6f3f9' : '#33244f'; g.fill(); words(t, drag.x, y, f, dark ? '#17131c' : '#fff', 'center'); }
   }
@@ -285,36 +382,36 @@
     };
     step(t0);
   }
-  const span = l => { const b = l.map(box); return { l: Math.min(...b.map(x => x.l)), t: Math.min(...b.map(x => x.t)), r: Math.max(...b.map(x => x.l + x.w)), b: Math.max(...b.map(x => x.t + x.h)) }; };
-  function frame(l, max) {
+  const span = (l, f = box) => { const b = l.map(f); return { l: Math.min(...b.map(x => x.l)), t: Math.min(...b.map(x => x.t)), r: Math.max(...b.map(x => x.l + x.w)), b: Math.max(...b.map(x => x.t + x.h)) }; };
+  function frame(l, max, f) {
     let c = cam, k = cam.k;
-    for (let i = 0; i < 3; i++) { cam = { ...cam, k }; const s = span(l); k = clamp(Math.min((W - 28) / (s.r - s.l), (H - 28) / (s.b - s.t)), KMIN, max); c = { k, x: W / 2 - (s.l + s.r) / 2 * k, y: H / 2 - (s.t + s.b) / 2 * k }; }
+    for (let i = 0; i < 3; i++) { cam = { ...cam, k }; const s = span(l, f); k = clamp(Math.min((W - 28) / (s.r - s.l), (H - 28) / (s.b - s.t)), KMIN, max); c = { k, x: W / 2 - (s.l + s.r) / 2 * k, y: H / 2 - (s.t + s.b) / 2 * k }; }
     return c;
   }
   const keep = f => { const c = cam, r = f(); cam = c; return r; }; // rechnen, ohne den Blick zu verändern
-  const fit = () => keep(() => frame(sheet, 1.4));
+  const fit = () => keep(() => frame(sheet, 1.8, round_));
   const high = () => edit && visualViewport ? clamp(visualViewport.height - area.getBoundingClientRect().top + visualViewport.offsetTop, 120, H) : H;
-  // Hinein: Bereich mit allen Zetteln, Zettel in voller Breite, Punkt gut lesbar
+  // Hinein: Bereich mit allen Themen, Thema in voller Breite, Punkt gut lesbar
   function into(n) {
     const o = where.get(n);
     if (!o || o.kind === 'mid') return fit();
     if (o.kind === 'area') return keep(() => frame([o, ...sheet.filter(x => x.up === n)], 2.6));
     if (o.kind === 'row') return aim(n, true);
-    return keep(() => { const b = box(o), k = clamp((W - 32) / b.w, KMIN, o.cd ? 34 / o.cd.f : 22 / b.f); return { k, x: W / 2 - (b.l + b.w / 2) * k, y: b.h * k > H - 28 ? 14 - b.t * k : H / 2 - (b.t + b.h / 2) * k }; });
+    return keep(() => { const b = box(o), k = clamp((W - 32) / b.w, KMIN, 34 / o.cd.f); return { k, x: W / 2 - (b.l + b.w / 2) * k, y: b.h * k > H - 28 ? 14 - b.t * k : H / 2 - (b.t + b.h / 2) * k }; });
   }
   // Ein Thema lesbar ins Bild holen, sonst nichts bewegen
   function aim(n, close) {
     const o = where.get(n);
     if (!o) return cam;
     return keep(() => {
-      const f = o.kind === 'row' ? o.r.f : o.cd ? o.cd.f : pillF(o), k = clamp(cam.k, (close ? 16 : 12) / f, Math.max(12, 34) / f), V = high();
+      const f = fontOf(o), k = clamp(cam.k, (close ? 16 : 12) / f, Math.max(12, 34) / f), V = high();
       const b = (cam = { ...cam, k }, box(o)), wideB = o.kind === 'row' && box(o.card).w * k <= W - 16 ? box(o.card) : b, x = (b.l + b.w / 2) * k, y = (b.t + b.h / 2) * k;
       return { k, x: wideB.w * k <= W - 16 ? W / 2 - (wideB.l + wideB.w / 2) * k : 14 - wideB.l * k, y: V * .45 - y };
     });
   }
-  const inside = n => { const o = where.get(n); if (!o) return true; const b = box(o), f = o.kind === 'row' ? o.r.f : o.cd ? o.cd.f : b.f, l = b.l * cam.k + cam.x, t = b.t * cam.k + cam.y; return f * cam.k > 9 && l > -2 && t > -2 && l + Math.min(b.w, f * 6) * cam.k < W + 2 && t + Math.min(b.h, f * 2) * cam.k < high() + 2; };
+  const inside = n => { const o = where.get(n); if (!o) return true; const b = o.kind === 'row' ? box(o) : round_(o), f = fontOf(o), l = b.l * cam.k + cam.x, t = b.t * cam.k + cam.y; return f * cam.k > 9 && l > -2 && t > -2 && l + Math.min(b.w, f * 6) * cam.k < W + 2 && t + Math.min(b.h, f * 2) * cam.k < high() + 2; };
   const reveal = n => { if (!inside(n)) fly(aim(n), 300); };
-  const hold = () => { const s = keep(() => span(sheet)), x = cam.x, y = cam.y; cam.x = clamp(x, 70 - s.r * cam.k, W - 70 - s.l * cam.k); cam.y = clamp(y, 70 - s.b * cam.k, H - 70 - s.t * cam.k); };
+  const hold = () => { const s = span(sheet), x = cam.x, y = cam.y; cam.x = clamp(x, 70 - s.r * cam.k, W - 70 - s.l * cam.k); cam.y = clamp(y, 70 - s.b * cam.k, H - 70 - s.t * cam.k); };
   const zoom = (k, x, y) => { k = clamp(k, KMIN, KMAX); cam.x = x - (x - cam.x) * k / cam.k; cam.y = y - (y - cam.y) * k / cam.k; cam.k = k; };
 
   /* ---- Leisten ---- */
@@ -357,7 +454,7 @@
     document.documentElement.classList.add('voll');
     for (const x of document.body.children) if (x !== all && !x.classList.contains('toast') && x.tagName !== 'SCRIPT') x.inert = true;
     // Der Stand vor dem ersten Schmierblatt bleibt als Sicherung liegen
-    if (!root.v) { try { const old = localStorage.getItem(KEY); if (old && !localStorage.getItem(KEY + '-alt')) localStorage.setItem(KEY + '-alt', old); root.v = 2; } catch { /* egal */ } }
+    if (!(root.v >= 3)) { const q = KEY + (root.v ? '-alt2' : '-alt'); try { const old = localStorage.getItem(KEY); if (old && !localStorage.getItem(q)) localStorage.setItem(q, old); } catch { /* egal */ } }
     theme();
     place(); bars();
     W = area.clientWidth; H = area.clientHeight;
@@ -406,7 +503,7 @@
     if (!v) return quit();
     if (kind !== 'ren' && count(root) >= MAX) return toast(`Mehr als ${MAX} Einträge gehen nicht`);
     note(snap());
-    const o = n && where.get(n), card = o?.kind === 'row' ? o.card.n : n, before = card && where.get(card)?.cd?.h;
+    const o = n && where.get(n), card = o?.kind === 'row' ? o.card.n : n, before = card && spanOf(card);
     let x = n;
     if (kind === 'ren') n.t = v;
     else if (kind === 'frei') free().push(x = { ...node(v), ...at });
@@ -414,7 +511,7 @@
     if (kind !== 'neu') { edit = null; field.blur(); }
     field.value = '';
     cards = new WeakMap();
-    if (before && where.get(card).up) grow(card, before);
+    if (before) grow(card, before);
     sel = x;
     done();
     reveal(x); // „Darunter“ bleibt offen für den nächsten Punkt
@@ -429,7 +526,7 @@
     else if (a === 'pen') { pen = !pen; rub = false; pickOut(null); }
     else if (a === 'rub') { rub = !rub; bars(); }
     else if (a === 'undo') { past.pop()?.(); bars(); }
-    else if (a === 'tidy') { const undo = note(snap()); place(true); done(); fly(fit()); toast('Zettel neu geordnet', undo); }
+    else if (a === 'tidy') { const undo = note(snap()); place(true); done(); fly(fit()); toast('Neu geordnet', undo); }
     else if (!n) return;
     else if (a === 'kid') { write('neu', n); reveal(n); }
     else if (a === 'ren') { write('ren', n); reveal(n); }
@@ -464,18 +561,18 @@
   const spread = () => { const [a, b] = [...fingers.values()]; return [Math.hypot(a[0] - b[0], a[1] - b[1]), (a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; };
   const within = (b, x, y, m = 0) => x >= b.l - m && x <= b.l + b.w + m && y >= b.t - m && y <= b.t + b.h + m;
   function hit(p, skip) {
-    const [x, y] = world(p), m = 6 / cam.k;
-    for (let i = sheet.length - 1; i >= 0; i--) { const o = sheet[i]; if (!o.cd && o.n !== skip && box(o).f * cam.k > 3 && within(box(o), x, y, m)) return o; }
+    const [x, y] = world(p), m = 5 / cam.k;
+    for (let i = sheet.length - 1; i >= 0; i--) { const o = sheet[i], c = circ(o); if (o.n !== skip && Math.hypot(x - c.x, y - c.y) < c.R + m) return o; }
     for (let i = sheet.length - 1; i >= 0; i--) {
-      const o = sheet[i], b = o.cd && box(o);
-      if (!b || o.n === skip || !within(b, x, y, m / 2)) continue;
-      const r = o.cd.rows.find(r => r.f * cam.k > 7.5 && y >= b.t + r.y && y < b.t + r.y + r.h);
-      return r ? where.get(r.n) : o;
+      const o = sheet[i];
+      if (!o.cd?.rows.length || o.n === skip || o.cd.s * cam.k < .75 || !within(box(o), x, y, m)) continue;
+      const r = o.cd.rows.find(r => within(box({ kind: 'row', r, card: o }), x, y, r.f * .4));
+      if (r) return r.f * cam.k > 7.5 ? where.get(r.n) : o;
     }
     return null;
   }
 
-  /* Ziehen: Zettel und Blasen wandern frei, Punkte lassen sich in andere Zettel legen oder herausnehmen */
+  /* Ziehen: Blasen wandern frei, Punkte lassen sich in andere Themen legen oder herausnehmen */
   function lift(o, p) {
     const [x, y] = world(p);
     drag = { n: o.n, kind: o.kind, row: o.kind === 'row', x, y, p, p0: p, undo: snap(), to: null };
@@ -487,19 +584,19 @@
     const { n, kind, x, y } = drag;
     if (kind === 'area') return null;
     for (const o of sheet) {
-      if (o.n === n || has(n, o.n) || o.cd || o.kind === 'free') continue;
-      if (within(box(o), x, y) && !(kind === 'card' && o.n.c.includes(n))) return { o };
+      if (o.n === n || has(n, o.n) || o.cd) continue;
+      if (Math.hypot(x - o.x, y - o.y) < circ(o).R && !(kind === 'card' && o.n.c.includes(n))) return { o };
     }
     if (kind === 'card') return null;
     for (let i = sheet.length - 1; i >= 0; i--) {
       const o = sheet[i], b = o.cd && box(o);
       if (!b || o.n === n || !within(b, x, y)) continue;
       // Rand eines Punkts sortiert daneben ein, die Mitte hängt darunter
-      const r = o.cd.rows.find(r => y >= b.t + r.y && y < b.t + r.y + r.h);
-      if (!r) return { o, into: o.n, at: o.n.c.length, y: b.t + o.cd.h - 5 * o.cd.s };
+      const r = Math.hypot(x - o.x, y - o.y) > o.cd.R && o.cd.rows.find(r => y >= o.y + r.y && y < o.y + r.y + r.h);
+      if (!r) return { o, into: o.n, at: o.n.c.length };
       if (has(n, r.n)) return { o, same: true };
-      const part = (y - b.t - r.y) / r.h, up = parentOf(r.n);
-      return part > .28 && part < .72 ? { o: where.get(r.n), into: r.n, at: r.n.c.length } : { o, into: up, at: up.c.indexOf(r.n) + (part > .5), y: b.t + (part > .5 ? r.end : r.y) };
+      const part = (y - o.y - r.y) / r.h, up = parentOf(r.n);
+      return part > .28 && part < .72 ? { o: where.get(r.n), into: r.n, at: r.n.c.length } : { o, into: up, at: up.c.indexOf(r.n) + (part > .5), y: o.y + (part > .5 ? r.end : r.y) };
     }
     return null;
   }
@@ -522,7 +619,7 @@
     if (to?.same || Math.hypot(p[0] - p0[0], p[1] - p0[1]) < 8) return undo();
     if (!to && !row) { note(undo); save(); bars(); return redraw(); }
     note(undo);
-    const l = listOf(n), old = l.indexOf(n), dest = to?.into || to?.o.n, wasUp = where.get(n), co = to?.into ? to.o.card || to.o : null, h0 = co?.cd.h;
+    const l = listOf(n), old = l.indexOf(n), dest = to?.into || to?.o.n, wasUp = where.get(n), co = to?.into ? to.o.card || to.o : null, h0 = co && spanOf(co.n);
     if (n.s) { free(); root.s = [...(root.s || []), ...n.s.map(s => ({ ...s, p: s.p.map((v, i) => v + (i % 2 ? wasUp.y : wasUp.x)) }))]; }
     for (const k of ['x', 'y', 'f', 's']) delete n[k];
     l.splice(old, 1);
@@ -530,14 +627,14 @@
     else if (to.at != null) { const at = to.at - (l === dest.c && old < to.at ? 1 : 0); dest.c.splice(at, 0, n); delete dest.d; }
     else { dest.c.push(n); delete dest.d; }
     cards = new WeakMap();
-    if (co?.up) grow(co.n, h0);
+    if (h0) grow(co.n, h0);
     sel = n;
     done(); reveal(n);
     const undoIt = past.at(-1);
     toast(to ? `Verschoben zu „${split(dest.t)[1].slice(0, 24)}“` : 'Als freie Blase abgelegt', () => { if (past.at(-1) === undoIt) past.pop(); undoIt(); });
   }
 
-  /* Zeichnen: Striche auf einem Zettel gehören zu ihm und wandern mit */
+  /* Zeichnen: Striche auf einem Thema gehören zu ihm und wandern mit */
   function wipe(p) {
     const [x, y] = world(p), R = 11 / cam.k;
     for (const o of sheet) {
@@ -617,10 +714,10 @@
     tap = twice ? { t: -1e9 } : { t: now, p, o };
     if (twice) { if (!o) return bubble(...p); pickOut(o.n); return fly(into(o.n)); }
     if (!o) return pickOut(null);
-    if (o.kind === 'row' && !o.n.c.length && o.r.f * cam.k > 10 && world(p)[0] < box(o).l + o.r.f * 1.7) { note(snap()); if (o.n.d) delete o.n.d; else o.n.d = 1; return done(); }
+    if (o.kind === 'row' && !o.n.c.length && o.r.f * cam.k > 10 && Math.abs(world(p)[0] - o.card.x - o.r.x) < o.r.f) { note(snap()); if (o.n.d) delete o.n.d; else o.n.d = 1; return done(); }
     const far = o.cd && o.cd.f * cam.k < 7;
     pickOut(far && o.up ? o.up : o.n);
-    if (far || (o.kind === 'area' && TF * cam.k < 7)) fly(into(sel)); else if (o.cd?.rows.length && RF[0] * o.cd.s * cam.k < 7) fly(into(sel));
+    if (far || (o.kind === 'area' && TF * cam.k < 9)) fly(into(sel)); else if (o.cd?.rows.length && RF[0] * o.cd.s * cam.k < 7) fly(into(sel));
   });
   area.addEventListener('contextmenu', e => e.preventDefault());
   for (const n of ['gesturestart', 'gesturechange']) area.addEventListener(n, e => e.preventDefault());
@@ -628,7 +725,10 @@
   new ResizeObserver(() => { const w = area.clientWidth, h = area.clientHeight; if (all.hidden || !w || (w === W && h === H)) return; const turned = Math.abs(w - W) > 40; W = w; H = h; if (turned) cam = sel ? into(sel) : fit(); redraw(); }).observe(area);
   visualViewport?.addEventListener('resize', () => { if (edit?.n && !all.hidden) reveal(sel || edit.n); });
   // Für die Tests: wo liegt ein Thema auf dem Bildschirm
-  cv.ort = t => { for (const [n, o] of where) if (n.t.includes(t)) { const b = box(o), r = area.getBoundingClientRect(); return { x: r.left + b.l * cam.k + cam.x, y: r.top + b.t * cam.k + cam.y, w: b.w * cam.k, h: b.h * cam.k, kind: o.kind, k: cam.k, an: n === sel, px: (o.r?.f || o.cd?.f || b.f) * cam.k }; } return null; };
+  cv.ort = t => { for (const [n, o] of where) if (n.t.includes(t)) { const b = o.kind === 'row' ? box(o) : round_(o), r = area.getBoundingClientRect(); return { x: r.left + b.l * cam.k + cam.x, y: r.top + b.t * cam.k + cam.y, w: b.w * cam.k, h: b.h * cam.k, kind: o.kind, k: cam.k, an: n === sel, px: fontOf(o) * cam.k }; } return null; };
+
+  // Für die Tests: welche Themen sich überdecken
+  cv.lap = () => { const l = sheet.filter(o => o.kind !== 'free').map(o => ({ t: o.n.t, x: o.x, y: o.y, e: o.cd ? { l: o.cd.l, t: o.cd.t, r: o.cd.l + o.cd.w, b: o.cd.t + o.cd.h } : ball(o.d.R) })); return l.flatMap((a, i) => l.slice(i + 1).filter(b => lapX(a, b, -.5) > 0 && lapY(a, b, -.5) > 0).map(b => a.t + ' / ' + b.t)); };
 
   /* ---- Übersicht bedienen ---- */
   el.addEventListener('click', async e => {
