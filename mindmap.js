@@ -32,6 +32,8 @@
   // Jeder Bereich behält seine Farbe bis in die Stichpunkte
   const COLORS = ['#b79df0', '#ff9270', '#f07ab8', '#59b2ea', '#7ed492', '#f2c14e', '#4fd0c2', '#d3a98a'];
   const color = i => COLORS[i % COLORS.length];
+  // Dieselben Farben kräftig, für das leuchtende Blatt
+  const VIV = { '#b79df0': '#8a55f7', '#ff9270': '#ff5426', '#f07ab8': '#f0389c', '#59b2ea': '#1261bd', '#7ed492': '#12855a', '#f2c14e': '#f7b21a', '#4fd0c2': '#0f8a86', '#d3a98a': '#d0803c', '#8d3190': '#b0359a' };
 
   /* ---- Text rein, Text raus: Einrückung bestimmt die Ebene ---- */
   function parse(text) {
@@ -56,7 +58,7 @@
   document.querySelector('main').append(el);
   // Führendes Emoji wird zum Symbol, sonst der erste Buchstabe
   const split = t => { const m = t.match(/^(\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*)\s*(.+)$/u); return m ? [m[1], m[2]] : ['', t]; };
-  const icon = t => { const [e, n] = split(t); return `<u aria-hidden="true">${e || esc([...n][0]?.toUpperCase() || '·')}</u>`; };
+  const bare = t => split(t)[1]; // Emojis bleiben im Text gespeichert, das Blatt zeigt sie nicht
   const plural = (n, a, b) => `${n} ${n === 1 ? a : b}`;
   const state = n => { const [d, all] = progress(n); return !all ? 'leer' : d === all ? 'fertig' : d ? `${d} von ${all}` : plural(all, 'Punkt', 'Punkte'); };
 
@@ -64,10 +66,10 @@
   function map() {
     const n = root.c.length, X = 180, Y = 214, rx = n > 2 ? 126 : 0, ry = 160, pc = (v, of) => (v / of * 100).toFixed(2) + '%';
     const pos = root.c.map((_, i) => { const a = -Math.PI / 2 + i * 2 * Math.PI / n; return [X + rx * Math.cos(a), Y + ry * Math.sin(a), a]; });
-    const tone = i => COLORS[root.c[i].k ?? -1] || color(i);
-    return `<div class="mm${n > 6 ? ' eng' : ''}"><svg viewBox="0 0 360 430" aria-hidden="true"><defs>${pos.map(([x, y], i) => `<linearGradient id="mz${i}" gradientUnits="userSpaceOnUse" x1="${X}" y1="${Y}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}"><stop offset=".3" stop-color="#8d3190"/><stop offset=".8" stop-color="${tone(i)}"/></linearGradient>`).join('')}</defs>${pos.map(([x, y], i) => `<path fill="url(#mz${i})" d="${neck(X, Y, 58, x, y, n > 6 ? 38 : 47)}"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${n > 6 ? 38 : 47}" fill="${tone(i)}"/>`).join('')}<circle cx="${X}" cy="${Y}" r="58" fill="#8d3190"/></svg>
+    const tone = i => VIV[COLORS[root.c[i].k ?? -1] || color(i)], nr = n > 6 ? 38 : 47, tube = [[1, 1], [.55, .62], [.22, .3]];
+    return `<div class="mm${n > 6 ? ' eng' : ''}"><svg viewBox="0 0 360 430" aria-hidden="true"><defs>${tube.map(([, a], j) => pos.map(([x, y], i) => `<linearGradient id="mz${j}${i}" gradientUnits="userSpaceOnUse" x1="${X}" y1="${Y}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}"><stop offset=".35" stop-color="${mix(VIV['#8d3190'], '#0a080c', a)}"/><stop offset=".7" stop-color="${mix(tone(i), '#0a080c', a)}"/></linearGradient>`).join('')).join('')}</defs>${tube.map(([m], j) => pos.map(([x, y], i) => `<path fill="url(#mz${j}${i})" d="${neck(X, Y, 54 * (.9 + m * .1), x, y, nr * (.86 + m * .1), nr * .2 * m)}"/>`).join('')).join('')}</svg>
       <button class="mid" data-do="open"><span>${esc(split(root.t)[1])}</span><small>${state(root)}</small></button>
-      ${root.c.map((c, i) => `<button class="nd" data-go="${i}" style="--c:${COLORS[c.k ?? -1] || color(i)};left:${pc(pos[i][0], 360)};top:${pc(pos[i][1], 430)}">${split(c.t)[0] ? icon(c.t) : ''}<span>${esc(split(c.t)[1])}</span><small>${state(c)}</small></button>`).join('')}</div>`;
+      ${root.c.map((c, i) => `<button class="nd" data-go="${i}" style="--c:${tone(i)};left:${pc(pos[i][0], 360)};top:${pc(pos[i][1], 430)}"><span>${esc(bare(c.t))}</span><small>${state(c)}</small></button>`).join('')}</div>`;
   }
   const areas = () => `<ul>${root.c.map((c, i) => `<li><button class="tx" data-go="${i}">${esc(c.t)}<small>${state(c)}</small></button></li>`).join('')}</ul>`;
 
@@ -105,9 +107,9 @@
   const [bar, form, area, found, tools] = ['.mb', '.me', '.mf', '.mh', '.mt'].map(q => all.querySelector(q)), cv = area.querySelector('canvas'), g = cv.getContext('2d'), seek = bar.querySelector('input'), field = form.querySelector('input');
   const calm = matchMedia('(prefers-reduced-motion:reduce)'), FONT = '"Instrument Sans",system-ui,sans-serif';
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), KMIN = .04, KMAX = 40;
-  const INK = ['', '#ff6a2b', '#2c8fe0', '#d8449a', '#2f9d5c']; // leer: Schriftfarbe, passt sich hell und dunkel an
-  const INAME = ['Schwarz oder Weiß', 'Orange', 'Blau', 'Pink', 'Grün'];
-  let sel = null, edit = null, cam = { x: 0, y: 0, k: 1 }, run = 0, W = 1, H = 1, dark = false, pend = 0, pen = false, pc = 0, rub = false, line = null, past = [], drag = null;
+  const INK = ['', '#ff6a2b', '#2c8fe0', '#d8449a', '#2f9d5c']; // leer: Weiß
+  const INAME = ['Weiß', 'Orange', 'Blau', 'Pink', 'Grün'];
+  let sel = null, edit = null, cam = { x: 0, y: 0, k: 1 }, run = 0, W = 1, H = 1, pend = 0, pen = false, pc = 0, rub = false, line = null, past = [], drag = null;
 
   /* ---- Maße: Mitte, Bereiche und Themen sind Kreise. Die Punkte eines Themas fächern sich auf seiner Außenseite auf ---- */
   const RM = 64, RA = 46, RT = 30, TF = 8.2, RF = [5.2, 4.5, 4, 3.6], LW = 104;
@@ -122,14 +124,14 @@
     if (l || !out.length) out.push(l);
     return out;
   }
-  // Text in einen Kreis setzen: so groß wie möglich, sehr lange Texte machen den Kreis größer. Ein Emoji steht über dem Namen
+  // Text in einen Kreis setzen: so groß wie möglich, sehr lange Texte machen den Kreis größer. Emojis bleiben weg
   const discs = new Map();
   function disc(t, R, max, min) {
     const key = R + '|' + max + '|' + t, old = discs.get(key);
     if (old) return old;
-    const [e, name] = split(t), long = Math.min(11, Math.max(...name.split(/\s+/).map(tw)) + .01); let best = null; // Wörter nur trennen, wenn sie sehr lang sind
+    const name = bare(t), long = Math.min(11, Math.max(...name.split(/\s+/).map(tw)) + .01); let best = null; // Wörter nur trennen, wenn sie sehr lang sind
     for (const m of [4, 5.5, 7, 9, 12, 16, 22]) {
-      const ls = [...(e ? [e] : []), ...wrap(name, Math.max(m, long))], q = Math.max(...ls.map((l, i) => Math.hypot(tw(l) / 2, Math.abs(i - (ls.length - 1) / 2) * 1.12 + .42)));
+      const ls = wrap(name, Math.max(m, long)), q = Math.max(...ls.map((l, i) => Math.hypot(tw(l) / 2, Math.abs(i - (ls.length - 1) / 2) * 1.12 + .42)));
       if (!best || q < best.q - .01) best = { q, ls };
     }
     const f = clamp(R * .76 / best.q, min, max), d = { f, ls: best.ls, R: Math.max(R, best.q * f / .76) };
@@ -145,7 +147,7 @@
     let y = 0;
     (function flow(l, dep, from) {
       for (const c of l) {
-        const f = RF[Math.min(dep, 3)] * s, ls = wrap(c.t, LW * s / f), h = ls.length * f * 1.2 + f * .95, r = { n: c, d: dep, y, h, f, ls, from, end: 0 };
+        const f = RF[Math.min(dep, 3)] * s, ls = wrap(bare(c.t), LW * s / f), h = ls.length * f * 1.2 + f * .95, r = { n: c, d: dep, y, h, f, ls, from, end: 0 };
         rows.push(r); y += h; flow(c.c, dep + 1, r); r.end = y;
       }
     })(n.c, 0, null);
@@ -260,16 +262,11 @@
     }
   }
 
-  function joint(o, a, b) {
-    const key = [a.x, a.y, a.R, b.x, b.y, b.R].join();
-    if (o.nk !== key) { o.nk = key; const d = neck(a.x, a.y, a.R, b.x, b.y, b.R); o.np = d ? new Path2D(d) : null; }
-    return o.np;
-  }
   // Weiche Verbindung zwischen zwei Kreisen, wie ineinanderlaufende Tropfen
-  function neck(ax, ay, ar, bx, by, br) {
+  function neck(ax, ay, ar, bx, by, br, half = Math.min(ar, br) * .2) {
     const d = Math.hypot(bx - ax, by - ay), gap = d - ar - br;
     if (gap < 1) return '';
-    const ux = (bx - ax) / d, uy = (by - ay) / d, half = Math.min(ar, br) * .2, F = v => v.toFixed(2), P = (l, q) => F(ax + ux * l - uy * q) + ' ' + F(ay + uy * l + ux * q), W = .82;
+    const ux = (bx - ax) / d, uy = (by - ay) / d, F = v => v.toFixed(2), P = (l, q) => F(ax + ux * l - uy * q) + ' ' + F(ay + uy * l + ux * q), W = .82;
     const end = (r, g) => { const h = (r * Math.sin(W) - half) / Math.cos(W) * .72; return { l: r * Math.cos(W), q: r * Math.sin(W), cl: r * Math.cos(W) + h * Math.sin(W), cq: r * Math.sin(W) - h * Math.cos(W), m: r + g }; };
     const a = end(ar, Math.min(ar * .85, gap * .5)), b = end(br, Math.min(br * .85, gap * .5)), side = (s, back) => {
       const p = [[a.l, a.q], [a.cl, a.cq], [a.m - (a.m - a.l) * .45, half], [a.m, half], [d - b.m, half], [d - b.m + (b.m - b.l) * .45, half], [d - b.cl, b.cq], [d - b.l, b.q]].map(([l, q]) => P(l, q * s));
@@ -285,8 +282,115 @@
   const seen = f => clamp((f * cam.k - 5) / 3, 0, 1); // wie gut diese Schrift gerade lesbar ist
   const round = (l, t, w, h, r) => { g.beginPath(); g.roundRect(l, t, w, h, r); };
   const words = (ls, x, y, f, c, align, b = 600, lh = 1.2) => { g.fillStyle = c; g.font = `${b} ${f}px ${FONT}`; g.textAlign = align; g.textBaseline = 'middle'; ls.forEach((s, i) => g.fillText(s, x, y + i * f * lh)); };
-  function trace(s) { const p = s.p; g.beginPath(); g.moveTo(p[0], p[1]); for (let i = 2; i < p.length - 2; i += 2) g.quadraticCurveTo(p[i], p[i + 1], (p[i] + p[i + 2]) / 2, (p[i + 1] + p[i + 3]) / 2); g.lineTo(p.at(-2) + .001, p.at(-1)); g.strokeStyle = INK[s.c] || (dark ? '#f6f3f9' : '#33244f'); g.lineWidth = s.w; g.stroke(); }
-  function hook(x, y, f) { g.strokeStyle = dark ? '#7ed492' : '#2f7d4f'; g.lineWidth = f * .17; g.beginPath(); g.moveTo(x - f * .38, y); g.lineTo(x - f * .08, y + f * .3); g.lineTo(x + f * .5, y - f * .38); g.stroke(); }
+  function trace(s) { const p = s.p; g.beginPath(); g.moveTo(p[0], p[1]); for (let i = 2; i < p.length - 2; i += 2) g.quadraticCurveTo(p[i], p[i + 1], (p[i] + p[i + 2]) / 2, (p[i + 1] + p[i + 3]) / 2); g.lineTo(p.at(-2) + .001, p.at(-1)); g.strokeStyle = INK[s.c] || '#f6f3f9'; g.lineWidth = s.w; g.stroke(); }
+  function hook(x, y, f) { g.strokeStyle = '#7ed492'; g.lineWidth = f * .17; g.beginPath(); g.moveTo(x - f * .38, y); g.lineTo(x - f * .08, y + f * .3); g.lineTo(x + f * .5, y - f * .38); g.stroke(); }
+
+  /* ---- Leuchtende Blasen: heller Rand, dunkler Kern, dazwischen körnige Farbwolken ---- */
+  const DEEP = '#0c090e', viv = o => VIV[o.c] || o.c;
+  const shade = (v, t) => { // t: 0 Rand bis 1 Mitte
+    const st = [[0, mix(v, '#fff3e6', .45)], [.05, mix(v, '#ffffff', .84)], [.2, mix(v, DEEP, .8)], [.42, mix(v, DEEP, .36)], [.7, mix(v, DEEP, .12)], [1, DEEP]];
+    for (let i = 1; i < st.length; i++) if (t <= st[i][0]) return mix(st[i][1], st[i - 1][1], +((t - st[i - 1][0]) / (st[i][0] - st[i - 1][0])).toFixed(2));
+    return DEEP;
+  };
+  const sheetOf = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+  let sand = null;
+  function grain() {
+    if (sand) return sand;
+    sand = sheetOf(256, 256); const x = sand.getContext('2d'), d = x.createImageData(256, 256);
+    for (let i = 0; i < d.data.length; i += 4) { const v = Math.random(); d.data[i] = d.data[i + 1] = d.data[i + 2] = v > .5 ? 255 : 0; d.data[i + 3] = Math.abs(v - .5) * 280; }
+    x.putImageData(d, 0, 0);
+    return sand;
+  }
+  // Farbwolken einer Blase: hängen von ihrer Kennung ab, bleiben also immer gleich
+  const clouds = new Map();
+  function cloud(o) {
+    let h = 7; for (const c of o.n.i || o.n.t) h = (h * 31 + c.charCodeAt(0)) % 9973;
+    const v = viv(o), key = v + h; let c = clouds.get(key);
+    if (c) return c;
+    // Flüssige Schlieren: ein verzogenes Wellenfeld, von Schwarz über die Farbe zu einer hellen Kante und einem warmen Kern
+    const S = 96, M = S / 2, x = (c = sheetOf(S, S)).getContext('2d'), d = x.createImageData(S, S), w = h % 628 / 100, cw = Math.cos(w), sw = Math.sin(w);
+    const rgb = q => [1, 3, 5].map(i => parseInt(q.slice(i, i + 2), 16)), warm = /^#(ff5426|f0389c|d0803c|f7b21a)$/.test(v) ? '#2f5fc0' : '#e0405a';
+    const st = [[0, '#07060b'], [.36, mix(v, '#07060b', .3)], [.58, v], [.72, mix(v, '#9fd8dc', .55)], [.84, mix(v, warm, .3)], [1, warm]].map(([t, q]) => [t, rgb(q)]);
+    for (let py = 0, o4 = 0; py < S; py++) for (let px = 0; px < S; px++, o4 += 4) {
+      const X = (px - M) / M, Y = (py - M) / M, u = X * cw - Y * sw, z = X * sw + Y * cw;
+      const a = u + .42 * Math.sin(2.1 * z + w * 3) + .16 * Math.sin(4.3 * u + w), b = z + .38 * Math.sin(1.9 * u + w * 2);
+      // In der Mitte dunkler, dort steht der Name
+      const t = clamp((.5 + .5 * Math.sin(2.5 * a + 1.1 * Math.sin(2.2 * b + w))) * (.34 + .72 * Math.min(1, (Math.hypot(X * .72, Y * 1.5) / .66) ** 1.6)), 0, 1);
+      let n = 1; while (t > st[n][0]) n++;
+      const f = (t - st[n - 1][0]) / (st[n][0] - st[n - 1][0]);
+      for (let e = 0; e < 3; e++) d.data[o4 + e] = st[n - 1][1][e] + (st[n][1][e] - st[n - 1][1][e]) * f;
+      d.data[o4 + 3] = 235;
+    }
+    x.putImageData(d, 0, 0);
+    // Zum Rand hin ausblenden, damit das Leuchten ungestört in die Verbindungen läuft
+    x.globalAlpha = 1; x.globalCompositeOperation = 'destination-in'; const m = x.createRadialGradient(M, M, 0, M, M, M); m.addColorStop(0, '#000'); m.addColorStop(.62, '#000'); m.addColorStop(.93, '#0000'); x.fillStyle = m; x.fillRect(0, 0, S, S);
+    if (clouds.size > 400) clouds.clear();
+    clouds.set(key, c);
+    return c;
+  }
+  function glow(x, view, steps) {
+    const all_ = sheet.map(o => [o, circ(o), viv(o)]), at = new Map(all_.map(e => [e[0].n, e])), off = (a, b) => Math.max(a.x + a.R, b.x + b.R) < view.l || Math.min(a.x - a.R, b.x - b.R) > view.r || Math.max(a.y + a.R, b.y + b.R) < view.t || Math.min(a.y - a.R, b.y - b.R) > view.b;
+    const discs = all_.filter(e => !off(e[1], e[1])), links = all_.filter(([o]) => o.kind === 'area' || o.kind === 'card').map(e => [at.get(e[0].kind === 'area' ? root : e[0].up), e]).filter(([a, b]) => !off(a[1], b[1]));
+    for (let i = 0; i <= steps; i++) {
+      const t = (i / steps) ** 1.25 * .8;
+      for (const [[, a, va], [, b, vb]] of links) {
+        const m = Math.min(a.R, b.R), w = m * (.2 - t * .55), d = w > 0 && neck(a.x, a.y, a.R * (1 - t * .8), b.x, b.y, b.R * (1 - t * .8), w);
+        if (!d) continue;
+        const n = Math.hypot(b.x - a.x, b.y - a.y), ux = (b.x - a.x) / n, uy = (b.y - a.y) / n, l = x.createLinearGradient(a.x + ux * a.R * .8, a.y + uy * a.R * .8, b.x - ux * b.R * .8, b.y - uy * b.R * .8);
+        l.addColorStop(0, shade(va, t)); l.addColorStop(1, shade(vb, t)); x.fillStyle = l; x.fill(new Path2D(d));
+      }
+      for (const [, c, v] of discs) { x.fillStyle = shade(v, t); x.beginPath(); x.arc(c.x, c.y, c.R * (1 - t), 0, 7); x.fill(); }
+    }
+    for (const [o, c] of discs) x.drawImage(cloud(o), c.x - c.R, c.y - c.R, 2 * c.R, 2 * c.R);
+  }
+  // Das Leuchten ist teuer. Wie bei Landkarten: scharf gemalt wird der Ausschnitt mit Rand, wenn das Blatt ruht. Unterwegs
+  // liegt eine einmal gemalte grobe Gesamtansicht darunter. Geräte, die schnell genug sind, malen auch unterwegs scharf.
+  let pre = null, far = null, rest = 0, halt = false, cost = 0, tick = 0, pace = 16; // pace: Abstand der Bilder, auf langsamen Geräten gilt das Blatt erst später als ruhig
+  function dots(x, ox, oy, w, h, k) {
+    let s = 24 * k; while (s < 18) s *= 4; while (s > 72) s /= 4;
+    x.fillStyle = '#ffffff17'; x.beginPath();
+    for (let a = ((ox % s) + s) % s; a < w; a += s) for (let b = ((oy % s) + s) % s; b < h; b += s) x.rect(a - .8, b - .8, 1.6, 1.6);
+    x.fill();
+  }
+  function whole() {
+    if (far?.sheet === sheet) return far;
+    const v = { l: Infinity, t: Infinity, r: -Infinity, b: -Infinity };
+    for (const o of sheet) { const c = circ(o); v.l = Math.min(v.l, c.x - c.R - 2); v.t = Math.min(v.t, c.y - c.R - 2); v.r = Math.max(v.r, c.x + c.R + 2); v.b = Math.max(v.b, c.y + c.R + 2); }
+    const z = Math.min(2, 1000 / Math.max(v.r - v.l, v.b - v.t)), c = sheetOf(Math.ceil((v.r - v.l) * z), Math.ceil((v.b - v.t) * z)), x = c.getContext('2d');
+    x.setTransform(z, 0, 0, z, -v.l * z, -v.t * z); glow(x, v, 10);
+    return far = { c, sheet, ...v };
+  }
+  function sharpen(q, bg) {
+    const a = performance.now(), lo = !!drag, k = cam.k, mx = lo ? 0 : Math.min(160, W * .25), my = lo ? 0 : Math.min(160, H * .25), z = lo && cost > 9 ? 1 : Math.min(q, 2), cw = Math.round((W + 2 * mx) * z), ch = Math.round((H + 2 * my) * z), c = pre?.c || sheetOf(cw, ch), x = c.getContext('2d');
+    if (c.width !== cw || c.height !== ch) { c.width = cw; c.height = ch; }
+    pre = { c, lo, sheet, w: W, h: H, k, l: (-cam.x - mx) / k, t: (-cam.y - my) / k, r: (W - cam.x + mx) / k, b: (H - cam.y + my) / k };
+    const ox = cam.x + mx, oy = cam.y + my;
+    x.setTransform(z, 0, 0, z, 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over'; x.fillStyle = bg; x.fillRect(0, 0, cw, ch);
+    dots(x, ox, oy, W + 2 * mx, H + 2 * my, k);
+    x.setTransform(z * k, 0, 0, z * k, z * ox, z * oy);
+    glow(x, pre, lo ? 9 : 18);
+    const f = x.createPattern(grain(), 'repeat'); f.setTransform?.(new DOMMatrix().translate(z * ox, z * oy)); x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'overlay'; x.globalAlpha = .55; x.fillStyle = f; x.fillRect(0, 0, cw, ch);
+    return a;
+  }
+  function backdrop(q, bg) {
+    const k = cam.k, now = pre && pre.sheet === sheet && pre.lo === !!drag && pre.w === W && pre.h === H, fits = now && pre.k === k && -cam.x / k >= pre.l - .5 && -cam.y / k >= pre.t - .5 && (W - cam.x) / k <= pre.r + .5 && (H - cam.y) / k <= pre.b + .5, big = sheet.length > 60;
+    const t = performance.now(); if (!halt && t - tick < 900) pace = pace * .6 + (t - tick) * .4; tick = t;
+    clearTimeout(rest); let ok = fits;
+    if (!now || (halt && !fits) || (!fits && pre.k === k && cost < 5 && lag < 20)) { const a = sharpen(q, bg); g.drawImage(pre.c, pre.l, pre.t, pre.r - pre.l, pre.b - pre.t); cost = performance.now() - a; ok = true; }
+    else if (fits) g.drawImage(pre.c, pre.l, pre.t, pre.r - pre.l, pre.b - pre.t);
+    else {
+      // Beim Zoomen ändern die Blasen ihre Größe, deshalb direkt malen. Nur riesige Blätter nehmen die Gesamtansicht
+      g.save(); g.setTransform(q, 0, 0, q, 0, 0); g.fillStyle = bg; g.fillRect(0, 0, W, H); dots(g, cam.x, cam.y, W, H, k); g.restore();
+      if (big) { const f = whole(); g.drawImage(f.c, f.l, f.t, f.r - f.l, f.b - f.t); }
+      else {
+        glow(g, { l: -cam.x / k, t: -cam.y / k, r: (W - cam.x) / k, b: (H - cam.y) / k }, 9);
+        if (lag < 30) { const f = g.createPattern(grain(), 'repeat'); f.setTransform?.(new DOMMatrix().translate(q * cam.x, q * cam.y)); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'overlay'; g.globalAlpha = .55; g.fillStyle = f; g.fillRect(0, 0, W * q, H * q); g.restore(); }
+      }
+    }
+    halt = false;
+    if (!ok) rest = setTimeout(() => { halt = true; redraw(); }, clamp(pace * 4, 120, 900));
+    else if (big && far?.sheet !== sheet && !drag) rest = setTimeout(whole, 250); // in Ruhe vorbereiten
+  }
 
   // Kommt das Gerät beim Bewegen nicht nach, wird kurz gröber gezeichnet und im Stillstand wieder scharf
   let was = 0, lag = 16, sharp = 0;
@@ -298,33 +402,19 @@
     const rough = lag > 24 && now;
     clearTimeout(sharp);
     if (rough) sharp = setTimeout(() => { was = 0; paint(0); }, 160); else if (!now) lag = 23;
-    const q = Math.min(devicePixelRatio || 1, rough ? 1.5 : 3), ink = dark ? '#f6f3f9' : '#211a2b', mute = dark ? '#b9b2c2' : '#6a6272', bg = dark ? '#0e0c11' : '#faf8fc', k = cam.k;
+    const q = Math.min(devicePixelRatio || 1, rough ? 1.5 : 3), ink = '#f6f3f9', mute = '#b9b2c2', bg = '#0e0c11', k = cam.k;
     if (cv.width !== Math.round(W * q) || cv.height !== Math.round(H * q)) { cv.width = Math.round(W * q); cv.height = Math.round(H * q); }
     g.setTransform(q, 0, 0, q, 0, 0); g.globalAlpha = 1; g.lineCap = g.lineJoin = 'round';
-    g.fillStyle = bg; g.fillRect(0, 0, W, H);
-    let s = 24 * k; while (s < 18) s *= 4; while (s > 72) s /= 4;
-    g.fillStyle = dark ? '#ffffff17' : '#211a2b1f'; g.beginPath();
-    for (let x = ((cam.x % s) + s) % s; x < W; x += s) for (let y = ((cam.y % s) + s) % s; y < H; y += s) g.rect(x - .8, y - .8, 1.6, 1.6);
-    g.fill();
     g.translate(cam.x, cam.y); g.scale(k, k);
-    const X0 = -cam.x / k, Y0 = -cam.y / k, X1 = X0 + W / k, Y1 = Y0 + H / k, mid = sheet[0], paper = dark ? '#17151b' : '#ffffff';
+    backdrop(q, bg);
+    const X0 = -cam.x / k, Y0 = -cam.y / k, X1 = X0 + W / k, Y1 = Y0 + H / k;
     const out = (l, t, r, b) => l > X1 || r < X0 || t > Y1 || b < Y0, dot = (x, y, r, c) => { g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = c; g.fill(); };
-    // Außen eine helle Haut, die ineinanderfließt, innen der kräftige Kern
-    const core = o => o.kind === 'mid' || o.kind === 'area' ? o.c : mix(o.c, paper, dark ? .5 : .66), skin = o => mix(o.kind === 'mid' ? '#8d3190' : o.c, paper, o.kind === 'mid' ? (dark ? .62 : .5) : o.kind === 'area' ? (dark ? .5 : .58) : dark ? .3 : .36);
-    for (const o of sheet) if (o.kind === 'area' || o.kind === 'card') {
-      const u = o.kind === 'area' ? mid : where.get(o.up), a = circ(u), b = circ(o);
-      if (out(Math.min(a.x, b.x) - a.R, Math.min(a.y, b.y) - a.R, Math.max(a.x, b.x) + a.R, Math.max(a.y, b.y) + a.R)) continue;
-      const d = joint(o, a, b), n = Math.hypot(b.x - a.x, b.y - a.y) || 1, ux = (b.x - a.x) / n, uy = (b.y - a.y) / n;
-      if (!d) continue;
-      const l = g.createLinearGradient(a.x + ux * a.R, a.y + uy * a.R, b.x - ux * b.R, b.y - uy * b.R); l.addColorStop(0, skin(u)); l.addColorStop(1, skin(o)); g.fillStyle = l;
-      g.fill(d);
-    }
     // Punkte: feine Linien, kleine Kugeln, daneben der Text. Sie erscheinen erst beim Hineinzoomen
     for (const o of sheet) if (o.cd?.rows.length) {
-      const cd = o.cd, near = clamp((k * cd.s - .58) / .28, 0, 1), b = box(o), c = mix(o.c, ink, dark ? .8 : .62);
+      const cd = o.cd, near = clamp((k * cd.s - .58) / .28, 0, 1), b = box(o), c = mix(viv(o), '#ffffff', .86);
       if (!near || out(b.l, b.t, b.l + b.w, b.t + b.h)) continue;
       g.globalAlpha = near * .6; g.strokeStyle = c; g.lineWidth = .55 * cd.s; g.beginPath();
-      for (const r of cd.rows) { const p = r.from; g.moveTo(o.x + (p ? p.x : 0), o.y + (p ? p.my : 0)); g.lineTo(o.x + r.x, o.y + r.my); }
+      for (const r of cd.rows) { const p = r.from, m = cd.R / Math.hypot(r.x, r.my); g.moveTo(o.x + (p ? p.x : r.x * m), o.y + (p ? p.my : r.my * m)); g.lineTo(o.x + r.x, o.y + r.my); }
       g.stroke();
       g.globalAlpha = near; g.fillStyle = c; g.beginPath();
       for (const r of cd.rows) if (!r.n.d) { const q = r.f * (r.d ? .26 : .34); g.moveTo(o.x + r.x + q, o.y + r.my); g.arc(o.x + r.x, o.y + r.my, q, 0, 7); }
@@ -343,12 +433,8 @@
     for (const o of sheet) {
       const c = circ(o);
       if (out(c.x - c.R, c.y - c.R, c.x + c.R, c.y + c.R)) continue;
-      dot(c.x, c.y, c.R, skin(o));
-      let fill = core(o);
-      if (o.kind === 'mid') { fill = g.createLinearGradient(0, c.y - c.R, 0, c.y + c.R); fill.addColorStop(0, '#ab3a83'); fill.addColorStop(.5, '#6a288c'); fill.addColorStop(1, '#2a0d3d'); }
-      dot(c.x, c.y, c.R * .86, fill);
       const a = clamp((c.f * k - 3) / 2.5, 0, 1);
-      if (a) { g.globalAlpha = a; words(c.ls, c.x, c.y - (c.ls.length - 1) * c.f * .56, c.f, o.kind === 'mid' ? '#fff' : o.kind === 'area' ? '#17131c' : ink, 'center', 600, 1.12); g.globalAlpha = 1; }
+      if (a) { g.globalAlpha = a; words(c.ls, c.x, c.y - (c.ls.length - 1) * c.f * .56, c.f, '#fff', 'center', 600, 1.12); g.globalAlpha = 1; }
       if (o.n.d) { dot(c.x + c.R * .7, c.y - c.R * .7, c.R * .24, bg); hook(c.x + c.R * .7, c.y - c.R * .7, c.R * .3); }
     }
     for (const o of sheet) if (o.n.s) { if (o.kind !== 'mid') g.translate(o.x, o.y); o.n.s.forEach(trace); if (o.kind !== 'mid') g.translate(-o.x, -o.y); }
@@ -362,11 +448,9 @@
       ring(o, '#ff6a2b');
       if (y != null) { const b = box(o), m = o.cd.R * .7; g.strokeStyle = '#ff6a2b'; g.beginPath(); g.moveTo(o.cd.side > 0 ? o.x + m : b.l, y); g.lineTo(o.cd.side > 0 ? b.l + b.w : o.x - m, y); g.lineWidth = 3 / k; g.stroke(); }
     }
-    if (drag?.row) { const f = 14 / k, t = [drag.n.t.length > 26 ? drag.n.t.slice(0, 25) + '…' : drag.n.t], w = tw(t[0]) * f + f * 1.6, y = drag.y - 46 / k; round(drag.x - w / 2, y - f, w, f * 2, f); g.fillStyle = dark ? '#f6f3f9' : '#33244f'; g.fill(); words(t, drag.x, y, f, dark ? '#17131c' : '#fff', 'center'); }
+    if (drag?.row) { const f = 14 / k, dn = bare(drag.n.t), t = [dn.length > 26 ? dn.slice(0, 25) + '…' : dn], w = tw(t[0]) * f + f * 1.6, y = drag.y - 46 / k; round(drag.x - w / 2, y - f, w, f * 2, f); g.fillStyle = '#f6f3f9'; g.fill(); words(t, drag.x, y, f, '#17131c', 'center'); }
   }
   const redraw = () => { if (!pend) pend = requestAnimationFrame(paint); };
-  function theme() { const d = getComputedStyle(document.documentElement).colorScheme === 'dark'; if (d !== dark) { dark = d; redraw(); } }
-  matchMedia('(prefers-color-scheme:dark)').addEventListener('change', () => setTimeout(theme, 50));
   document.fonts?.addEventListener?.('loadingdone', () => { wide = new Map(); cards = new WeakMap(); if (!all.hidden) { build(); redraw(); } });
 
   /* ---- Blick bewegen ---- */
@@ -455,7 +539,6 @@
     for (const x of document.body.children) if (x !== all && !x.classList.contains('toast') && x.tagName !== 'SCRIPT') x.inert = true;
     // Der Stand vor dem ersten Schmierblatt bleibt als Sicherung liegen
     if (!(root.v >= 3)) { const q = KEY + (root.v ? '-alt2' : '-alt'); try { const old = localStorage.getItem(KEY); if (old && !localStorage.getItem(q)) localStorage.setItem(q, old); } catch { /* egal */ } }
-    theme();
     place(); bars();
     W = area.clientWidth; H = area.clientHeight;
     cam = fit();
@@ -493,7 +576,7 @@
     hits = [];
     const look = (c, way) => { if (c.t.toLowerCase().includes(q)) hits.push([c, way]); c.c.forEach(x => look(x, [...way, c])); };
     root.c.forEach(c => look(c, [])); root.z?.forEach(c => look(c, []));
-    found.innerHTML = hits.length ? hits.slice(0, 30).map(([c, way], i) => { const a = way[0] || c, j = root.c.indexOf(a); return `<button data-hit="${i}" style="--c:${tint(a, j)}"><b${c.d ? ' class="done"' : ''}>${esc(c.t)}</b><small>${esc(way.map(x => split(x.t)[1]).join(' › ') || (j < 0 ? 'Freie Blase' : 'Bereich'))}</small></button>`; }).join('') : '<p class="mute">Nichts gefunden.</p>';
+    found.innerHTML = hits.length ? hits.slice(0, 30).map(([c, way], i) => { const a = way[0] || c, j = root.c.indexOf(a); return `<button data-hit="${i}" style="--c:${tint(a, j)}"><b${c.d ? ' class="done"' : ''}>${esc(bare(c.t))}</b><small>${esc(way.map(x => split(x.t)[1]).join(' › ') || (j < 0 ? 'Freie Blase' : 'Bereich'))}</small></button>`; }).join('') : '<p class="mute">Nichts gefunden.</p>';
   }
   seek.addEventListener('input', search);
 
