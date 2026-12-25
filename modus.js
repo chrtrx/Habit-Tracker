@@ -1,15 +1,15 @@
-// Aussehen: automatisch wie das Gerät, hell oder dunkel. Läuft im Kopf der Seite, damit nichts aufblitzt.
+// Aussehen: dunkel, hell oder automatisch wie das Gerät. Ohne Auswahl dunkel, darauf ist die Gestaltung ausgelegt. Läuft im Kopf der Seite, damit nichts aufblitzt.
 (() => {
   const KEY = 'np:modus', dark = matchMedia('(prefers-color-scheme:dark)');
-  const get = () => { try { const m = JSON.parse(localStorage.getItem(KEY)); return ['hell', 'dunkel'].includes(m) ? m : 'auto'; } catch { return 'auto'; } };
+  const get = () => { try { const m = JSON.parse(localStorage.getItem(KEY)); return ['hell', 'auto'].includes(m) ? m : 'dunkel'; } catch { return 'dunkel'; } };
   function apply() {
     const m = get(), on = m === 'dunkel' || (m === 'auto' && dark.matches);
     document.getElementById('dunkel').media = on ? 'all' : 'not all';
-    document.querySelector('meta[name=theme-color]').content = on ? '#0b0a0d' : '#ffd9c2';
+    document.querySelector('meta[name=theme-color]').content = on ? '#060507' : '#ffd9c2';
   }
   dark.addEventListener('change', apply);
   apply();
-  const NAMES = [['auto', 'Automatisch'], ['hell', 'Hell'], ['dunkel', 'Dunkel']];
+  const NAMES = [['dunkel', 'Dunkel'], ['hell', 'Hell'], ['auto', 'Automatisch']];
   // Karte unter „Jahr“
   function card() {
     const c = document.createElement('section');
