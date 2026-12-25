@@ -9,6 +9,7 @@ Tages-, Wochen- und Jahresplaner als Homescreen-App (PWA), gehostet über GitHub
 - `wetter.js`: Wetter als Laufschrift, Daten vom DWD über Bright Sky, Ortssuche über Open-Meteo, Schrift Doto (`doto.woff2`, Lizenz in `doto-LICENSE.txt`)
 - `fitness.js`: Diagramm Fitness, Ermüdung und Form
 - `heute.js`: Kacheln der Seite „Heute“ mit Einrasten beim Scrollen, Bearbeitungsmodus, Training und Strecke unter „Körper“
+- `einheit.js`: ein Trainingstag im Detail nach Tippen auf einen Balken oder eine Einheit, Werte aus intervals.icu
 - `zeitstrahl.js`: Tag planen im Tagesplan, mit Bausteinen und Uhrzeit-Linie
 - `koerper.js`: Verlauf von Schlaf, Schlafphasen, HRV und Ruhepuls
 - `mindmap.js`: Gedankenraum als Schmierblatt (Canvas): leuchtende Blasen, die ineinanderfließen (immer dunkel, Emojis werden ausgeblendet), Punkte an Linien, freie Blasen, Stift, Suche. Je weiter man hineinzoomt, desto mehr steht da. Inhalte liegen auf dem Gerät und, wenn eingeschaltet, verschlüsselt im Abgleich

@@ -100,7 +100,7 @@
   }
   // Zahlen in Punktschrift, der Doppelpunkt wird gezeichnet
   // Große Zahlen aus feinen, offenen Ringen
-  const GLYPH = { 0: 'ehhhhhe', 1: '4c4444e', 2: 'eh1248v', 3: 'eh161he', 4: '26aiv22', 5: 'vgu11he', 6: '68guhhe', 7: 'v124488', 8: 'ehhehhe', 9: 'ehhf12c', '+': '044v440', '−': '000v000' };
+  const GLYPH = { 0: 'ehhhhhe', 1: '4c4444e', 2: 'eh1248v', 3: 'eh161he', 4: '26aiv22', 5: 'vgu11he', 6: '68guhhe', 7: 'v124488', 8: 'ehhehhe', 9: 'ehhf12c', '+': '044v440', '−': '000v000', '/': '01248g0' };
   const pts = t => {
     let x = 0, o = '';
     for (const c of String(t)) {
@@ -157,7 +157,7 @@
           const sub = timed ? `${x.time}${x.time.startsWith('bis') || x.e >= +addD(pk(S.view), 1) ? '' : ' bis ' + new Date(x.e).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}` : [x.time, x.kind === 'cal' ? 'Ganztägig' : x.kind === 'train' ? [iv.dur(x.secs), !x.done && !x.time && 'geplant'].filter(Boolean).join(' ') : !x.time && 'Aufgabe'].filter(Boolean).join(', ');
           const text = `<b>${esc(x.text)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}`, c = x.kind === 'cal' ? x.color : x.kind === 'train' ? 'var(--train)' : '#a98be8';
           const right = x.kind === 'item' ? `<button class="ck" data-a="tog" data-id="${esc(x.id)}" aria-label="${esc(x.text)} erledigt" aria-pressed="${!!x.done}">${tick}</button>` : x.kind === 'train' && x.done ? `<span class="ck" role="img" aria-label="Absolviert">${tick}</span>` : live ? '<em>jetzt</em>' : wait ? `<em>in ${wait < 60 ? wait + ' min' : Math.floor(wait / 60) + ':' + String(wait % 60).padStart(2, '0') + ' h'}</em>` : '<span></span>';
-          return `<li class="e ${x.kind}${x.done ? ' done' : ''}${over ? ' vorbei' : ''}"${x.kind === 'item' ? ` data-sw="${esc(x.id)}"` : ''} style="--c:${c}${x.kind === 'cal' ? `;--i:${window.kalender.inkOn(x.color)}` : x.kind === 'train' ? ';--i:var(--train-ink)' : ''}"><u>${icon(x)}</u>${x.kind === 'item' ? `<button class="tx" data-open="${esc(x.id)}">${text}</button>` : `<span class="tx">${text}</span>`}${right}${x.kind === 'item' && x.id === openId ? more(x.id, true) : ''}</li>`;
+          return `<li class="e ${x.kind}${x.done ? ' done' : ''}${over ? ' vorbei' : ''}"${x.kind === 'item' ? ` data-sw="${esc(x.id)}"` : ''} style="--c:${c}${x.kind === 'cal' ? `;--i:${window.kalender.inkOn(x.color)}` : x.kind === 'train' ? ';--i:var(--train-ink)' : ''}"><u>${icon(x)}</u>${x.kind === 'item' ? `<button class="tx" data-open="${esc(x.id)}">${text}</button>` : x.kind === 'train' ? `<button class="tx" data-einheit="${S.view}" data-name="${esc(x.text)}">${text}</button>` : `<span class="tx">${text}</span>`}${right}${x.kind === 'item' && x.id === openId ? more(x.id, true) : ''}</li>`;
         };
         const v = pk(S.view), diff = Math.round((v - pk(todayK())) / 864e5);
         return hd({ 0: 'Heute', 1: 'Morgen', '-1': 'Gestern' }[diff] || WD[v.getDay()], can.length ? `${can.filter(x => x.done).length} von ${can.length} erledigt` : '') + '<ul>' + l.slice(ab, ab + max).map(row).join('') + '</ul>' + (l.length > max ? `<button class="lk" data-plan>${l.length - max} weitere im Tagesplan</button>` : '');
@@ -183,13 +183,13 @@
         const all = [...Array(7)].map((_, i) => { const k = key(addD(pk(mon), i)); return { k, ...(days[k] || { done: 0, plan: 0 }) }; });
         const done = all.reduce((s, d) => s + d.done, 0), plan = all.reduce((s, d) => s + d.plan, 0), max = Math.max(3600, ...all.map(d => d.done + d.plan));
         return hd('Training', 'Woche') + `<p class="num pt"><span role="img" aria-label="${hm(done)}">${pts(hm(done))}</span> <small>${plan ? 'von ' + hm(done + plan) + ' h' : 'h'}</small></p>
-          <div class="bars">${all.map((d, i) => `<div${d.k === todayK() ? ' class="now"' : ''}>${d.plan ? `<i class="p" style="height:${Math.max(6, d.plan / max * 58)}px"></i>` : ''}${d.done ? `<i style="height:${Math.max(6, d.done / max * 58)}px"></i>` : ''}${!d.plan && !d.done ? '<i style="height:3px"></i>' : ''}<span>${'MDMDFSS'[i]}</span></div>`).join('')}</div>`;
+          <div class="bars">${all.map((d, i) => `<button data-einheit="${d.k}"${d.k === todayK() ? ' class="now"' : ''} aria-label="${pk(d.k).toLocaleDateString('de-DE', { weekday: 'long' })}: ${[d.done && iv.dur(d.done) + ' geschafft', d.plan && iv.dur(d.plan) + ' geplant'].filter(Boolean).join(', ') || 'kein Training'}">${d.plan ? `<i class="p" style="height:${Math.max(6, d.plan / max * 58)}px"></i>` : ''}${d.done ? `<i style="height:${Math.max(6, d.done / max * 58)}px"></i>` : ''}${!d.plan && !d.done ? '<i style="height:3px"></i>' : ''}<span>${'MDMDFSS'[i]}</span></button>`).join('')}</div>`;
       }
     },
     wasser: {
       name: 'Wasser', half: 1, html() {
         const n = Math.min(8, day(S.view).water || 0), y = 88 - n / 8 * 76;
-        return hd('Wasser', `${n}/8`) + `<svg class="glass" viewBox="0 0 66 92" role="img" aria-label="${n} von 8 Gläsern"><clipPath id="gl"><path d="M5 4h56l-6 76a9 9 0 0 1-9 8H20a9 9 0 0 1-9-8z"/></clipPath><g clip-path="url(#gl)"><path d="M0 0h66v92H0z" fill="#fff"/>${n ? `<path d="M0 ${y}q16-6 33 0t33 0v92H0z" fill="#5aa2ee"/><path d="M0 ${y + 4}q16 6 33 0t33 0v92H0z" fill="#2c76c9"/>` : ''}</g></svg>
+        return hd('Wasser', `<span role="img" aria-label="${n} von 8">${pts(n + '/8')}</span>`) + `<svg class="glass" viewBox="0 0 66 92" role="img" aria-label="${n} von 8 Gläsern"><clipPath id="gl"><path d="M5 4h56l-6 76a9 9 0 0 1-9 8H20a9 9 0 0 1-9-8z"/></clipPath><g clip-path="url(#gl)"><path d="M0 0h66v92H0z" fill="#fff"/>${n ? `<path d="M0 ${y}q16-6 33 0t33 0v92H0z" fill="#5aa2ee"/><path d="M0 ${y + 4}q16 6 33 0t33 0v92H0z" fill="#2c76c9"/>` : ''}</g></svg>
           <div class="wq"><button data-a="water" data-n="${n}" aria-label="Ein Glas weniger"${n ? '' : ' disabled'}>−</button><button data-a="water" data-n="${n + 1}" aria-label="Ein Glas mehr"${n < 8 ? '' : ' disabled'}>+</button></div>`;
       }
     },

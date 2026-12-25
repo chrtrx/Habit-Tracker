@@ -16,6 +16,19 @@
     return r.json();
   }
 
+  // Werte für die Ansicht einer einzelnen Einheit, nur was es gibt
+  function daten(x, ok, events) {
+    const o = {}, put = (k, v, f = 1) => { if (v > 0) o[k] = Math.round(v * f) / f; };
+    o.id = String(x.id ?? '');
+    if (ok && !x.type) o.leer = 1; // nur über Strava, ohne Inhalt
+    put('km', x.distance / 1000, 100); put('up', x.total_elevation_gain); put('hr', x.average_heartrate); put('hm', x.max_heartrate);
+    put('w', x.icu_average_watts); put('np', x.icu_weighted_avg_watts); put('load', x.icu_training_load); put('kcal', x.calories);
+    if (!ok && x.description) o.txt = String(x.description).trim().slice(0, 700);
+    const p = ok && x.paired_event_id && events.find(e => e.id === x.paired_event_id);
+    if (p) { put('soll', p.moving_time); if (p.name && p.name !== x.name) o.plan = p.name; }
+    return o;
+  }
+
   // Geplantes und Absolviertes einer Woche; erledigte Pläne erscheinen nur einmal
   async function week(from, to) {
     const own = names();
@@ -35,7 +48,7 @@
     ].sort((a, b) => a.d.localeCompare(b.d));
     const items = [...events.filter(e => inWeek(e) && /^(WORKOUT|RACE)/.test(e.category || '') && !paired.has(e.id)).map(e => [e, false]), ...done.map(a => [a, true])].map(([x, ok]) => {
       const time = String(x.start_date_local).slice(11, 16);
-      return { d: x.start_date_local.slice(0, 10), time: time === '00:00' ? '' : time, name: x.name || SPORT[x.type] || x.type || 'Einheit', art: SPORT[x.type] || '', secs: x.moving_time || 0, done: ok };
+      return { d: x.start_date_local.slice(0, 10), time: time === '00:00' ? '' : time, name: x.name || SPORT[x.type] || x.type || 'Einheit', art: SPORT[x.type] || '', secs: x.moving_time || 0, done: ok, ...daten(x, ok, events) };
     });
     const days = {};
     items.forEach(i => { (days[i.d] ||= { done: 0, plan: 0 })[i.done ? 'done' : 'plan'] += i.secs; });

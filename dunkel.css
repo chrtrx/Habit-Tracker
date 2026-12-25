@@ -37,7 +37,7 @@ header .ib,header .pill{background:#201d26}
 .t-satz{border-radius:34px;background:linear-gradient(#c0559c 0,#a53a94 22%,#6b2a8c 48%,#2b0c40 76%,#22092f 100%);box-shadow:inset 0 0 0 1px #ffffff3d,inset 0 0 10px #ffd9f07a,inset 0 0 38px #ffc4ea52}
 .t-satz .los{border:0;background:#fff;color:#17131c;font-weight:600;min-height:54px;border-radius:27px}
 .t-satz h2{font-weight:500}.nt p{font-weight:500}.nt em{background:#3a114fa6}
-.ringe,.t-satz .ringe{fill:currentColor;stroke:none}.t-satz .ringe circle{r:.36px}
+.ringe{stroke-width:.14}.t-satz .ringe{stroke-width:.11}
 .tile.t-liste{background:linear-gradient(168deg,#1b1d33 0,#3b2440 38%,#8c3f2d 74%,#d0692f 100%);box-shadow:inset 0 0 0 1px #ffffff33,inset 0 0 22px #ffc9a040}
 .t-liste ul{display:grid;gap:8px;padding-top:8px!important;padding-bottom:10px!important}.t-liste .it{border:0;border-radius:29px;padding-left:20px;background:#ffffff1c;min-height:56px}.t-liste .it.done{background:#0d0a147a}.t-liste .ck::before{border-radius:50%;border-color:#fffc}.t-liste .done .ck::before{background:#b79df0;border-color:#b79df0}
 .t-liste .more{padding-right:14px}.t-liste .more button{background:#0006}.t-liste .swiping{background:#4a3040}.t-liste .swdel{border-radius:29px}
@@ -65,3 +65,4 @@ header .ib,header .pill{background:#17151a;box-shadow:inset 0 0 0 1px #ffffff1a}
 .fr b{color:#fff}.t-erholung .lk{color:#fff}
 .add,.acts button,.conn .pill,.more button,.wr select,.zp .acts button,.zt button,.toast button{border-radius:999px}.seg,.drei{border-radius:999px;background:#ffffff14}.seg button,.drei button{border-radius:999px}
 @media(max-width:374px){.tri b{font-size:18px}.tri div+div,.t-route .tri div+div{padding-left:7px}.seg button,.drei button{font-size:13.5px;padding:0;white-space:nowrap}.stat{gap:18px}.stat b{font-size:32px}.stat span{font-size:12px}.step b{min-width:50px;font-size:18px}}
+.t-wasser .h small .ringe{height:1.15em;stroke-width:.17;color:var(--ink)}
