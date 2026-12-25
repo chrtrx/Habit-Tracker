@@ -191,5 +191,24 @@
   });
 
   navigator.storage?.persist?.().catch(() => {});
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+
+  /* ---- Neue Versionen: iOS holt die App oft fertig aus dem Speicher, ohne sie neu zu laden. Darum beim Öffnen nachsehen und in einem ruhigen Moment neu starten ---- */
+  if ('serviceWorker' in navigator) {
+    const sw = navigator.serviceWorker, war = !!sw.controller;
+    let neu = false, auf = Date.now(), getippt = 0;
+    const start = () => {
+      if (!neu || Date.now() - getippt < 2 * 60e3 || document.activeElement?.matches('input,textarea,select,[contenteditable]')) return;
+      if ([...document.querySelectorAll('dialog[open],[role=dialog]')].some(d => d.getClientRects().length)) return;
+      if (!document.hidden && Date.now() - auf > 10e3) return; // mitten in der Benutzung nicht stören
+      neu = false;
+      location.reload();
+    };
+    addEventListener('input', () => { getippt = Date.now(); }, true);
+    sw.addEventListener('controllerchange', () => { neu = war; start(); });
+    const reg = sw.register('./sw.js').catch(() => {});
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) { auf = Date.now(); reg.then(r => r?.update()).catch(() => {}); }
+      start();
+    });
+  }
 })();

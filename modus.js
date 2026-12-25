@@ -1,6 +1,8 @@
 // Aussehen: dunkel, hell oder automatisch wie das Gerät. Ohne Auswahl dunkel, darauf ist die Gestaltung ausgelegt. Läuft im Kopf der Seite, damit nichts aufblitzt.
 (() => {
   const KEY = 'np:modus', dark = matchMedia('(prefers-color-scheme:dark)');
+  // Einmalig: Eine Auswahl aus der Zeit vor dem neuen Aussehen gilt nicht mehr, danach zählt jede neue Wahl
+  try { if (!localStorage.getItem('planer:look')) { localStorage.removeItem(KEY); localStorage.setItem('planer:look', '2'); } } catch { /* egal */ }
   const get = () => { try { const m = JSON.parse(localStorage.getItem(KEY)); return ['hell', 'auto'].includes(m) ? m : 'dunkel'; } catch { return 'dunkel'; } };
   function apply() {
     const m = get(), on = m === 'dunkel' || (m === 'auto' && dark.matches);
