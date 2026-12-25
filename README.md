@@ -4,7 +4,7 @@ Tages-, Wochen- und Jahresplaner als Homescreen-App (PWA), gehostet über GitHub
 
 - `index.html` wird erzeugt, nicht von Hand ändern: `node build.mjs <artifact.html>`
 - `app.css`, `app.js`, `sw.js`: App-Schicht (Tabs, Backup, Offline)
-- `dunkel.css`, `modus.js`: dunkles Aussehen, automatisch wie das Gerät oder fest eingestellt
+- `dunkel.css`, `modus.js`: dunkles Aussehen mit leuchtenden Karten (Standard), dazu hell oder automatisch wie das Gerät
 - `eingabe.js`: versteht kurze Eingaben wie „Zahnarzt Freitag 14:30“ (Datum, Uhrzeit, Dauer)
 - `wetter.js`: Wetter als Laufschrift, Daten vom DWD über Bright Sky, Ortssuche über Open-Meteo, Schrift Doto (`doto.woff2`, Lizenz in `doto-LICENSE.txt`)
 - `fitness.js`: Diagramm Fitness, Ermüdung und Form

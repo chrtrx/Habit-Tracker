@@ -12,7 +12,7 @@ function swap(re, to, name) {
 }
 
 swap(/<meta name="viewport"[^>]*>/, '<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">', 'viewport');
-swap(/<\/head>/, `<meta name="theme-color" content="#ffd9c2">
+swap(/<\/head>/, `<meta name="theme-color" content="#060507">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -21,7 +21,7 @@ swap(/<\/head>/, `<meta name="theme-color" content="#ffd9c2">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="app.css">
-<link rel="stylesheet" href="dunkel.css" id="dunkel" media="(prefers-color-scheme:dark)">
+<link rel="stylesheet" href="dunkel.css" id="dunkel">
 <script src="modus.js"></script>
 <script src="intervals.js"></script>
 </head>`, 'head');
