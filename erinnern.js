@@ -1,12 +1,13 @@
-// Push-Mitteilungen vor jedem Eintrag mit Uhrzeit, ohne weitere App. Lädt nach heute.js.
+// Push-Mitteilungen vor jedem Eintrag mit Uhrzeit und morgens ein Briefing, ohne weitere App. Lädt nach heute.js.
 // Der Text wird schon hier für das Gerät verschlüsselt (RFC 8291). Der Server kennt nur Zeitpunkt und Zustelladresse.
 (() => {
-  const STATE = 'planer:push', VOR = 'planer:push-vor', LOG = 'planer:push-log'; // bleiben aus dem Backup
+  const STATE = 'planer:push', VOR = 'planer:push-vor', LOG = 'planer:push-log', FRUEH = 'planer:push-brief'; // bleiben aus dem Backup
   const URL_ = 'https://egwqevuaeyvyagidjhlz.supabase.co/functions/v1/planer-push', TAGE = 10;
   const { key, addD, pk, todayK } = window.planer, { anon } = window.kalender;
   const json = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
   const read = () => json(STATE, null), write = s => localStorage.setItem(STATE, JSON.stringify(s));
   const ahead = () => +json(VOR, 10) || 10;
+  const frueh = () => json(FRUEH, 7); // Uhrzeit des Briefings, 0 ist aus
   const two = n => String(n).padStart(2, '0'), uhr = d => `${two(d.getHours())}:${two(d.getMinutes())}`;
   const can = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 
@@ -42,8 +43,31 @@
         out.push({ id, t, at, w: late ? at : at - vor });
       }
     }
-    return out.sort((a, b) => a.w - b.w).slice(0, 80);
+    return out.sort((a, b) => a.w - b.w).slice(0, 70);
   }
+
+  /* ---- Morgen-Briefing. Schlaf und Form stehen erst am Morgen fest, die ergänzt sw.js beim Eintreffen (Marke „brief“, darum ohne web_push) ---- */
+  function brief(k) {
+    const list = window.tagesplan(k).filter(x => !x.done), cut = t => { t = String(t || '').trim(); return t.length > 42 ? t.slice(0, 41).trimEnd() + '…' : t; };
+    const say = x => [x.time, cut(x.text) || 'Termin', x.kind === 'train' && x.secs ? `(${window.intervals.dur(x.secs)})` : ''].filter(Boolean).join(' ');
+    const line = (name, l, n) => l.length ? [`${name}: ${l.slice(0, n).map(say).join(', ')}${l.length > n ? ` und ${l.length - n} mehr` : ''}`] : [];
+    const kind = (...w) => list.filter(x => w.includes(x.kind)), rest = list.filter(x => !['train', 'cal'].includes(x.kind));
+    const oben = [...line('Training', kind('train'), 2), ...line('Termine', kind('cal'), 3)], unten = line('Aufgaben', rest, 3);
+    if (!oben.length && !unten.length) oben.push('Heute steht nichts im Planer.');
+    return JSON.stringify({ notification: { title: 'Guten Morgen, dein ' + pk(k).toLocaleDateString('de-DE', { weekday: 'long' }), body: [...oben, ...unten].join('\n'), lang: 'de', tag: 'planer-brief', navigate: new URL('./index.html', location.href).href }, brief: { k, n: oben.length } });
+  }
+  function briefe() {
+    const h = frueh(), now = Date.now(), k0 = todayK();
+    return !h ? [] : Array.from({ length: TAGE }, (_, n) => { const d = addD(pk(k0), n), k = key(d); return { k, w: +new Date(d.getFullYear(), d.getMonth(), d.getDate(), h) }; }).filter(x => x.w > now + 6e4).map(x => ({ ...x, text: brief(x.k) }));
+  }
+  // sw.js kommt nicht an localStorage heran, darum liegt der Schlüssel für intervals.icu auch in der Datenbank dieses Geräts
+  const ablage = v => new Promise((ok, no) => {
+    const r = indexedDB.open('planer-sw', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('kv');
+    r.onerror = () => no(r.error);
+    r.onsuccess = () => { const t = r.result.transaction('kv', 'readwrite'), s = t.objectStore('kv'); v ? s.put(v, 'intervals') : s.delete('intervals'); t.oncomplete = () => { r.result.close(); ok(); }; t.onerror = () => no(t.error); };
+  });
+  const merken = () => ablage(can && read() && frueh() && localStorage.getItem('planer:intervals-key')).catch(() => {});
 
   /* ---- Senden ---- */
   async function post(body) {
@@ -56,7 +80,7 @@
     return await reg.pushManager.getSubscription() || reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: un64((await post({ op: 'key' })).key) });
   }
   let timer = 0, busy = false, again = false, note = '';
-  async function send(test) {
+  async function send(test) { // test: 'timer' oder 'brief'
     clearTimeout(timer); timer = 0;
     const s = read();
     if (!s) return;
@@ -64,18 +88,21 @@
     busy = true;
     try {
       if (Notification.permission !== 'granted') throw new Error('erlaubnis');
-      const sub = await subscribe(), list = plan(), vor = ahead(), sig = JSON.stringify([vor, sub.endpoint, list.map(x => [x.id, x.w])]);
+      const sub = await subscribe(), list = plan(), morgens = briefe(), vor = ahead(), sig = JSON.stringify([vor, sub.endpoint, list.map(x => [x.id, x.w]), morgens]);
+      await merken();
       // Unverändert: höchstens zweimal am Tag erneuern
       if (test || sig !== s.sent || Date.now() - s.at > 12 * 36e5) {
         const queue = await Promise.all(list.map(async x => ({ a: x.w, u: x.at + 6e4, b: await seal(sub, letter(x.t, x.w === x.at ? `Beginnt jetzt, um ${uhr(new Date(x.at))} Uhr` : `In ${vor} Minuten, um ${uhr(new Date(x.at))} Uhr`, x.at)) })));
-        if (test) { const at = Date.now() + 10 * 6e4; queue.push({ a: Date.now() - 1000, u: at, b: await seal(sub, letter('Test: So erinnert dich der Planer', `In 10 Minuten, um ${uhr(new Date(at))} Uhr`, at)) }); }
+        for (const x of morgens) queue.push({ a: x.w, u: x.w + 3 * 36e5, b: await seal(sub, x.text) });
+        if (test === 'brief') queue.push({ a: Date.now() - 1000, u: Date.now() + 6e5, b: await seal(sub, brief(todayK())) });
+        if (test === 'timer') { const at = Date.now() + 10 * 6e4; queue.push({ a: Date.now() - 1000, u: at, b: await seal(sub, letter('Test: So erinnert dich der Planer', `In 10 Minuten, um ${uhr(new Date(at))} Uhr`, at)) }); }
         if (!read()) return; // inzwischen ausgeschaltet
         await post({ op: 'put', token: s.token, endpoint: sub.endpoint, queue });
         const now = Date.now(), old = json(LOG, {}), log = {};
         for (const [id, w] of Object.entries(old)) if (w <= now && +id.split('|')[0] > now) log[id] = w; // schon erinnert, noch nicht begonnen
         for (const x of list) log[x.id] ??= x.w;
         localStorage.setItem(LOG, JSON.stringify(log));
-        if (read()) write({ ...s, sent: sig, at: now, n: list.length });
+        if (read()) write({ ...s, sent: sig, at: now, n: list.length + morgens.length });
         if (test) await post({ op: 'tick' });
       }
       note = '';
@@ -98,15 +125,18 @@
     const on = can && read();
     el.innerHTML = `<div class="hd"><h3>Erinnerungen</h3><small id="erState" role="status"></small></div>` + (on
       ? `<p class="mute" id="erVorT">Minuten vor jedem Eintrag mit Uhrzeit</p><div class="seg" role="group" aria-labelledby="erVorT" style="grid-template-columns:repeat(4,1fr)">${[5, 10, 15, 30].map(v => `<button data-vor="${v}" aria-pressed="${v === ahead()}">${v}</button>`).join('')}</div>
+        <p class="mute" id="erFrT">Briefing am Morgen, Uhrzeit</p><div class="seg" role="group" aria-labelledby="erFrT" style="grid-template-columns:repeat(5,1fr)">${[0, 6, 7, 8, 9].map(v => `<button data-frueh="${v}" aria-pressed="${v === frueh()}">${v || 'Aus'}</button>`).join('')}</div>
+        <p class="mute sm">Training, Termine, Schlaf, Ruhepuls und Form in einer Mitteilung. Schlaf und Form holt dieses Gerät dafür selbst bei intervals.icu, sie gehen nicht über den Server.</p>
         <p class="mute sm">Tippst du auf eine Mitteilung, läuft im Planer der Timer. Termine, die du nur im Apple-Kalender änderst, kennt der Planer nach dem nächsten Öffnen.</p>
-        <button class="add" id="erTest">Test senden</button><button class="pill" id="erOff">Ausschalten</button><p class="msg" role="status"></p>`
-      : can ? `<p class="mute">Der Planer schickt dir vor jedem Eintrag mit Uhrzeit eine Mitteilung, auch wenn er geschlossen ist. Der Text wird auf diesem Gerät verschlüsselt, der Server kennt nur die Uhrzeit.</p><button class="add" id="erOn">Erinnerungen einschalten</button><p class="msg" role="alert"></p>`
+        <button class="add" id="erBrief">Briefing jetzt zeigen</button><button class="pill" id="erTest">Erinnerung testen</button><button class="pill" id="erOff">Ausschalten</button><p class="msg" role="status"></p>`
+      : can ? `<p class="mute">Der Planer schickt dir vor jedem Eintrag mit Uhrzeit eine Mitteilung und morgens ein Briefing, auch wenn er geschlossen ist. Der Text wird auf diesem Gerät verschlüsselt, der Server kennt nur die Uhrzeit.</p><button class="add" id="erOn">Erinnerungen einschalten</button><p class="msg" role="alert"></p>`
       : `<p class="mute">Mitteilungen gehen nur, wenn du den Planer über sein Symbol auf dem Home-Bildschirm öffnest (ab iOS 16.4).</p>`);
     state();
   }
   const say = t => { const m = el.querySelector('.msg'); if (m) m.textContent = t; };
   el.addEventListener('click', async e => {
-    const b = e.target, id = b.id, vor = b.dataset?.vor;
+    const b = e.target, id = b.id, vor = b.dataset?.vor, fr = b.dataset?.frueh;
+    if (fr) { localStorage.setItem(FRUEH, fr); el.querySelectorAll('[data-frueh]').forEach(x => x.setAttribute('aria-pressed', x === b)); soon(); return; }
     if (vor) { localStorage.setItem(VOR, vor); el.querySelectorAll('[data-vor]').forEach(x => x.setAttribute('aria-pressed', x === b)); soon(); return; }
     if (id === 'erOn') {
       b.disabled = true;
@@ -116,13 +146,13 @@
       card();
       if (await send()) voraus();
     }
-    if (id === 'erTest') { b.disabled = true; say('Sende …'); const ok = await send(true); b.disabled = false; say(ok ? 'Gesendet. Die Mitteilung kommt in wenigen Sekunden.' : note || 'Bitte gleich noch einmal versuchen.'); }
+    if (id === 'erTest' || id === 'erBrief') { b.disabled = true; say('Sende …'); const ok = await send(id === 'erBrief' ? 'brief' : 'timer'); b.disabled = false; say(ok ? 'Gesendet. Die Mitteilung kommt in wenigen Sekunden.' : note || 'Bitte gleich noch einmal versuchen.'); }
     if (id === 'erOff') {
       b.disabled = true;
       // Erst löschen, dann vergessen: ohne Token käme man an die Liste nicht mehr heran
       try { await post({ op: 'del', token: read().token }); } catch { b.disabled = false; say('Keine Verbindung, versuch es gleich noch einmal.'); return; }
       [STATE, LOG].forEach(k => localStorage.removeItem(k));
-      clearTimeout(timer); note = '';
+      clearTimeout(timer); note = ''; merken();
       (await (await navigator.serviceWorker.ready).pushManager.getSubscription())?.unsubscribe().catch(() => {});
       card();
     }
@@ -158,11 +188,17 @@
   open(location.hash);
 
   /* ---- Auf dem Laufenden bleiben ---- */
-  const voraus = () => { if (can && read()) window.kalender.voraus(TAGE); };
+  const voraus = () => {
+    if (!can || !read()) return;
+    window.kalender.voraus(TAGE);
+    // Training dieser und der nächsten zwei Wochen, je Woche ab Montag
+    const d = pk(todayK()), mo = addD(d, -((d.getDay() + 6) % 7));
+    for (const n of [0, 7, 14]) window.intervals.ensureWeek(key(addD(mo, n)));
+  };
   const mo = new MutationObserver(soon);
   for (const id of ['tList', 'week', 'inbox']) { const n = document.getElementById(id); if (n) mo.observe(n, { childList: true }); }
-  for (const t of ['bloecke', 'kalender', 'online']) addEventListener(t, soon);
+  for (const t of ['bloecke', 'kalender', 'online', 'intervals']) addEventListener(t, soon);
   // Beim Verlassen sofort, das iPhone hält die Seite gleich danach an
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { voraus(); soon(); } else if (timer) send(); });
-  voraus(); soon();
+  voraus(); soon(); merken();
 })();
