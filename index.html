@@ -245,8 +245,10 @@ async function dlist(c){
   const out=[],pre=LS+c+'/';try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith(pre)&&!k.slice(pre.length).includes('/'))out.push(Object.assign({id:k.slice(pre.length)},JSON.parse(localStorage.getItem(k))))}}catch(e){}return out}
 const P={items:()=>base+'/lists/items',days:()=>base+'/lists/days',habits:()=>base+'/lists/habits',goals:()=>base+'/lists/goals',cfg:()=>base+'/lists/meta/config'};
 const timers={},chain={};
-function save(p,obj){clearTimeout(timers[p]);timers[p]=setTimeout(()=>{const v=cp(obj);chain[p]=(chain[p]||Promise.resolve()).then(()=>dset(p,v)).then(()=>status(),()=>status('Speichern fehlgeschlagen, bitte neu laden'))},300)}
-function del(p){clearTimeout(timers[p]);chain[p]=(chain[p]||Promise.resolve()).then(()=>ddel(p)).catch(()=>status('Löschen fehlgeschlagen'))}
+const offen=new Map();
+for(const e of["pagehide","visibilitychange"])addEventListener(e,()=>{if(e==="pagehide"||document.hidden)for(const f of[...offen.values()])f()},true);
+function save(p,obj){clearTimeout(timers[p]);const jetzt=()=>{clearTimeout(timers[p]);offen.delete(p);const v=cp(obj);chain[p]=(chain[p]||Promise.resolve()).then(()=>dset(p,v)).then(()=>status(),()=>status('Speichern fehlgeschlagen, bitte neu laden'))};offen.set(p,jetzt);timers[p]=setTimeout(jetzt,300)}
+function del(p){clearTimeout(timers[p]);offen.delete(p);chain[p]=(chain[p]||Promise.resolve()).then(()=>ddel(p)).catch(()=>status('Löschen fehlgeschlagen'))}
 const saveItem=it=>save(P.items()+'/'+it.id,it);
 const saveHabit=h=>save(P.habits()+'/'+h.id,h);
 const saveGoal=g=>save(P.goals()+'/'+g.id,g);

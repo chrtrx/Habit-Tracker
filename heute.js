@@ -95,8 +95,18 @@
     // Heute ist durch, also ein Blick auf morgen
     const tk = key(addD(d, 1)), tl = plan(tk), tt = theme(tl, tk), tn = tl.filter(x => x !== tt.fest && x !== tt.trip);
     const ahead = [tt.fest && festText(tt.fest), tt.tripText, ...tn.slice(0, 2).map(x => (at(x) ? x.time + ' ' : '') + cut(x.text))].filter(Boolean);
-    const title = did.length ? did.length === 1 ? `${cut(did[0].text)} ist geschafft` : 'Alles geschafft' : rest.length ? 'Für heute war es das' : h < 18 ? 'Der Tag gehört dir' : 'Der Abend gehört dir';
-    return { ...label(h < 11 ? 'Guten Morgen' : h < 18 ? 'Guten Tag' : 'Guten Abend'), title, more: ahead.length ? `Morgen: ${join(ahead)}` : '' };
+    const title = did.length ? did.length === 1 ? `${cut(did[0].text)} ist geschafft` : 'Alles geschafft' : rest.length ? 'Für heute war es das' : 'Nichts geplant';
+    return { ...label('Heute'), title, more: ahead.length ? `Morgen: ${join(ahead)}` : '' };
+  }
+  // Der Satz oben links: der ganze Tag in Kürze, das Nächste steht in der Karte darunter
+  function gruss() {
+    const k = S.view, d = pk(k), diff = Math.round((d - pk(todayK())) / 864e5), h = new Date().getHours(), ms = Date.now(), list = plan(k), { fest, trip } = theme(list, k), rest = list.filter(x => x !== fest && x !== trip);
+    const a = diff ? { 1: 'Morgen', '-1': 'Gestern' }[diff] || WD[d.getDay()] : h < 11 ? 'Guten Morgen' : h < 18 ? 'Guten Tag' : 'Guten Abend';
+    const l = diff < 0 ? rest.filter(x => x.done || x.kind === 'cal') : rest.filter(x => x.kind === 'cal' ? diff > 0 || typeof x.e !== 'number' || x.e > ms : !x.done);
+    const n = (art, eins, viele) => { const c = l.filter(x => x.kind === art).length; return c ? c === 1 ? eins : c + ' ' + viele : ''; };
+    const w = [n('train', 'ein Training', 'Trainings'), n('cal', 'ein Termin', 'Termine'), n('item', 'eine Aufgabe', 'Aufgaben')].filter(Boolean);
+    if (w.length) return [a, diff < 0 ? `Das war dein Tag: ${join(w)}.` : diff ? `Geplant: ${join(w)}.` : l.length < rest.length ? `Heute noch ${join(w)}.` : `Heute: ${join(w)}.`];
+    return [a, diff < 0 ? 'Hier ist nichts eingetragen.' : diff ? 'Noch ist alles frei.' : rest.length ? 'Für heute ist alles geschafft.' : `Der ${h < 18 ? 'Tag' : 'Abend'} gehört dir.`];
   }
   // Zahlen in Punktschrift, der Doppelpunkt wird gezeichnet
   // Große Zahlen aus feinen, offenen Ringen
@@ -126,6 +136,7 @@
   const hd = (t, s = '') => `<div class="h"><h2>${t}</h2><small>${s}</small></div>`;
   const TILES = {
     wetter: { name: 'Wetter', html: () => window.wetter.html() },
+    gruss: { name: 'Begrüßung', html() { const [a, b] = gruss(); return `<p>${esc(a)}.<span>${esc(b)}</span></p>`; } },
     tage: {
       name: 'Wochenleiste', html() {
         const mon = pk(monday(S.view));
@@ -273,7 +284,7 @@
 
   /* ---- Anordnung ---- */
   const LAY = 'np:layout'; // „np:“, damit die Anordnung mit ins Backup kommt
-  const ORDER = ['wetter', 'tage', 'satz', 'neu', 'monat', 'plan', 'tag', 'liste', 'gewohnheiten', 'erholung', 'verlauf', 'wasser', 'training', 'route', 'stimmung', 'ziele'];
+  const ORDER = ['wetter', 'gruss', 'tage', 'satz', 'neu', 'monat', 'plan', 'tag', 'liste', 'gewohnheiten', 'erholung', 'verlauf', 'wasser', 'training', 'route', 'stimmung', 'ziele'];
   const FIXED = ['cConnect', 'cData']; // nicht ausblendbar, sonst käme man nicht mehr heran
   const readLay = () => { try { return JSON.parse(localStorage.getItem(LAY)) || {}; } catch { return {}; } };
   const ranks = app.TABS.flatMap(x => x[2]), rank = id => { const i = ranks.indexOf(id); return i < 0 ? 99 : i; };
