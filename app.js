@@ -5,9 +5,10 @@
   const TABS = [
     ['heute', 'Heute', [], '<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>'],
     ['woche', 'Woche', ['cWeek'], '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>'],
-    ['koerper', 'Körper', ['cForm', 'cVital', 'cTrain', 'cRoute', 'cBody', 'cCheck'], '<path d="M12 20s-8-4.6-8-10.4A4.4 4.4 0 0 1 12 7a4.4 4.4 0 0 1 8 2.6C20 15.4 12 20 12 20z"/>'],
+    ['koerper', 'Körper', ['cErh', 'cForm', 'cVital', 'cTrain', 'cRoute', 'cBody', 'cCheck'], '<path d="M12 20s-8-4.6-8-10.4A4.4 4.4 0 0 1 12 7a4.4 4.4 0 0 1 8 2.6C20 15.4 12 20 12 20z"/>'],
     ['ziele', 'Ziele', ['cMind', 'cGoals', 'cHab', 'cWheel'], '<path d="M5 21V4h13l-3 4 3 4H5"/>'],
-    ['jahr', 'Jahr', [], '<path d="M4 4h4v4H4zM10 4h4v4h-4zM16 4h4v4h-4zM4 10h4v4H4zM10 10h4v4h-4zM16 10h4v4h-4zM4 16h4v4H4zM10 16h4v4h-4z"/>']
+    ['jahr', 'Jahr', [], '<path d="M4 4h4v4H4zM10 4h4v4h-4zM16 4h4v4h-4zM4 10h4v4H4zM10 10h4v4h-4zM16 10h4v4h-4zM4 16h4v4H4zM10 16h4v4h-4z"/>'],
+    ['einst', 'Einstellungen', ['cKacheln', 'cModus', 'cConnect', 'cData']] // ohne Platz in der Leiste, öffnet über das Zahnrad
   ];
   const known = Object.fromEntries(TABS.flatMap(([t, , ids]) => ids.map(id => [id, t])));
   // Diese Karten ersetzt heute.js durch Kacheln, sie laufen unsichtbar weiter
@@ -126,14 +127,14 @@
     });
   } else {
     note.innerHTML = '<button class="tag" style="min-height:36px">Training verbinden</button>';
-    note.onclick = () => { show('jahr'); con.scrollIntoView({ block: 'center' }); };
+    note.onclick = () => einst('intervals.icu');
   }
 
   /* ---- Tabs ---- */
   const nav = document.createElement('nav');
   nav.id = 'tabs';
   nav.setAttribute('aria-label', 'Bereiche');
-  nav.innerHTML = TABS.map(([t, l, , p]) => `<button data-t="${t}"><svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>${l}</button>`).join('');
+  nav.innerHTML = TABS.filter(x => x[3]).map(([t, l, , p]) => `<button data-t="${t}"><svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>${l}</button>`).join('');
   document.body.append(nav);
   function show(t, stay) {
     tab = t;
@@ -148,8 +149,44 @@
       if (s && n) s.scrollLeft = n.offsetLeft - s.clientWidth / 2;
     }
   }
-  nav.onclick = e => { const b = e.target.closest('button'); if (b) show(b.dataset.t); };
-  window.app = { TABS, tabOf, show, tab: () => tab };
+  nav.onclick = e => { const b = e.target.closest('[data-t]'); if (b) show(b.dataset.t); };
+
+  /* ---- Einstellungen: ein Zahnrad auf jeder Seite, die Verbindungen klappen einzeln auf ---- */
+  const set = document.createElement('button');
+  let woher = 'heute';
+  set.id = 'setBtn';
+  set.className = 'ib';
+  document.querySelector('header .nav').append(set);
+  set.onclick = () => show(tab === 'einst' ? woher : 'einst');
+  addEventListener('tab', ({ detail: t }) => {
+    if (t !== 'einst') woher = t;
+    set.setAttribute('aria-label', t === 'einst' ? 'Einstellungen schließen' : 'Einstellungen');
+    set.innerHTML = t === 'einst' ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>'
+      : '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 3v2.6M12 18.4V21M3 12h2.6M18.4 12H21M5.6 5.6l1.9 1.9M16.5 16.5l1.9 1.9M5.6 18.4l1.9-1.9M16.5 7.5l1.9-1.9"/><circle cx="12" cy="12" r="6.6"/></svg>';
+  });
+  const kc = document.createElement('section');
+  kc.className = 'card w12';
+  kc.id = 'cKacheln';
+  kc.innerHTML = '<div class="hd"><h2>Kacheln</h2></div><p class="mute">Lege fest, was du auf einer Seite siehst und in welcher Reihenfolge.</p><div class="drei"><button data-kacheln="heute">Heute</button><button data-kacheln="koerper">Körper</button><button data-kacheln="ziele">Ziele</button></div>';
+  con.before(kc);
+  const kopf = c => { const h = c.querySelector(':scope>.hd'); if (h && h.getAttribute('aria-expanded') !== String(c.classList.contains('auf'))) { h.setAttribute('role', 'button'); h.tabIndex = 0; h.setAttribute('aria-expanded', c.classList.contains('auf')); } };
+  const koepfe = () => con.querySelectorAll('.conn').forEach(kopf);
+  new MutationObserver(koepfe).observe(con, { childList: true, subtree: true });
+  koepfe();
+  const klapp = (c, an = !c.classList.contains('auf')) => { c.classList.toggle('auf', an); kopf(c); };
+  con.addEventListener('click', e => { const h = e.target.closest('.conn>.hd'); if (h) klapp(h.parentElement); });
+  con.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.conn>.hd')) { e.preventDefault(); klapp(e.target.parentElement); } });
+  // Öffnet die Einstellungen gleich an der richtigen Stelle
+  function einst(name) {
+    show('einst');
+    const c = [...con.querySelectorAll('.conn')].find(x => x.querySelector('h3')?.textContent === name);
+    if (c) { klapp(c, true); c.scrollIntoView({ block: 'center' }); }
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest?.('[data-go]'), t = b?.dataset.go;
+    if (t === 'einst') einst(b.dataset.auf); else if (TABS.some(x => x[0] === t)) show(t);
+  });
+  window.app = { TABS, tabOf, show, einst, tab: () => tab };
   show('heute');
 
   // Tag in der Woche antippen öffnet ihn unter „Heute“

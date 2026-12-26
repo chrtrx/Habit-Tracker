@@ -12,7 +12,7 @@
   dark.addEventListener('change', apply);
   apply();
   const NAMES = [['dunkel', 'Dunkel'], ['hell', 'Hell'], ['auto', 'Automatisch']];
-  // Karte unter „Jahr“
+  // Karte in den Einstellungen
   function card() {
     const c = document.createElement('section');
     c.className = 'card w12';

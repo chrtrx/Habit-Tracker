@@ -360,3 +360,26 @@ header #todayBtn{padding-inline:12px;flex:none}
 @media(max-width:350px){.zr{gap:6px}.zr>div{padding:2px}.zr button{width:35px;height:44px;background:none}.zr b{font-size:15px}.zk button{font-size:11px}}
 /* Kleine Bildschirme: die Bausteine machen den Uhrzeiten Platz, solange ein Eintrag gewählt ist */
 @media(max-height:640px){.t-plan:has(.zr) .zt{display:none}}
+
+/* Einstellungen: Verbindungen einzeln aufklappen */
+.conn>.hd{cursor:pointer;min-height:44px;margin:0;align-items:center}.conn>.hd small{margin-left:auto}.conn>.hd::after{content:"";flex:none;width:8px;height:8px;margin:0 4px 0 12px;border:solid var(--mute);border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}.conn.auf>.hd::after{transform:translateY(2px) rotate(-135deg)}
+.conn{padding:6px 0}.conn.auf{padding-bottom:16px}.conn:not(.auf)>:not(.hd){display:none!important}.conn.auf>.hd{margin-bottom:8px}
+#cKacheln .drei{gap:4px}#cKacheln .drei button{background:var(--card);color:var(--ink)}#cErh .lk{display:none}
+
+/* Eintragen: Vorschläge für Tag und Uhrzeit */
+.nc{display:flex;flex-wrap:wrap;gap:8px;padding:10px 0 2px}.nc[hidden],.nc [hidden]{display:none}
+.nc>*{position:relative;display:inline-flex;align-items:center;min-height:44px;padding:0 15px;border:0;border-radius:22px;background:var(--card);color:var(--ink);font-size:15px;font-weight:500;cursor:pointer}.nc .on{background:var(--ink);color:var(--on)}
+.nc input{position:absolute;inset:0;width:100%;height:100%;opacity:0;border:0;padding:0;font-size:16px;cursor:pointer}.nc label:focus-within{outline:2px solid var(--ink);outline-offset:2px}
+#neu{border:0;border-radius:28px;padding:18px 20px 20px;width:min(440px,calc(100vw - 28px));margin:calc(env(safe-area-inset-top) + 9vh) auto auto;background:var(--card);color:var(--ink)}#neu::backdrop{background:#0b0811a6}
+.nk{display:flex;align-items:center;justify-content:space-between}.nk h2{margin:0;font-size:20px;font-weight:600}#neu .zx{margin:0 -10px 0 0}#neuIn{width:100%;box-sizing:border-box;min-height:54px;margin-top:8px;border:0;border-radius:18px;padding:0 16px;background:var(--card2);color:inherit;font-size:17px}
+#neu .nc>*{background:var(--card2)}#neu .nc .on{background:var(--ink)}#neu .add{width:100%;justify-content:center;margin:16px 0 0;min-height:52px}
+#tabs{right:82px}#plus{position:absolute!important;left:calc(100% + 8px);top:50%;width:60px;height:60px;min-height:0!important;transform:translateY(-50%);border-radius:50%!important;background:var(--ink);color:var(--on)!important;box-shadow:0 10px 30px #33244f2e}#plus svg{width:26px;height:26px;stroke-width:2.2}
+@media(max-width:374px){#tabs{padding:6px 5px;right:76px}#tabs button{font-size:11px}#plus{width:54px;height:54px}}
+@media(min-width:900px){#tabs{right:auto}#plus{left:50%;top:calc(100% + 10px);transform:translateX(-50%)}}
+
+/* Offen geblieben */
+.t-rest ul{margin:0;padding:0;list-style:none}.t-rest .it{border:0;min-height:48px}.t-rest .tx small{color:var(--mute);margin:0}.t-rest .ck::before{border-radius:50%}.rk{display:flex;gap:8px;margin-top:10px}.rk button{flex:1;justify-content:center;margin:0;min-height:48px}.rk .pill{background:var(--card2)}
+
+/* Woche: Einträge ziehen */
+.wtip{margin:0 2px 12px;font-size:14px}.wd h3{display:flex;align-items:center;gap:8px;white-space:nowrap}.wd h3 small{margin-left:auto}.wp{flex:none;width:44px;height:44px;margin:-10px -10px -10px 0;border:0;background:none;color:var(--acc2);font-size:22px;line-height:1}
+.ev{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}.ev.weg{opacity:.3}.wz{position:fixed!important;z-index:40;margin:0!important;pointer-events:none;box-shadow:0 14px 30px #0006,0 0 0 2px var(--ink);background-color:var(--card)}.wd.ziel{outline:2px solid var(--ink);outline-offset:-2px}

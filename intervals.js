@@ -134,6 +134,15 @@
     dur, route, weekOf: k => getKey() ? (mem[k] ||= readCache()[k]) : null,
     // Aus dem Speicher ist eine Woche sofort da, nach einer halben Stunde wird sie trotzdem neu geholt
     ensureWeek: k => { if (!mem[k] || Date.now() - (frisch[k] || 0) > 30 * 60e3) ensure(k, k, shift(k, 6), w => { mem[k] = w; frisch[k] = Date.now(); writeCache(k, w); }); },
+    // Geplante Einheit auf einen anderen Tag legen, direkt im Plan von intervals.icu
+    async move(id, von, nach, time) {
+      const r = await fetch(API + 'events/' + encodeURIComponent(id), { method: 'PUT', headers: { Authorization: 'Basic ' + btoa('API_KEY:' + getKey()), 'Content-Type': 'application/json' }, body: JSON.stringify({ start_date_local: `${nach}T${time || '00:00'}:00` }), signal: AbortSignal.timeout(15000) });
+      if (!r.ok) throw Object.assign(new Error('HTTP ' + r.status), { status: r.status });
+      // Alles Gemerkte ist jetzt alt
+      Object.keys(frisch).forEach(k => delete frisch[k]);
+      Object.keys(months).forEach(k => delete months[k]);
+      pending.clear();
+    },
     ensureMonth: (from, to) => ensure('m' + from, from, to, w => { months[from] = { to, items: w.items }; }),
     itemsOn(k) {
       const mon = shift(k, -((new Date(+k.slice(0, 4), k.slice(5, 7) - 1, +k.slice(8)).getDay() + 6) % 7));

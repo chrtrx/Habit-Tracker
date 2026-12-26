@@ -258,7 +258,7 @@ function status(m){$('status').textContent=m||(db?'Gespeichert in deinem Konto Â
 
 /* ---------- undo ---------- */
 let undoFn=null,tt=null;
-function toast(msg,fn){undoFn=fn;$('tMsg').textContent=msg;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>{$('toast').hidden=true;undoFn=null},6000)}
+function toast(msg,fn){undoFn=fn;$('undo').hidden=!fn;$('tMsg').textContent=msg;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>{$('toast').hidden=true;undoFn=null},6000)}
 $('undo').onclick=()=>{if(undoFn)undoFn();undoFn=null;$('toast').hidden=true};
 
 /* ---------- parsing ---------- */
@@ -438,7 +438,9 @@ hot?.ready?hot.ready(start):start(hot?.data??{});
 <script src="kalender.js"></script>
 <script src="eintragen.js"></script>
 <script src="zeitstrahl.js"></script>
+<script src="neu.js"></script>
 <script src="heute.js"></script>
+<script src="woche.js"></script>
 <script src="einheit.js"></script>
 <script src="mindmap.js"></script>
 <script src="erinnern.js"></script>
