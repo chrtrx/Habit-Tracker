@@ -195,14 +195,16 @@ body:not([data-tab=heute]) #heute,.editing #heute,.editing main{display:none}
 .zg{position:relative;cursor:copy;background:repeating-linear-gradient(var(--line) 0 1px,transparent 1px 56px) 52px 0/100% 100% no-repeat}
 .zh span{position:absolute;left:8px;transform:translateY(-50%);font-size:12px;color:var(--mute)}
 .zc{position:absolute;inset:0 8px 0 54px}
-.zb{color:var(--ink);position:absolute;z-index:2;overflow:hidden;border-radius:9px;padding:4px 8px;font-size:14px;line-height:1.25;cursor:grab;background:var(--lila);border-left:4px solid var(--plum2);outline-offset:1px;border-right:2px solid var(--card);background-clip:padding-box;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.zb{color:var(--ink);position:absolute;z-index:2;overflow:hidden;border-radius:9px;padding:4px 8px 4px 13px;font-size:14px;line-height:1.25;cursor:grab;background:var(--lila);outline-offset:1px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .zb b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.zb span{display:block;font-size:12px;color:var(--soft);white-space:nowrap}
-.zb.low{display:flex;gap:6px;align-items:center;padding:0 8px}.zb.low span{flex:none}
-.zb.cal{background-color:color-mix(in srgb,var(--c) 24%,var(--card));border-left-color:var(--c)}.zb.train{background-color:color-mix(in srgb,var(--train) 24%,var(--card));border-left-color:var(--train)}.zb.fix{cursor:pointer}
+.zb.low{display:flex;gap:6px;align-items:center;padding:0 8px 0 13px}.zb.low span{flex:none}
+.zb.cal{background-color:color-mix(in srgb,var(--c) 24%,var(--card));--rand:var(--c)}.zb.train{background-color:color-mix(in srgb,var(--train) 24%,var(--card));--rand:var(--train)}.zb.fix{cursor:pointer}
 .zb.done b{text-decoration:line-through;color:var(--mute)}
-.zb.sel{z-index:4;box-shadow:0 0 0 2px var(--ink);border-right-color:transparent}.zb.sel:not(.fix){touch-action:none}
+.zb.sel{z-index:4;box-shadow:0 0 0 2px var(--ink)}.zb.sel:not(.fix){touch-action:none}
 .zb.drag{z-index:6;cursor:grabbing;box-shadow:0 0 0 2px var(--ink),0 12px 26px #33244f59}
-.rs{position:absolute;left:0;right:0;bottom:0;height:16px;cursor:ns-resize;touch-action:none}.rs::after{content:"";position:absolute;left:50%;bottom:3px;width:30px;height:4px;margin-left:-15px;border-radius:4px;background:var(--ink)}
+.zb::before{content:"";position:absolute;inset:0 auto 0 0;width:4px;background:var(--rand,var(--plum2))}
+/* Griffe zum Ziehen: oben der Beginn, unten das Ende */
+.rs,.ro{position:absolute;left:0;right:0;bottom:0;height:22px;cursor:ns-resize;touch-action:none}.ro{bottom:auto;top:0;left:auto;width:42%;height:26px}.low .rs{left:auto;width:42%}.rs::after,.ro::after{content:"";position:absolute;left:50%;bottom:4px;width:38px;height:5px;margin-left:-19px;border-radius:5px;background:var(--ink)}.ro::after{bottom:auto;top:5px}
 .ghost{position:absolute;left:0;right:0;height:26px;border:2px dashed #8d83a0;border-radius:9px;font-size:13px;padding:1px 8px;color:var(--mute)}
 .zn{position:absolute;z-index:5;left:48px;right:0;height:2px;margin-top:-1px;background:#d92c1a;pointer-events:none}.zn span{position:absolute;right:100%;top:50%;transform:translateY(-50%);background:#d92c1a;color:#fff;font-size:12px;font-weight:600;border-radius:8px;padding:2px 5px}
 .zpast{position:absolute;inset:0 0 auto 52px;background:#33244f0d;pointer-events:none}
@@ -291,7 +293,6 @@ html{--oben:calc(env(safe-area-inset-top) + 8px);--unten:calc(90px + env(safe-ar
   #heute .t-monat{display:flex;flex-direction:column;min-height:calc(var(--hoch,100svh) - var(--oben) - var(--unten))}.t-monat .mg{flex:1;grid-auto-rows:minmax(74px,1fr)}
   .t-plan>*{flex:none}.t-plan .zw,.t-plan>ul{flex:1;min-height:0}.t-plan .zs{height:100%}.t-plan>ul{overflow-y:auto}.t-plan .seg{margin:10px 0 0}
   .t-plan .zd{flex-wrap:nowrap;overflow-x:auto;margin:10px -18px 0;padding:0 18px;scrollbar-width:none}.t-plan .zd span{flex:none}
-  .t-plan .zp .acts{flex-wrap:nowrap;overflow-x:auto;margin:0 -18px;padding:0 18px;scrollbar-width:none}.t-plan .zp .acts button{flex:none}
 }
 /* Auf dem Telefon wischt man durch die Monate, die Pfeile bleiben für Vorlesehilfen */
 @media(hover:none){.mn{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.t-monat{position:relative}}
@@ -350,3 +351,12 @@ header #todayBtn{padding-inline:12px;flex:none}
 @media(max-width:374px){#einheit dl{gap:14px 6px}#einheit dt{font-size:12px}#einheit dd{font-size:17px}#einheit dd small{font-size:11.5px}}
 /* Begrüßung oben links */
 .t-gruss{background:none;padding:2px 0 6px;box-shadow:none!important}.t-gruss p{margin:0;font-size:clamp(25px,7.4vw,30px);font-weight:500;line-height:1.16;letter-spacing:-.025em;text-wrap:balance;overflow-wrap:anywhere}.t-gruss span{display:block;text-wrap:balance;color:#a5317c}
+
+/* Gewählter Eintrag im Tagesplan: Regler und Knöpfe, alles ohne Wischen */
+.zp .zl{display:flex;align-items:center;gap:8px;margin:0 0 6px}.zl b{flex:1;min-width:0;font-size:17px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.zx{flex:none;width:44px;height:44px;margin:-6px -8px -6px 0;border-radius:50%;background:none;font-size:24px;color:var(--mute)}
+.zr{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}.zr>div{display:flex;align-items:center;justify-content:space-between;border-radius:28px;padding:4px;background:var(--card2)}.zr button{flex:none;width:46px;height:46px;border-radius:50%;background:var(--card);font-size:24px;line-height:1;font-weight:400;touch-action:manipulation}.zr button:disabled{opacity:.35}
+.zr p{margin:0;text-align:center;line-height:1.2;min-width:0;white-space:nowrap}.zr small{display:block;font-size:12px;color:var(--mute)}.zr b{font-size:16px;font-weight:600;font-variant-numeric:tabular-nums}
+.zk{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:2px;margin:8px -8px 0}.zk button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:52px;padding:4px 0;border-radius:14px;background:none;font-size:12px;font-weight:500;white-space:nowrap}.zk svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}.zk .weg{color:#c0301c}
+@media(max-width:350px){.zr{gap:6px}.zr>div{padding:2px}.zr button{width:35px;height:44px;background:none}.zr b{font-size:15px}.zk button{font-size:11px}}
+/* Kleine Bildschirme: die Bausteine machen den Uhrzeiten Platz, solange ein Eintrag gewählt ist */
+@media(max-height:640px){.t-plan:has(.zr) .zt{display:none}}
