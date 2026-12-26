@@ -71,7 +71,7 @@ window.wetter = (() => {
       w.sun && `Sonne ${clock(w.sun[0])} bis ${clock(w.sun[1])}`].filter(Boolean).join(' · ');
   }
   function html() {
-    if (!read(ORT)) return '<button class="lk" data-go="jahr">Ort fürs Wetter eingeben</button>';
+    if (!read(ORT)) return '<button class="lk" data-go="einst" data-auf="Wetter">Ort fürs Wetter eingeben</button>';
     const t = text();
     if (!t) return failed ? '<p>Wetter gerade nicht verfügbar</p>' : '';
     const k = short();

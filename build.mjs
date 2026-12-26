@@ -25,11 +25,13 @@ swap(/<\/head>/, `<meta name="theme-color" content="#060507">
 <script src="modus.js"></script>
 <script src="intervals.js"></script>
 </head>`, 'head');
-swap(/<\/body>/, '<script src="eingabe.js"></script>\n<script src="wetter.js"></script>\n<script src="fitness.js"></script>\n<script src="app.js"></script>\n<script src="koerper.js"></script>\n<script src="kalender.js"></script>\n<script src="eintragen.js"></script>\n<script src="zeitstrahl.js"></script>\n<script src="heute.js"></script>\n<script src="einheit.js"></script>\n<script src="mindmap.js"></script>\n<script src="erinnern.js"></script>\n<script src="geheim.js"></script>\n<script src="widget.js"></script>\n<script src="claude.js"></script>\n<script src="abgleich.js"></script>\n</body>', 'body');
+swap(/<\/body>/, '<script src="eingabe.js"></script>\n<script src="wetter.js"></script>\n<script src="fitness.js"></script>\n<script src="app.js"></script>\n<script src="koerper.js"></script>\n<script src="kalender.js"></script>\n<script src="eintragen.js"></script>\n<script src="zeitstrahl.js"></script>\n<script src="neu.js"></script>\n<script src="heute.js"></script>\n<script src="woche.js"></script>\n<script src="einheit.js"></script>\n<script src="mindmap.js"></script>\n<script src="erinnern.js"></script>\n<script src="geheim.js"></script>\n<script src="widget.js"></script>\n<script src="claude.js"></script>\n<script src="abgleich.js"></script>\n</body>', 'body');
 // Speichern wartet kurz auf weitere Änderungen; beim Verlassen der App sofort schreiben
 swap(/function save\(p,obj\)\{clearTimeout\(timers\[p\]\);timers\[p\]=setTimeout\(\(\)=>\{/, 'const offen=new Map();\nfor(const e of["pagehide","visibilitychange"])addEventListener(e,()=>{if(e==="pagehide"||document.hidden)for(const f of[...offen.values()])f()},true);\nfunction save(p,obj){clearTimeout(timers[p]);const jetzt=()=>{clearTimeout(timers[p]);offen.delete(p);', 'save');
 swap(/neu laden'\)\)\},300\)\}/, "neu laden'))};offen.set(p,jetzt);timers[p]=setTimeout(jetzt,300)}", 'save, Ende');
 swap(/function del\(p\)\{clearTimeout\(timers\[p\]\);/, 'function del(p){clearTimeout(timers[p]);offen.delete(p);', 'del');
+// Meldungen ohne Rückweg zeigen auch keinen Knopf dafür
+swap(/function toast\(msg,fn\)\{undoFn=fn;/, "function toast(msg,fn){undoFn=fn;$('undo').hidden=!fn;", 'toast');
 // heute.js braucht Zugriff auf Zustand und Funktionen des Planers
 swap(/const p=parse\(v\);const it=\{id:uid\(\),text:p\.text,date:p\.date,time:p\.time,done:false,created:Date\.now\(\)\};/, 'const p=window.lies(v);const it={id:uid(),text:p.text,date:p.date||(p.time?todayK():null),time:p.time,...(p.dur?{dur:p.dur}:{}),done:false,created:Date.now()};', 'Eingabe');
 swap(/const hot=window\.claude\?\.hot;\n(?=hot\?\.ready)/, 'window.planer={S,day,itemsOn,habitsDue,streak,saveItem,render,key,pk,addD,todayK,loadTrain,toast,delItem:i=>del(P.items()+"/"+i.id)};\nconst hot=window.claude?.hot;\n', 'Start');

@@ -12,7 +12,7 @@
   const hm = s => Math.floor(s / 3600) + ':' + String(Math.round(s % 3600 / 60)).padStart(2, '0');
   const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
   const tick = '<svg viewBox="0 0 14 11" aria-hidden="true"><path d="m1 5 4 4 8-8"/></svg>';
-  let form = null, route = null, openId = '', aendern = '', month = '', monthFor = '';
+  let eingabe = null, form = null, route = null, openId = '', aendern = '', month = '', monthFor = '';
 
   const VIEW = 'np:plan-ansicht';
   const strahl = () => localStorage.getItem(VIEW) !== '"liste"';
@@ -49,6 +49,13 @@
     const fest = all.find(x => FEST.test(x.text.trim())), trip = all.filter(x => x !== fest).sort((a, b) => days(b) - days(a))[0];
     const n = trip ? days(trip) : 0, nth = trip ? Math.round((pk(k) - pk(String(trip.s).slice(0, 10))) / 864e5) + 1 : 0;
     return { fest, trip, tripText: trip && (n > 1 ? `${cut(trip.text)}, Tag\u00a0${nth}\u00a0von\u00a0${n}` : cut(trip.text)) };
+  }
+  const liegen = () => { const t = todayK(), ab = key(addD(pk(t), -7)); return S.items.filter(i => i.date && i.date < t && i.date >= ab && !i.time && !i.done && !i.egal).sort((a, b) => b.date.localeCompare(a.date)); };
+  function auffangen(heute) {
+    const l = liegen(), alt = l.map(i => i.date), t = todayK();
+    l.forEach(i => { if (heute) i.date = t; else i.egal = true; saveItem(i); });
+    render(); paint();
+    toast(heute ? `${plural(l.length, 'Aufgabe', 'Aufgaben')} auf heute gelegt` : 'Bleibt am alten Tag stehen', () => { l.forEach((i, n) => { i.date = alt[n]; delete i.egal; saveItem(i); }); render(); paint(); });
   }
   const festText = x => (/^(\d\.|tag der)/i.test(x.text) ? 'der ' : '') + x.text.trim();
   function headline() {
@@ -135,11 +142,21 @@
   const icon = x => x.kind !== 'train' ? ICON[x.kind] : /rad|ride|bike/i.test(x.art) ? ICON.rad : /lauf|run|wander|geh/i.test(x.art) ? ICON.lauf : ICON.sport;
 
   /* ---- Kacheln ---- */
-  const connect = t => `<p>${t}</p><button class="lk" data-go="jahr">Mit intervals.icu verbinden</button>`;
+  const connect = t => `<p>${t}</p><button class="lk" data-go="einst" data-auf="intervals.icu">Mit intervals.icu verbinden</button>`;
   const hd = (t, s = '') => `<div class="h"><h2>${t}</h2><small>${s}</small></div>`;
   const TILES = {
     wetter: { name: 'Wetter', html: () => window.wetter.html() },
     gruss: { name: 'Begrüßung', html() { const [a, b] = gruss(); return `<p>${esc(a)}.<span>${esc(b)}</span></p>`; } },
+    // Nur Aufgaben ohne Uhrzeit: Was eine Uhrzeit hatte, gilt am nächsten Tag als vorbei
+    rest: {
+      name: 'Offen geblieben', html() {
+        const l = S.view === todayK() ? liegen() : [];
+        if (!l.length) return '';
+        const g = key(addD(pk(todayK()), -1)), n = plural(l.length, 'Aufgabe', 'Aufgaben');
+        return hd(l.every(i => i.date === g) ? `${n} von gestern offen` : `${n} offen geblieben`) + '<ul>' + l.slice(0, 3).map(i => `<li class="it item flat"><span class="tx">${esc(i.text)}${i.date === g ? '' : ` <small>${window.neu.kurz(i.date)}</small>`}</span><button class="ck" data-a="tog" data-id="${esc(i.id)}" aria-label="${esc(i.text)} ist erledigt"></button></li>`).join('') + '</ul>'
+          + (l.length > 3 ? `<p class="mute">und ${l.length - 3} weitere</p>` : '') + '<div class="rk"><button class="add" data-rest="heute">Auf heute</button><button class="pill" data-rest="weg">Weg damit</button></div>';
+      }
+    },
     tage: {
       name: 'Wochenleiste', html() {
         const mon = pk(monday(S.view));
@@ -158,9 +175,9 @@
           + (S.view < todayK() || lay('heute').off.includes('plan') ? '' : '<button class="los" data-plan>Tag planen</button>');
       }
     },
-    neu: { name: 'Schnelleingabe', once: true, html: () => '<form id="nForm"><input id="nIn" autocomplete="off" enterkeyhint="done" placeholder="Was steht an?" aria-label="Neuer Eintrag"><button aria-label="Eintragen">+</button></form><p id="nMsg" role="status"></p>' },
+    neu: { name: 'Schnelleingabe', once: true, html: () => '<form id="nForm"><input id="nIn" autocomplete="off" enterkeyhint="done" placeholder="Was steht an?" aria-label="Neuer Eintrag"><button aria-label="Eintragen">+</button></form>' + window.neu.chips() + '<p id="nMsg" role="status"></p>' },
     tag: {
-      name: 'Tagesliste', html() {
+      name: 'Tagesliste', off: true, html() {
         const l = plan(S.view), can = l.filter(x => x.kind !== 'cal'), isT = S.view === todayK(), ms = Date.now(), max = l.length > 6 ? 5 : 6;
         if (!l.length) return '';
         // Volle Tage beginnen beim Nächsten, nicht bei dem, was schon vorbei ist
@@ -178,7 +195,7 @@
       }
     },
     erholung: {
-      name: 'Erholung', html() {
+      name: 'Erholung', off: true, html() {
         if (!iv.connected()) return hd('Erholung') + connect('Hier siehst du, wie frisch du bist.');
         if (!form) return hd('Erholung') + '<p>Noch keine Werte.</p>';
         const f = F(form.now), z = f != null ? zone(f) : -1, pos = Math.max(2, Math.min(98, (f + 45) / 85 * 100)), day = form.day.split('-'), all = [0, 1, 2, 3, 4];
@@ -201,7 +218,7 @@
       }
     },
     wasser: {
-      name: 'Wasser', half: 1, html() {
+      name: 'Wasser', half: 1, off: true, html() {
         const n = Math.min(8, day(S.view).water || 0), y = 88 - n / 8 * 76;
         return hd('Wasser', `<span role="img" aria-label="${n} von 8">${pts(n + '/8')}</span>`) + `<svg class="glass" viewBox="0 0 66 92" role="img" aria-label="${n} von 8 Gläsern"><clipPath id="gl"><path d="M5 4h56l-6 76a9 9 0 0 1-9 8H20a9 9 0 0 1-9-8z"/></clipPath><g clip-path="url(#gl)"><path d="M0 0h66v92H0z" fill="#fff"/>${n ? `<path d="M0 ${y}q16-6 33 0t33 0v92H0z" fill="#5aa2ee"/><path d="M0 ${y + 4}q16 6 33 0t33 0v92H0z" fill="#2c76c9"/>` : ''}</g></svg>
           <div class="wq"><button data-a="water" data-n="${n}" aria-label="Ein Glas weniger"${n ? '' : ' disabled'}>−</button><button data-a="water" data-n="${n + 1}" aria-label="Ein Glas mehr"${n < 8 ? '' : ' disabled'}>+</button></div>`;
@@ -287,8 +304,8 @@
 
   /* ---- Anordnung ---- */
   const LAY = 'np:layout'; // „np:“, damit die Anordnung mit ins Backup kommt
-  const ORDER = ['wetter', 'gruss', 'tage', 'satz', 'neu', 'monat', 'plan', 'tag', 'liste', 'gewohnheiten', 'erholung', 'verlauf', 'wasser', 'training', 'route', 'stimmung', 'ziele'];
-  const FIXED = ['cConnect', 'cData']; // nicht ausblendbar, sonst käme man nicht mehr heran
+  const ORDER = ['wetter', 'gruss', 'rest', 'tage', 'satz', 'neu', 'monat', 'plan', 'tag', 'liste', 'gewohnheiten', 'erholung', 'verlauf', 'wasser', 'training', 'route', 'stimmung', 'ziele'];
+  const FIXED = ['cConnect', 'cData', 'cKacheln']; // nicht ausblendbar, sonst käme man nicht mehr heran
   const readLay = () => { try { return JSON.parse(localStorage.getItem(LAY)) || {}; } catch { return {}; } };
   const ranks = app.TABS.flatMap(x => x[2]), rank = id => { const i = ranks.indexOf(id); return i < 0 ? 99 : i; };
   const cards = t => [...document.querySelectorAll('main .card')].filter(c => app.tabOf(c.id) === t).sort((a, b) => rank(a.id) - rank(b.id));
@@ -304,7 +321,9 @@
 
   // Einmalig bei eigener Anordnung: Training und Strecke nach „Körper“, Tagesplan direkt hinter den Kalender
   { const l = readLay(); if (l.heute && !l.koerperTraining) { l.heute.off = [...new Set([...(l.heute.off || []), 'training', 'route'])]; const o = l.heute.order; if (o?.includes('monat') && o.includes('plan')) { o.splice(o.indexOf('plan'), 1); o.splice(o.indexOf('monat') + 1, 0, 'plan'); } l.koerperTraining = true; localStorage.setItem(LAY, JSON.stringify(l)); } }
-  const body = { training: 'cTrain', route: 'cRoute' };
+  // Einmalig: „Heute“ zeigt nichts mehr doppelt. Erholung und Wasser stehen unter „Körper“, die Tagesliste steckt im Tagesplan
+  { const l = readLay(); if (!l.kurz) { if (l.heute) { const o = l.heute.off || []; l.heute.off = [...new Set([...o, 'erholung', 'wasser', ...(o.includes('plan') ? [] : ['tag'])])]; } l.kurz = l.koerperTraining = true; localStorage.setItem(LAY, JSON.stringify(l)); } }
+  const body = { erholung: 'cErh', training: 'cTrain', route: 'cRoute' };
   for (const [id, card] of Object.entries(body)) {
     const c = document.createElement('section');
     c.className = 'card tile t-' + id;
@@ -312,7 +331,7 @@
     document.querySelector('main').append(c);
   }
   function paintBody() {
-    for (const [id, card] of Object.entries(body)) { const c = $(card), h = TILES[id].html(); if (c.last !== h) { c.last = h; c.innerHTML = h; } }
+    for (const [id, card] of Object.entries(body)) { const c = $(card), h = id === 'erholung' && !iv.connected() ? '' : TILES[id].html(); if (c.last !== h) { c.last = h; c.innerHTML = h; } }
   }
 
   /* ---- Einrasten: immer so viele Kacheln je Bildschirm, wie ganz hineinpassen ---- */
@@ -426,7 +445,7 @@
     $('todayBtn').hidden = isT;
     document.body.dataset.tab = t;
     for (const id of ['prev', 'next']) $(id).hidden = !['heute', 'woche', 'koerper'].includes(t);
-    $('editBtn').hidden = t !== 'heute' && cards(t).length < 2;
+    $('editBtn').hidden = ed.hidden; // Anpassen beginnt in den Einstellungen, hier schließt man es nur
   }
   function arrange(t) {
     if (t === 'heute') return;
@@ -442,7 +461,8 @@
   const eb = document.createElement('button');
   eb.id = 'editBtn';
   eb.className = 'ib';
-  eb.setAttribute('aria-label', 'Kacheln anpassen');
+  eb.setAttribute('aria-label', 'Anpassen beenden');
+  eb.hidden = true;
   eb.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>';
   document.querySelector('header .nav').append(eb);
   eb.onclick = () => ed.hidden ? openEdit() : closeEdit();
@@ -454,6 +474,7 @@
       <ul>${order.map(id => `<li data-id="${id}" class="e-${id}${off.includes(id) ? ' off' : ''}"><button class="grip" aria-label="${esc(title(id))} verschieben, Pfeiltasten hoch und runter"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9h14M5 15h14"/></svg></button><span>${esc(title(id))}</span>${FIXED.includes(id) ? '<small>immer sichtbar</small>' : `<button class="sw" role="switch" aria-checked="${!off.includes(id)}" aria-label="${esc(title(id))} anzeigen"></button>`}</li>`).join('')}</ul>
       <button class="lk" id="edReset">Standard wiederherstellen</button>`;
     ed.hidden = false;
+    head();
     document.body.classList.add('editing');
     pages();
     scrollTo(0, 0);
@@ -463,6 +484,7 @@
     if (ed.hidden) return;
     ed.hidden = true;
     document.body.classList.remove('editing');
+    head();
     paint();
     arrange(app.tab());
   }
@@ -525,24 +547,16 @@
       render(); paint();
       return;
     }
-    const v = $('nIn').value.trim();
-    if (!v) return;
-    const p = parse(v);
-    const it = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), text: p.text, date: p.date || (p.time ? todayK() : null), time: p.time, done: false, created: Date.now() };
-    if (p.dur) it.dur = p.dur;
-    p.date = it.date;
-    S.items.push(it);
-    saveItem(it);
-    render();
-    $('nIn').value = '';
-    const d = p.date && pk(p.date);
-    if ($('nMsg')) $('nMsg').textContent = d ? `Eingetragen für ${p.date === todayK() ? 'heute' : WD[d.getDay()] + ', ' + d.getDate() + '.' + (d.getMonth() + 1) + '.'}${p.time ? ' um ' + p.time : ''}` : 'Auf deiner Liste, ohne Datum';
+    const r = eingabe.rein();
+    if (!r) return;
+    if ($('nMsg')) $('nMsg').textContent = r.wo;
     clearTimeout(root.msg);
     root.msg = setTimeout(() => { if ($('nMsg')) $('nMsg').textContent = ''; }, 4000);
   });
   root.addEventListener('click', e => {
     const b = e.target.closest('button');
     if (!b) return;
+    if (b.dataset.rest) return auffangen(b.dataset.rest === 'heute');
     if (b.dataset.plan != null) { els.plan.scrollIntoView({ behavior: calm.matches ? 'auto' : 'smooth', block: 'start' }); return; }
     if (b.dataset.turn) { turn(+b.dataset.turn); return; }
     if (b.dataset.view) { localStorage.setItem(VIEW, JSON.stringify(b.dataset.view)); paint(); return; }
@@ -550,7 +564,6 @@
     if (b.dataset.mt != null) { month = S.view.slice(0, 7); paint(); return; } // zurück zum Monat des gewählten Tages
     if (b.dataset.m) { turn(+b.dataset.m, els.monat); return; }
     if (b.dataset.a === 'go') setTimeout(loadTrain); // Woche im Tab „Woche“ nachladen
-    if (b.dataset.go) app.show(b.dataset.go);
     if (b.dataset.ae) { aendern = b.dataset.ae; paint(); $('aeT')?.focus(); return; }
     if (b.dataset.ax != null) { aendern = ''; paint(); return; }
     if (b.dataset.open) { aendern = ''; openId = openId === b.dataset.open ? '' : b.dataset.open; paint(); }
@@ -693,4 +706,8 @@
   zeit.bind(els.plan);
   arrange(app.tab());
   paint();
+  // Die Kachel zur Eingabe wird nur einmal gezeichnet, auch wenn sie ausgeblendet ist
+  if (!els.neu.innerHTML) { els.neu.innerHTML = els.neu.last = TILES.neu.html(); }
+  eingabe = window.neu.wire(els.neu, () => S.view > todayK() ? S.view : todayK());
+  document.addEventListener('click', e => { const k = e.target.closest?.('[data-kacheln]'); if (k) { app.show(k.dataset.kacheln); openEdit(); } });
 })();

@@ -1,5 +1,5 @@
 // Schickt einen verschlüsselten Auszug (heute, morgen, Gewohnheiten, Ziele) an das Widget.
-// Erst nach dem Einschalten unter Jahr → Verbindungen. Lädt nach heute.js und geheim.js.
+// Erst nach dem Einschalten unter Einstellungen → Verbindungen. Lädt nach heute.js und geheim.js.
 (() => {
   const STATE = 'planer:widget'; // { token, id, key, sent, at }, bleibt aus dem Backup
   const URL_ = 'https://egwqevuaeyvyagidjhlz.supabase.co/functions/v1/planer-widget', BASE = 'https://chrtrx.github.io/Habit-Tracker/';
