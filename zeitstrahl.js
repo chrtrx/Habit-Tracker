@@ -65,15 +65,26 @@ window.makeZeit = ({ S, plan, saveItem, render, repaint, parse, todayK, pk, esc,
   }
 
   const block = x => `<div class="zb ${x.kind}${x.done ? ' done' : ''}${x.fixed ? ' fix' : ''}${x.id === sel ? ' sel' : ''}${x.d * PX / 60 < 38 ? ' low' : ''}" data-b="${esc(x.id)}" role="button" tabindex="0" aria-label="${esc(x.text)}, ${hm(x.s)} bis ${hm(x.s + x.d)}" aria-pressed="${x.id === sel}"
-    style="top:${(x.s - range[0]) * PX / 60}px;height:${Math.max(22, x.d * PX / 60 - 2)}px;left:${x.lane / x.of * 100}%;width:${100 / x.of}%${x.color ? `;--c:${x.color}` : ''}"><b>${esc(x.text)}</b><span>${hm(x.s)}–${hm(x.s + x.d)}</span>${x.id === sel && x.kind === 'item' ? '<i class="rs" aria-hidden="true"></i>' : ''}</div>`;
+    style="top:${(x.s - range[0]) * PX / 60}px;height:${Math.max(22, x.d * PX / 60 - 2)}px;left:${x.lane / x.of * 100}%;width:calc(${100 / x.of}% - 2px)${x.color ? `;--c:${x.color}` : ''}"><b>${esc(x.text)}</b><span>${hm(x.s)}–${hm(x.s + x.d)}</span>${x.id === sel && x.kind === 'item' ? (x.d * PX / 60 >= 52 ? '<i class="ro" aria-hidden="true"></i>' : '') + '<i class="rs" aria-hidden="true"></i>' : ''}</div>`;
 
+  const svg = p => `<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
+  const ico = {
+    ok: svg('<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>'), stift: svg('<path d="m4 20 1-4L16 5l3 3L8 19zM14 7l3 3"/>'), merk: svg('<path d="M7 4h10v16l-5-4-5 4z"/>'),
+    uhr: svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2M4 4l16 16"/>'), weg: svg('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>'), info: svg('<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.5"/>')
+  };
   function panel(list) {
     const x = list.find(i => i.id === sel);
     if (!x) return `<form class="zf" data-zf><input id="zIn" autocomplete="off" enterkeyhint="done" placeholder="${slot == null ? 'Eigener Eintrag' : 'Was um ' + hm(slot) + '?'}" aria-label="Eigener Eintrag"><button aria-label="Einplanen">+</button></form>`;
     if (x.kind === 'item' && form(x.id)) return `<div class="zp">${form(x.id)}</div>`;
     const note = x.kind === 'cal' ? 'Kommt aus deinem Kalender und lässt sich nur dort ändern.' : x.fixed ? 'Absolviertes Training aus intervals.icu.' : '';
-    return `<div class="zp"><p><b>${esc(x.text)}</b> <span>${hm(x.s)}–${hm(x.s + x.d)}, ${len(x.d)}</span></p>${note ? `<p class="mute">${note}</p>` : `<div class="acts">
-      <button data-z="-15" aria-label="15 Minuten früher">Früher</button><button data-z="15" aria-label="15 Minuten später">Später</button>${x.kind === 'item' ? `<button data-len="-15" aria-label="15 Minuten kürzer"${x.d > STEP ? '' : ' disabled'}>Kürzer</button><button data-len="15" aria-label="15 Minuten länger">Länger</button><button data-a="tog" data-id="${esc(x.id)}">${x.done ? 'Wieder offen' : 'Erledigt'}</button><button data-ae="${esc(x.id)}">Ändern</button><button data-keep>Als Baustein merken</button><button data-z="off">Ohne Uhrzeit</button><button data-a="del" data-id="${esc(x.id)}">Löschen</button>` : '<button data-z="off">Ohne Uhrzeit</button>'}</div>`}</div>`;
+    const own = x.kind === 'item', zu = '<button class="zx" data-zu aria-label="Auswahl schließen">×</button>';
+    const info = x.kind === 'train' ? `<button data-einheit="${S.view}" data-name="${esc(x.text)}">${ico.info}Details</button>` : '';
+    if (note) return `<div class="zp"><p class="zl"><b>${esc(x.text)}</b>${zu}</p><p class="mute">${hm(x.s)}–${hm(x.s + x.d)}, ${len(x.d)}. ${note}</p>${info ? `<div class="zk">${info}</div>` : ''}</div>`;
+    // Alles auf einen Blick statt in einer Zeile zum Wischen: zwei Regler, darunter gleich breite Knöpfe
+    const regler = (name, wert, art, ab, auf, weniger, mehr) => `<div role="group" aria-label="${name}"><button id="z${art}m" data-${art}="-15" aria-label="15 Minuten ${weniger}"${ab ? '' : ' disabled'}>−</button><p><small>${name}</small><b aria-live="polite">${wert}</b></p><button id="z${art}p" data-${art}="15" aria-label="15 Minuten ${mehr}"${auf ? '' : ' disabled'}>+</button></div>`;
+    return `<div class="zp"><p class="zl"><b>${esc(x.text)}</b>${zu}</p>
+      <div class="zr">${regler('Beginn', hm(x.s), 'z', x.s > 0, x.s < 1440 - STEP, 'früher', 'später')}${own ? regler('Dauer', len(x.d), 'len', x.d > STEP, x.s + x.d < 1440, 'kürzer', 'länger') : ''}</div>
+      <div class="zk">${own ? `<button data-a="tog" data-id="${esc(x.id)}">${ico.ok}${x.done ? 'Offen' : 'Erledigt'}</button><button data-ae="${esc(x.id)}">${ico.stift}Ändern</button><button data-keep aria-label="Als Baustein merken">${ico.merk}Merken</button>` : info}<button data-z="off" aria-label="Ohne Uhrzeit">${ico.uhr}Ohne Zeit</button>${own ? `<button class="weg" data-a="del" data-id="${esc(x.id)}">${ico.weg}Löschen</button>` : ''}</div></div>`;
   }
 
   function html() {
@@ -97,6 +108,8 @@ window.makeZeit = ({ S, plan, saveItem, render, repaint, parse, todayK, pk, esc,
     n.hidden = past.hidden = !today;
     n.style.top = past.style.height = y + 'px';
     n.firstChild.textContent = hm(m);
+    // Die Stundenzahl weicht der roten Uhrzeit, sonst liegen sie übereinander
+    el.querySelectorAll('.zh span').forEach((h, i) => { h.style.visibility = today && Math.abs(range[0] + i * 60 - m) < 18 ? 'hidden' : ''; });
   }
   /* ---- Wohin der Zeitstrahl von selbst schaut ---- */
   const at = m => Math.max(0, Math.round((m - range[0]) * PX / 60 - 4)); // knapp über der Uhrzeit
@@ -152,7 +165,8 @@ window.makeZeit = ({ S, plan, saveItem, render, repaint, parse, todayK, pk, esc,
     const b = e.target.closest('button'), d = b?.dataset;
     if (!b) return;
     const cur = split(S.view).timed.find(x => x.id === sel);
-    if (d.edit != null) { edit = !edit; repaint(); }
+    if (d.zu != null) { sel = ''; repaint(); }
+    else if (d.edit != null) { edit = !edit; repaint(); }
     else if (d.drop != null) { const l = blocks(), [x] = l.splice(+d.drop, 1); store(BKEY, l); repaint(); toast('Baustein entfernt', () => { l.splice(+d.drop, 0, x); store(BKEY, l); repaint(); }); }
     else if (d.add != null) { const [t, n] = blocks()[+d.add]; add(el, t, n, free(S.view, n)); }
     else if (d.put != null) {
@@ -177,7 +191,14 @@ window.makeZeit = ({ S, plan, saveItem, render, repaint, parse, todayK, pk, esc,
     add(el, p.text, d, p.time ? mins(p.time) : free(k, d), k);
   }
   function bind(el) {
-    const pick = id => { sel = sel === id ? '' : id; slot = null; repaint(); };
+    const pick = id => {
+      sel = sel === id ? '' : id; slot = null; repaint();
+      // Die Bedienung unten nimmt Platz weg: den gewählten Block wieder ganz ins Bild holen
+      const s = el.querySelector('.zs'), c = sel && split(S.view).timed.find(x => x.id === sel);
+      if (!c || !s) return;
+      const top = c.s * PX / 60, over = top + c.d * PX / 60 + 24 - s.scrollTop - s.clientHeight;
+      if (over > 0) s.scrollTop += Math.min(over, Math.max(0, top - 8 - s.scrollTop));
+    };
     el.addEventListener('keydown', e => {
       const b = e.target.closest?.('.zb');
       if (!b) return;
@@ -221,7 +242,7 @@ window.makeZeit = ({ S, plan, saveItem, render, repaint, parse, todayK, pk, esc,
       if (!b || e.button || b.classList.contains('fix') || (e.pointerType !== 'mouse' && b.dataset.b !== sel)) return;
       const box = el.querySelector('.zs'), g = el.querySelector('.zg'), cur = split(S.view).timed.find(x => x.id === b.dataset.b);
       if (!cur) return;
-      const size = e.target.classList.contains('rs'), y0 = e.clientY - g.getBoundingClientRect().top;
+      const size = e.target.classList.contains('rs'), kopf = e.target.classList.contains('ro'), y0 = e.clientY - g.getBoundingClientRect().top;
       let y = e.clientY, m = cur.s, d = cur.d, on = false;
       const step = () => {
         const diff = (y - g.getBoundingClientRect().top - y0) / PX * 60;
@@ -229,6 +250,7 @@ window.makeZeit = ({ S, plan, saveItem, render, repaint, parse, todayK, pk, esc,
         on = dragging = true;
         b.classList.add('drag');
         if (size) { d = Math.max(STEP, Math.min(1440 - cur.s, Math.round((cur.d + diff) / STEP) * STEP)); b.style.height = d * PX / 60 - 2 + 'px'; }
+        else if (kopf) { const bis = cur.s + cur.d; m = Math.max(0, Math.min(bis - STEP, Math.round((cur.s + diff) / STEP) * STEP)); d = bis - m; b.style.top = m * PX / 60 + 'px'; b.style.height = d * PX / 60 - 2 + 'px'; }
         else { m = Math.max(range[0], Math.min(range[1] - Math.min(cur.d, 60), Math.round((cur.s + diff) / STEP) * STEP)); b.style.top = (m - range[0]) * PX / 60 + 'px'; }
         b.querySelector('span').textContent = hm(m) + '–' + hm(m + d);
       };
@@ -244,7 +266,7 @@ window.makeZeit = ({ S, plan, saveItem, render, repaint, parse, todayK, pk, esc,
         b.moved = true;
         setTimeout(() => { b.moved = false; });
         sel = cur.id;
-        if (ev.type === 'pointerup' && (m !== cur.s || d !== cur.d)) place(cur.id, m, size ? d : 0);
+        if (ev.type === 'pointerup' && (m !== cur.s || d !== cur.d)) place(cur.id, m, size || kopf ? d : 0);
         b.classList.remove('drag');
         repaint(true);
       };

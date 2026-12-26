@@ -67,3 +67,4 @@ header .ib,header .pill{background:#17151a;box-shadow:inset 0 0 0 1px #ffffff1a}
 @media(max-width:374px){.tri b{font-size:18px}.tri div+div,.t-route .tri div+div{padding-left:7px}.seg button,.drei button{font-size:13.5px;padding:0;white-space:nowrap}.stat{gap:18px}.stat b{font-size:32px}.stat span{font-size:12px}.step b{min-width:50px;font-size:18px}}
 .t-wasser .h small .ringe{height:1.15em;stroke-width:.17;color:var(--ink)}
 .t-gruss span{color:#eba6d8}
+@media(min-width:351px){.zr button{background:#ffffff1a}}.zk .weg{color:#ff8d78}
