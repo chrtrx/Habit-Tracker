@@ -5,9 +5,10 @@ Tages-, Wochen- und Jahresplaner als Homescreen-App (PWA), gehostet über GitHub
 - `index.html` wird erzeugt, nicht von Hand ändern: `node build.mjs <artifact.html>`
 - `app.css`, `app.js`, `sw.js`: App-Schicht (Tabs, Backup, Offline)
 - `dunkel.css`, `modus.js`: dunkles Aussehen mit leuchtenden Karten (Standard), dazu hell oder automatisch wie das Gerät
-- `eingabe.js`: versteht kurze Eingaben wie „Zahnarzt Freitag 14:30“ (Datum, Uhrzeit, Dauer)
+- `eingabe.js`: versteht kurze Eingaben wie „Zahnarzt Freitag 14:30“ oder „Müll jeden Montag“ (Datum, Uhrzeit, Dauer, Wiederholung)
 - `wetter.js`: Wetter als Laufschrift, Daten vom DWD über Bright Sky, Ortssuche über Open-Meteo, Schrift Doto (`doto.woff2`, Lizenz in `doto-LICENSE.txt`)
 - `fitness.js`: Diagramm Fitness, Ermüdung und Form
+- `eintrag.js`: ein einzelner Eintrag: ändern (Tag, Uhrzeit, Dauer, Wiederholung), Wiederholungen (Regeln in `np:serien`, die Einträge selbst stehen einige Wochen voraus als gewöhnliche Einträge im Plan), Suche, dazu Gewohnheiten und Ziele bearbeiten und Gewohnheiten aussetzen (`pause` am Tag)
 - `neu.js`: Eintragen von jeder Seite (+ neben der Leiste) mit Vorschlägen für Tag und Uhrzeit
 - `heute.js`: Kacheln der Seite „Heute“ mit Einrasten beim Scrollen, Bearbeitungsmodus, liegen gebliebene Aufgaben, Abhaken nach Ablauf, Erholung, Training und Strecke unter „Körper“
 - `woche.js`: Einträge und geplantes Training in der Woche auf einen anderen Tag ziehen (Training wird in intervals.icu verschoben)

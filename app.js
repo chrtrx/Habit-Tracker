@@ -22,8 +22,14 @@
   box.innerHTML = `<div class="hd"><h2>Deine Daten</h2></div><div id="data">
     <p class="mute">Deine Einträge liegen auf diesem Gerät. Weitergegeben wird nur, was du unter „Verbindungen“ einschaltest. Sichere sie ab und zu, zum Beispiel in „Dateien“.</p>
     <button class="add" id="exp">Sichern</button><button class="pill" id="imp">Wiederherstellen</button>
-    <input type="file" id="impF" accept=".json,application/json" hidden></div>`;
+    <p class="mute" id="expS"></p><input type="file" id="impF" accept=".json,application/json" hidden></div>`;
   document.querySelector('main').append(box);
+
+  // Alles liegt nur auf diesem Gerät, darum steht hier, wie alt die letzte Sicherung ist
+  const GES = 'planer:gesichert';
+  const stand = () => { const z = +localStorage.getItem(GES); $('expS').textContent = z ? `Zuletzt gesichert am ${new Date(z).toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' })}.` : 'Auf diesem Gerät noch nie gesichert.'; };
+  const gesichert = () => { localStorage.setItem(GES, Date.now()); stand(); };
+  stand();
 
   const PRE = 'np:';
   const dump = () => Object.fromEntries(Object.keys(localStorage).filter(k => k.startsWith(PRE)).map(k => [k, localStorage.getItem(k)]));
@@ -32,12 +38,13 @@
     const name = `planer-${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}.json`;
     const file = new File([JSON.stringify({ app: 'planer', data: dump() })], name, { type: 'application/json' });
     if (navigator.canShare?.({ files: [file] })) {
-      try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === 'AbortError') return; }
+      try { await navigator.share({ files: [file] }); gesichert(); return; } catch (e) { if (e.name === 'AbortError') return; }
     }
     const a = document.createElement('a');
     a.href = URL.createObjectURL(file);
     a.download = name;
     a.click();
+    gesichert();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
   $('imp').onclick = () => $('impF').click();

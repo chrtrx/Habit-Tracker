@@ -25,16 +25,24 @@ swap(/<\/head>/, `<meta name="theme-color" content="#060507">
 <script src="modus.js"></script>
 <script src="intervals.js"></script>
 </head>`, 'head');
-swap(/<\/body>/, '<script src="eingabe.js"></script>\n<script src="wetter.js"></script>\n<script src="fitness.js"></script>\n<script src="app.js"></script>\n<script src="koerper.js"></script>\n<script src="kalender.js"></script>\n<script src="eintragen.js"></script>\n<script src="zeitstrahl.js"></script>\n<script src="neu.js"></script>\n<script src="heute.js"></script>\n<script src="woche.js"></script>\n<script src="einheit.js"></script>\n<script src="mindmap.js"></script>\n<script src="erinnern.js"></script>\n<script src="geheim.js"></script>\n<script src="widget.js"></script>\n<script src="claude.js"></script>\n<script src="abgleich.js"></script>\n</body>', 'body');
+swap(/<\/body>/, '<script src="eingabe.js"></script>\n<script src="wetter.js"></script>\n<script src="fitness.js"></script>\n<script src="app.js"></script>\n<script src="koerper.js"></script>\n<script src="kalender.js"></script>\n<script src="eintragen.js"></script>\n<script src="eintrag.js"></script>\n<script src="zeitstrahl.js"></script>\n<script src="neu.js"></script>\n<script src="heute.js"></script>\n<script src="woche.js"></script>\n<script src="einheit.js"></script>\n<script src="mindmap.js"></script>\n<script src="erinnern.js"></script>\n<script src="geheim.js"></script>\n<script src="widget.js"></script>\n<script src="claude.js"></script>\n<script src="abgleich.js"></script>\n</body>', 'body');
 // Speichern wartet kurz auf weitere Änderungen; beim Verlassen der App sofort schreiben
 swap(/function save\(p,obj\)\{clearTimeout\(timers\[p\]\);timers\[p\]=setTimeout\(\(\)=>\{/, 'const offen=new Map();\nfor(const e of["pagehide","visibilitychange"])addEventListener(e,()=>{if(e==="pagehide"||document.hidden)for(const f of[...offen.values()])f()},true);\nfunction save(p,obj){clearTimeout(timers[p]);const jetzt=()=>{clearTimeout(timers[p]);offen.delete(p);', 'save');
 swap(/neu laden'\)\)\},300\)\}/, "neu laden'))};offen.set(p,jetzt);timers[p]=setTimeout(jetzt,300)}", 'save, Ende');
 swap(/function del\(p\)\{clearTimeout\(timers\[p\]\);/, 'function del(p){clearTimeout(timers[p]);offen.delete(p);', 'del');
 // Meldungen ohne Rückweg zeigen auch keinen Knopf dafür
 swap(/function toast\(msg,fn\)\{undoFn=fn;/, "function toast(msg,fn){undoFn=fn;$('undo').hidden=!fn;", 'toast');
+// Wochen über den Monatswechsel nennen beide Monate
+swap(/\$\('wTitle'\)\.textContent=`Woche \$\{kw\} · \$\{mon\.getDate\(\)\}\.–\$\{sun\.getDate\(\)\}\. \$\{MON\[sun\.getMonth\(\)\]\}`;/, "$('wTitle').textContent=`Woche ${kw} · ${mon.getDate()}.${mon.getMonth()===sun.getMonth()?'–':' '+MON[mon.getMonth()]+' – '}${sun.getDate()}. ${MON[sun.getMonth()]}`;", 'Wochentitel');
+// Voller Speicher darf nicht stillschweigend Einträge verlieren
+swap(/async function dset\(p,v\)\{if\(db\)return db\.doc\(p\)\.set\(v\);try\{localStorage\.setItem\(LS\+p,JSON\.stringify\(v\)\)\}catch\(e\)\{\}\}/, "async function dset(p,v){if(db)return db.doc(p).set(v);localStorage.setItem(LS+p,JSON.stringify(v))}", 'dset');
+swap(/function status\(m\)\{/, "function status(m){if(m)toast(m,null);", 'status');
+// Ausgesetzte Gewohnheiten sind nicht fällig und halten die Serie an
+swap(/return S\.habits\.filter\(h=>\(h\.days\|\|\[\]\)\.includes\(d\)\)\}/, "return S.habits.filter(h=>(h.days||[]).includes(d)&&!S.days[k]?.pause?.[h.id])}", 'habitsDue');
+swap(/for\(let i=0;i<730;i\+\+\)\{if\(\(h\.days\|\|\[\]\)\.includes\(dow\(d\)\)\)\{/, "for(let i=0;i<730;i++){if((h.days||[]).includes(dow(d))&&!S.days[key(d)]?.pause?.[h.id]){", 'streak');
 // heute.js braucht Zugriff auf Zustand und Funktionen des Planers
 swap(/const p=parse\(v\);const it=\{id:uid\(\),text:p\.text,date:p\.date,time:p\.time,done:false,created:Date\.now\(\)\};/, 'const p=window.lies(v);const it={id:uid(),text:p.text,date:p.date||(p.time?todayK():null),time:p.time,...(p.dur?{dur:p.dur}:{}),done:false,created:Date.now()};', 'Eingabe');
-swap(/const hot=window\.claude\?\.hot;\n(?=hot\?\.ready)/, 'window.planer={S,day,itemsOn,habitsDue,streak,saveItem,render,key,pk,addD,todayK,loadTrain,toast,delItem:i=>del(P.items()+"/"+i.id)};\nconst hot=window.claude?.hot;\n', 'Start');
+swap(/const hot=window\.claude\?\.hot;\n(?=hot\?\.ready)/, 'window.planer={S,day,itemsOn,habitsDue,streak,saveItem,saveHabit,saveGoal,saveDay,render,key,pk,addD,todayK,loadTrain,toast,delItem:i=>del(P.items()+"/"+i.id)};\nconst hot=window.claude?.hot;\n', 'Start');
 // Das Repo ist öffentlich: keine privaten Notion-IDs veröffentlichen
 html = html.replace(/<meta name="claude:search"[^>]*>\n?/, '')
   .replace(/collection:\/\/[0-9a-f-]{36}/g, '');

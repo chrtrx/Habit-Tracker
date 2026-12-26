@@ -69,3 +69,5 @@ header .ib,header .pill{background:#17151a;box-shadow:inset 0 0 0 1px #ffffff1a}
 .t-gruss span{color:#eba6d8}
 @media(min-width:351px){.zr button{background:#ffffff1a}}.zk .weg{color:#ff8d78}
 .nc>*{background:#1c1920}#neu .nc>*{background:#ffffff14}.nc .on,#neu .nc .on{background:var(--ink)}#neuIn{border-radius:27px}#plus{background:linear-gradient(#cfcbd4,#fff 46%,#fff);color:#17131c!important;box-shadow:0 14px 40px #000}.wz{background-color:#26222d}
+
+.fen .acts .weg,.serweg{color:#ff8d78}.fen{box-shadow:inset 0 0 0 1px #ffffff1f}
