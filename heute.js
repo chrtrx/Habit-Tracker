@@ -698,8 +698,23 @@
     addEventListener('pointercancel', end);
   });
   // Minuten und „jetzt“ laufen mit
+  // Einträge mit Uhrzeit haken sich ab, sobald sie vorbei sind. Wer den Haken wieder wegnimmt, behält recht, bis sich die Zeit ändert
+  function vorbei() {
+    if (document.querySelector('.wz')) return; // gerade wird gezogen
+    const ab = key(addD(pk(todayK()), -7)), jetzt = Date.now(), neu = S.items.filter(i => {
+      if (!i.date || !/^\d\d:\d\d$/.test(i.time || '') || i.done || i.date < ab || i.auto === marke(i)) return false;
+      const e = pk(i.date);
+      e.setHours(+i.time.slice(0, 2), +i.time.slice(3) + (i.dur || 30));
+      return +e <= jetzt;
+    });
+    neu.forEach(i => { i.done = true; i.auto = marke(i); saveItem(i); });
+    if (neu.length) { render(); paint(); }
+  }
+  const marke = i => `${i.date} ${i.time} ${i.dur || 30}`;
+  vorbei();
+  setInterval(() => { if (document.visibilityState === 'visible') vorbei(); }, 20e3);
   setInterval(() => { if (document.visibilityState === 'visible' && app.tab() === 'heute') paint(); }, 20e3);
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') paint(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { vorbei(); paint(); } });
   addEventListener('wetter', paint);
   addEventListener('fitness', () => { paint(); window.fitness.settle(); });
   addEventListener('zurueck', () => { zeit.recenter(); paint(); });
