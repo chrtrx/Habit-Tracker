@@ -63,15 +63,17 @@ header .ib,header .pill{background:#17151a;box-shadow:inset 0 0 0 1px #ffffff1a}
 .pill,.lk.back{border-radius:999px}
 #tabs{border-radius:34px;background:#141217e6;-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}#tabs button{border-radius:28px}
 .fr b{color:#fff}.t-erholung .lk{color:#fff}
-.add,.acts button,.conn .pill,.more button,.wr select,.zp .acts button,.zt button,.toast button{border-radius:999px}.seg,.drei{border-radius:999px;background:#ffffff14}.seg button,.drei button{border-radius:999px}
+.add,.acts button,.conn .pill,.more button,.zp .acts button,.zt button,.toast button{border-radius:999px}.seg,.drei{border-radius:999px;background:#ffffff14}.seg button,.drei button{border-radius:999px}
 @media(max-width:374px){.tri b{font-size:18px}.tri div+div,.t-route .tri div+div{padding-left:7px}.seg button,.drei button{font-size:13.5px;padding:0;white-space:nowrap}.stat{gap:18px}.stat b{font-size:32px}.stat span{font-size:12px}.step b{min-width:50px;font-size:18px}}
 .t-wasser .h small .ringe{height:1.15em;stroke-width:.17;color:var(--ink)}
 .t-gruss span{color:#eba6d8}
 @media(min-width:351px){.zr button{background:#ffffff1a}}.zk .weg{color:#ff8d78}
-.nc>*{background:#1c1920}#neu .nc>*{background:#ffffff14}.nc .on,#neu .nc .on{background:var(--ink)}#neuIn{border-radius:27px}#plus{background:linear-gradient(#cfcbd4,#fff 46%,#fff);color:#17131c!important;box-shadow:0 14px 40px #000}.wz{background-color:#26222d}
+.nc>*{background:#1c1920}.nc .on{background:var(--ink)}#plus{background:linear-gradient(#cfcbd4,#fff 46%,#fff);color:#17131c!important;box-shadow:0 14px 40px #000}.wz{background-color:#26222d}
 
 .fen .acts .weg,.serweg{color:#ff8d78}.fen{box-shadow:inset 0 0 0 1px #ffffff1f}
 /* Schmale Geräte: Knöpfe oben bleiben ganz im Bild */
 @media(max-width:389px){header{gap:4px}html:not([data-tab=heute]) body:not([data-tab=heute]) header h1{font-size:25px;min-width:0}[data-tab=heute] header h1{font-size:16px}header .nav{gap:2px}}
 @media(max-width:359px){html:not([data-tab=heute]) body:not([data-tab=heute]) header h1{font-size:20px}[data-tab=heute] header h1{font-size:14px}header .nav{gap:0}header .nav .pill{padding:0 6px;font-size:14px}header .nav .ib{width:38px}}
-#eintrag,.bk{background:#1b181f}#eintrag .gr{background:#28242e}.gr.tun .weg{color:#ff8d78}
+:is(#eintrag,#neu),.bk{background:#1b181f}:is(#eintrag,#neu) .gr{background:#28242e}.gr.tun .weg{color:#ff8d78}
+.conn :is(#ivOff,#calOff,#clOff,#erOff,#wgOff){color:#ff8d78}#calList:not(:empty),.wr{background:#28242e}#calList input[type=checkbox]:checked{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14' fill='none' stroke='%2317131c' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2.5 7.5 3 3 6-7'/%3E%3C/svg%3E")}
+#neu{background:#1b181f}
