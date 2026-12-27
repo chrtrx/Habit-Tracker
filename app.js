@@ -20,14 +20,14 @@
   box.className = 'card w12';
   box.id = 'cData';
   box.innerHTML = `<div class="hd"><h2>Deine Daten</h2></div><div id="data">
+    <button class="zr" id="exp"><span>Sichern</span><small id="expS"></small></button><button class="zr" id="imp"><span>Wiederherstellen</span></button>
     <p class="mute">Deine Einträge liegen auf diesem Gerät. Weitergegeben wird nur, was du unter „Verbindungen“ einschaltest. Sichere sie ab und zu, zum Beispiel in „Dateien“.</p>
-    <button class="add" id="exp">Sichern</button><button class="pill" id="imp">Wiederherstellen</button>
-    <p class="mute" id="expS"></p><input type="file" id="impF" accept=".json,application/json" hidden></div>`;
+    <input type="file" id="impF" accept=".json,application/json" hidden></div>`;
   document.querySelector('main').append(box);
 
   // Alles liegt nur auf diesem Gerät, darum steht hier, wie alt die letzte Sicherung ist
   const GES = 'planer:gesichert';
-  const stand = () => { const z = +localStorage.getItem(GES); $('expS').textContent = z ? `Zuletzt gesichert am ${new Date(z).toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' })}.` : 'Auf diesem Gerät noch nie gesichert.'; };
+  const stand = () => { const z = +localStorage.getItem(GES); $('expS').textContent = z ? `Zuletzt ${new Date(z).toLocaleDateString('de-DE', { day: 'numeric', month: 'numeric', year: 'numeric' })}` : 'Noch nie'; };
   const gesichert = () => { localStorage.setItem(GES, Date.now()); stand(); };
   stand();
 
@@ -143,7 +143,10 @@
   nav.setAttribute('aria-label', 'Bereiche');
   nav.innerHTML = TABS.filter(x => x[3]).map(([t, l, , p]) => `<button data-t="${t}"><svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>${l}</button>`).join('');
   document.body.append(nav);
+  // Beim Verlassen der Einstellungen geht die Unterseite zu
+  const schliess = () => { con.classList.remove('unter'); con.querySelectorAll('.conn.auf').forEach(c => { c.classList.remove('auf'); c.querySelector('.hd')?.setAttribute('aria-expanded', false); }); };
   function show(t, stay) {
+    if (t !== tab) schliess();
     tab = t;
     // Neue, noch unbekannte Karten landen unter „Jahr“, damit nichts verschwindet
     document.querySelectorAll('main .card').forEach(c => c.classList.toggle('show', tabOf(c.id) === t));
@@ -158,7 +161,7 @@
   }
   nav.onclick = e => { const b = e.target.closest('[data-t]'); if (b) show(b.dataset.t); };
 
-  /* ---- Einstellungen: ein Zahnrad auf jeder Seite, die Verbindungen klappen einzeln auf ---- */
+  /* ---- Einstellungen: ein Zahnrad auf jeder Seite, jede Verbindung öffnet ihre eigene Unterseite ---- */
   const set = document.createElement('button');
   let woher = 'heute';
   set.id = 'setBtn';
@@ -174,20 +177,34 @@
   const kc = document.createElement('section');
   kc.className = 'card w12';
   kc.id = 'cKacheln';
-  kc.innerHTML = '<div class="hd"><h2>Kacheln</h2></div><p class="mute">Lege fest, was du auf einer Seite siehst und in welcher Reihenfolge.</p><div class="drei"><button data-kacheln="heute">Heute</button><button data-kacheln="koerper">Körper</button><button data-kacheln="ziele">Ziele</button></div>';
+  kc.innerHTML = '<div class="hd"><h2>Seiten anpassen</h2></div>' + [['heute', 'Heute'], ['koerper', 'Körper'], ['ziele', 'Ziele']].map(([t, n]) => `<button class="zr pf" data-kacheln="${t}"><svg viewBox="0 0 24 24" aria-hidden="true">${TABS.find(x => x[0] === t)[3]}</svg><span>${n}</span></button>`).join('');
   con.before(kc);
-  const kopf = c => { const h = c.querySelector(':scope>.hd'); if (h && h.getAttribute('aria-expanded') !== String(c.classList.contains('auf'))) { h.setAttribute('role', 'button'); h.tabIndex = 0; h.setAttribute('aria-expanded', c.classList.contains('auf')); } };
+  const ZEICHEN = {
+    'intervals.icu': '<path d="M3 13h4l3-8 4 14 3-6h4"/>',
+    Wetter: '<path d="M7 18h10a4 4 0 0 0 .6-7.9A6 6 0 0 0 6.2 11 3.6 3.6 0 0 0 7 18z"/>',
+    Kalender: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+    Erinnerungen: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 21h4"/>',
+    Widget: '<rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="17" height="7" rx="2"/>',
+    Claude: '<path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4"/>'
+  };
+  const kopf = c => { const h = c.querySelector(':scope>.hd'), z = ZEICHEN[h?.querySelector('h3')?.textContent]; if (z && !h.querySelector('svg')) h.insertAdjacentHTML('afterbegin', `<svg viewBox="0 0 24 24" aria-hidden="true">${z}</svg>`); if (h && h.getAttribute('aria-expanded') !== String(c.classList.contains('auf'))) { h.setAttribute('role', 'button'); h.tabIndex = 0; h.setAttribute('aria-expanded', c.classList.contains('auf')); } };
   const koepfe = () => con.querySelectorAll('.conn').forEach(kopf);
   new MutationObserver(koepfe).observe(con, { childList: true, subtree: true });
   koepfe();
-  const klapp = (c, an = !c.classList.contains('auf')) => { c.classList.toggle('auf', an); kopf(c); };
+  let merkY = 0;
+  function klapp(c, an = !c.classList.contains('auf')) {
+    if (an && !con.classList.contains('unter')) merkY = scrollY;
+    con.querySelectorAll('.conn').forEach(x => { x.classList.toggle('auf', an && x === c); kopf(x); });
+    con.classList.toggle('unter', an);
+    scrollTo(0, an ? 0 : merkY);
+  }
   con.addEventListener('click', e => { const h = e.target.closest('.conn>.hd'); if (h) klapp(h.parentElement); });
   con.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.conn>.hd')) { e.preventDefault(); klapp(e.target.parentElement); } });
   // Öffnet die Einstellungen gleich an der richtigen Stelle
   function einst(name) {
     show('einst');
     const c = [...con.querySelectorAll('.conn')].find(x => x.querySelector('h3')?.textContent === name);
-    if (c) { klapp(c, true); c.scrollIntoView({ block: 'center' }); }
+    if (c) { klapp(c, true); merkY = 0; }
   }
   document.addEventListener('click', e => {
     const b = e.target.closest?.('[data-go]'), t = b?.dataset.go;

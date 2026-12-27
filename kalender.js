@@ -185,7 +185,7 @@
   function card() {
     const c = conf(), on = active(c);
     const cals = calendars(), api = window.intervals?.connected();
-    const pick = (id, name, v) => `<input type="color" data-color="${esc(id)}" value="${v}" aria-label="Farbe für ${esc(name)}">`;
+    const pick = (id, name, v) => `<input type="color" data-color="${esc(id)}" value="${v}" style="--c:${v}" aria-label="Farbe für ${esc(name)}">`;
     el.innerHTML = `<div class="hd"><h3>Kalender</h3><small id="calState">${on ? 'Verbunden' : 'Nicht verbunden'}</small></div>
       <div id="calList">${api ? `<div><label><span>Training${!c.colors.training && trainCal() ? `<small class="mute"> Farbe von „${esc(trainCal().name)}“</small>` : ''}</span></label>${pick('training', 'Training', trainColor())}</div>` : ''}${on ? cals.map(x => `<div><label><input type="checkbox" data-cal="${esc(x.id)}"${c.hide.includes(x.id) ? '' : ' checked'}> <span>${esc(x.name)}${x.failed ? '<small class="mute"> nicht erreichbar</small>' : api && isIv(x) ? '<small class="mute"> kommt über den API-Key</small>' : ''}</span></label>${pick(x.id, x.name, colorOf(x))}${x.link >= 0 ? rm(x.link, x.name) : ''}</div>`).join('')
         + c.links.map((l, i) => cals.some(x => x.link === i) ? '' : `<div><label class="mute">${esc(host(l))}</label>${rm(i, host(l))}</div>`).join('') : ''}</div>
@@ -232,6 +232,7 @@
   el.addEventListener('change', e => {
     if (e.target.id === 'wrSel') { window.eintragen.choose(e.target.value); return; }
     if (e.target.dataset.color) {
+      e.target.style.setProperty('--c', e.target.value);
       const c = conf();
       c.colors = { ...c.colors, [e.target.dataset.color]: e.target.value };
       write(CONF, c);

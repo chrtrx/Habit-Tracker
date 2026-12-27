@@ -111,10 +111,11 @@ window.eintrag = (() => {
   // Offene Folgen einer Serie zählen nur einmal
   const doppelt = (i, bis) => !!i.serie && S.items.some(x => x.serie === i.serie && x !== i && x.date > i.date && x.date <= bis);
 
-  function anlegen({ text, date, time, dur, reg, kal }) {
+  function anlegen({ text, date, time, dur, reg, kal, notiz }) {
     const undo = merke(), i = { id: uid(), text, date: reg ? erster(reg, date) : date, time: time || '', done: false, created: Date.now() };
     if (dur) i.dur = dur;
     if (kal && i.date) i.kal = kal;
+    if (notiz?.trim()) i.notiz = notiz.trim();
     S.items.push(i);
     saveItem(i);
     if (reg) starte(i, reg);
@@ -340,5 +341,5 @@ window.eintrag = (() => {
 
   if (fuellen()) render();
   addEventListener('zurueck', () => { if (fuellen()) render(); });
-  return { notiz, kalender, setze, form, speichern, serieWeg, oeffne, suchen, anlegen, regel, wahlVon, sagt, wahl, doppelt, gleichzeitig, marke, merke, fuellen, serie: i => lade()[i.serie] || null, lupe: LUPE };
+  return { DAUER, lang, notiz, kalender, setze, form, speichern, serieWeg, oeffne, suchen, anlegen, regel, wahlVon, sagt, wahl, doppelt, gleichzeitig, marke, merke, fuellen, serie: i => lade()[i.serie] || null, lupe: LUPE };
 })();
