@@ -6,18 +6,18 @@ window.neu = (() => {
   const nah = k => ({ 0: 'heute', 1: 'morgen', '-1': 'gestern' })[Math.round((pk(k) - pk(todayK())) / 864e5)];
   const tagName = k => nah(k) || pk(k).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
   const kurz = k => pk(k).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric' });
-  const chips = () => `<div class="nc" hidden role="group" aria-label="Wann?"><button type="button" data-w="heute">Heute</button><button type="button" data-w="morgen">Morgen</button><label><span>Anderer Tag</span><input type="date" aria-label="Anderer Tag"></label><button type="button" data-w="ohne">Ohne Datum</button><label class="zeit"><span>Uhrzeit</span><input type="time" aria-label="Uhrzeit"></label><label class="wdh"><span>Wiederholen</span><select aria-label="Wiederholen">${E.wahl(null)}</select></label></div>`;
+  const chips = () => `<div class="nc" hidden role="group" aria-label="Wann?"><button type="button" data-w="heute">Heute</button><button type="button" data-w="morgen">Morgen</button><label><span>Anderer Tag</span><input type="date" aria-label="Anderer Tag"></label><button type="button" data-w="ohne">Ohne Datum</button><label class="zeit"><span>Uhrzeit</span><input type="time" aria-label="Uhrzeit"></label><label class="wdh"><span>Wiederholen</span><select aria-label="Wiederholen">${E.wahl(null)}</select></label><label class="kal"><span>Kalender</span><select aria-label="Kalender"></select></label></div>`;
 
   // Verbindet eine Eingabe mit ihren Vorschlägen. Von Hand gewählt schlägt getippt, getippt schlägt den Vorschlag
   function wire(box, start) {
-    const $ = s => box.querySelector(s), input = $('input'), c = $('.nc'), [tag, zeit] = c.querySelectorAll('input'), wdh = c.querySelector('select');
+    const $ = s => box.querySelector(s), input = $('input'), c = $('.nc'), [tag, zeit] = c.querySelectorAll('input'), [wdh, kal] = c.querySelectorAll('select');
     let w = {};
     const jetzt = () => {
       const p = window.lies(input.value || ' '), date = 'd' in w ? w.d : p.date || start();
       // Ein selbst gewählter Tag verschiebt auch „jeden Montag“
       let reg = !date ? null : 'r' in w ? E.regel(w.r, date) : p.reg;
       if (reg && !('r' in w) && w.d && reg.art === 'woche' && reg.tage.length === 1) reg = { ...reg, tage: [(pk(date).getDay() + 6) % 7] };
-      return { text: p.text, dur: p.dur, date, time: date ? 'z' in w ? w.z : p.time : '', reg };
+      return { text: p.text, dur: p.dur, date, time: date ? 'z' in w ? w.z : p.time : '', reg, kal: date && w.k || '' };
     };
     const malen = () => {
       const n = jetzt(), t = todayK(), m = key(addD(pk(t), 1)), on = (b, v) => { b.classList.toggle('on', v); if (b.matches('button')) b.setAttribute('aria-pressed', v); };
@@ -30,6 +30,10 @@ window.neu = (() => {
       on(wdh.parentElement, !!n.reg);
       if (wdh.previousElementSibling.textContent !== rt) { wdh.previousElementSibling.textContent = rt; wdh.innerHTML = E.wahl(n.reg); }
       wdh.value = rw;
+      const kl = E.kalender(n.kal);
+      kal.parentElement.hidden = !n.date || !kl;
+      if (kal.last !== kl) { kal.innerHTML = kal.last = kl; kal.previousElementSibling.textContent = n.kal ? kal.selectedOptions[0]?.textContent : 'Kalender'; }
+      on(kal.parentElement, !!n.kal);
       if (document.activeElement !== tag) tag.value = n.date || '';
       if (document.activeElement !== zeit) zeit.value = n.time;
     };
@@ -48,6 +52,7 @@ window.neu = (() => {
     tag.addEventListener('change', () => { if (tag.value) w.d = tag.value; else delete w.d; malen(); });
     zeit.addEventListener('change', () => { w.z = zeit.value.slice(0, 5); malen(); });
     wdh.addEventListener('change', () => { if (wdh.value !== 'eigen') w.r = wdh.value; malen(); });
+    kal.addEventListener('change', () => { w.k = kal.value; malen(); });
     // iPad und Rechner öffnen die Auswahl nur auf Zuruf
     for (const i of [tag, zeit]) i.addEventListener('click', () => { try { i.showPicker?.(); } catch { /* geht dann von selbst */ } });
     return {

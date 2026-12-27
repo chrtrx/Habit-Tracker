@@ -46,6 +46,8 @@
   // Reihenfolge: selbst gewählt, dann Farbe aus dem Kalender, dann Standard
   const isIv = c => /(^|\.)intervals\.icu$/.test(c?.host || '');
   const own = c => /^#[0-9a-f]{6}/i.test(c?.color || '') ? c.color.slice(0, 7).toLowerCase() : '';
+  // In diese Apple-Kalender darf der Planer schreiben
+  const schreibbar = () => calendars().filter(x => !x.host && !x.failed && !x.ro && x.link == null);
   const colorOf = c => conf().colors[c?.id] || own(c) || '#2c76c9';
   const calendars = () => [...new Map([...Object.values(read(CACHE)), ...months, ...Object.values(weeks)].flatMap(w => w?.calendars || []).map(x => [x.id, x])).values()];
   // Training übernimmt die Farbe deines intervals.icu-Kalenders, falls du einen abonniert hast
@@ -196,7 +198,7 @@
         <p class="mute">Auf account.apple.com unter „Anmelden und Sicherheit“ ein App-spezifisches Passwort erstellen. Nicht dein normales Apple-Passwort verwenden. Es bleibt auf diesem Gerät.</p>
         <form id="calAcc" novalidate><div class="in"><input name="u" type="text" inputmode="email" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" placeholder="Apple-ID (E-Mail)" aria-label="Apple-ID"></div>
         <div class="in"><input name="p" type="password" autocomplete="off" placeholder="xxxx-xxxx-xxxx-xxxx" aria-label="App-Passwort"><button class="add">Verbinden</button></div><p class="msg" role="alert"></p></form></details>`}
-      ${c.user ? `<div class="wr"><label for="wrSel">Eigene Einträge übertragen nach</label><select id="wrSel"><option value="">Nicht übertragen</option>${[...(cals.some(x => x.id === 'planer') ? [] : [{ id: 'planer', name: 'Neuer Kalender „Planer“' }]), ...cals.filter(x => !x.host && !x.failed && !x.ro && x.link == null)].map(x => `<option value="${esc(x.id)}"${c.write === x.id ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select><p class="mute" id="wrState" role="status">${esc(window.eintragen?.status() || (c.write ? '' : 'Alles, was du ab heute planst, erscheint dann auch in Apple. Einträge ohne Uhrzeit werden ganztägig.'))}</p></div>` : on ? '<p class="mute">Um eigene Einträge nach Apple zu übertragen, verbinde Apple mit einem App-Passwort.</p>' : ''}
+      ${c.user ? `<div class="wr"><label for="wrSel">Eigene Einträge übertragen nach</label><select id="wrSel"><option value="">Nicht übertragen</option>${[...(cals.some(x => x.id === 'planer') ? [] : [{ id: 'planer', name: 'Neuer Kalender „Planer“' }]), ...schreibbar()].map(x => `<option value="${esc(x.id)}"${c.write === x.id ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select><p class="mute" id="wrState" role="status">${esc(window.eintragen?.status() || (c.write ? '' : 'Alles, was du ab heute planst, erscheint dann auch in Apple. Einträge ohne Uhrzeit werden ganztägig.'))}</p></div>` : on ? '<p class="mute">Um eigene Einträge nach Apple zu übertragen, verbinde Apple mit einem App-Passwort.</p>' : ''}
       ${on ? '<button class="pill" id="calOff">Trennen</button>' : ''}`;
   }
   const FEIER = 'https://calendars.icloud.com/holidays/de_de.ics'; // Apples eigener Kalender „Deutsche Feiertage“
@@ -263,7 +265,7 @@
     location.reload();
   });
 
-  window.kalender = { anon: ANON, calendars, isIv, conf, setConf: c => write(CONF, c), post, iso, onDay, ensureMonth, voraus, inkOn, trainColor };
+  window.kalender = { anon: ANON, calendars, schreibbar, colorOf, isIv, conf, setConf: c => write(CONF, c), post, iso, onDay, ensureMonth, voraus, inkOn, trainColor };
   tint();
   card();
   observe();

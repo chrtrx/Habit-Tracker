@@ -1,11 +1,15 @@
-// Trägt eigene Blöcke in den Apple-Kalender ein. Eine Richtung: Planer → Apple.
+// Trägt eigene Blöcke in den Apple-Kalender ein. Eine Richtung: Planer → Apple. Jeder Eintrag kann einen eigenen Kalender haben (kal), sonst gilt der aus den Einstellungen.
 // Merkt sich, was schon drüben ist, und schickt nur Unterschiede. Lädt nach kalender.js.
 (() => {
-  const STATE = 'planer:eintragen'; // { cal, map: {uid: {h, d}}, gone: {uid: Zeit} }, bleibt aus dem Backup
+  const STATE = 'planer:eintragen'; // { map: {uid: {h, d, c: Kalender}}, gone: {uid: Zeit} }, bleibt aus dem Backup
   const ITEMS = 'np:local/lists/items/', TRAIN = 'np:trainingszeit';
   const { conf, setConf, post, iso } = window.kalender;
   const json = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
-  const read = () => ({ cal: '', map: {}, gone: {}, ...json(STATE, {}) });
+  function read() {
+    const { cal, ...s } = { map: {}, gone: {}, ...json(STATE, {}) };
+    if (cal) for (const m of Object.values(s.map)) m.c ||= cal; // früher gab es nur einen Kalender für alles
+    return s;
+  }
   const write = s => localStorage.setItem(STATE, JSON.stringify(s));
   const hash = s => { let a = 5381, b = 52711; for (const c of s) { a = (a * 33 ^ c.codePointAt(0)) >>> 0; b = (b * 31 + c.codePointAt(0)) >>> 0; } return a.toString(36) + b.toString(36); };
   const title = t => String(t).trim().slice(0, 200) || 'Block';
@@ -13,28 +17,30 @@
   let busy = false, again = false, timer = 0, status = '';
 
   // Soll-Zustand direkt aus dem Speicher, damit ein halb geladener Planer nie wie „alles gelöscht“ aussieht
-  function wanted(from, known) {
+  function wanted(from, known, std) {
     const out = {}, weg = new Set();
-    const put = (uid, t, day, time, min, n) => {
+    const put = (uid, t, day, time, min, c, n) => {
       const [y, m, d] = day.split('-').map(Number), s = +new Date(y, m - 1, d, +time.slice(0, 2), +time.slice(3, 5));
       const e = s + Math.max(5, Math.min(1440, min)) * 6e4;
-      out[uid] = { uid, t: title(t), s, e, d: day, ...(n ? { n } : {}) };
+      out[uid] = { uid, t: title(t), s, e, d: day, c, ...(n ? { n } : {}) };
     };
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i);
       if (!k.startsWith(ITEMS)) continue;
       const it = json(k, null);
       if (!it?.date || it.date < from) continue;
+      const c = it.kal || std; // eigener Kalender des Eintrags, '-' heißt nicht übertragen
+      if (!c || c === '-') continue;
       const uid = 'planer-' + String(it.id).toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 30).padStart(4, '0');
-      if (it.time) put(uid, it.text, it.date, it.time, it.dur || 30, it.notiz);
-      else out[uid] = { uid, t: title(it.text), a: it.date, d: it.date, ...(it.notiz ? { n: it.notiz } : {}) }; // ohne Uhrzeit: ganztägig
+      if (it.time) put(uid, it.text, it.date, it.time, it.dur || 30, c, it.notiz);
+      else out[uid] = { uid, t: title(it.text), a: it.date, d: it.date, c, ...(it.notiz ? { n: it.notiz } : {}) }; // ohne Uhrzeit: ganztägig
     }
-    for (const [id, time] of Object.entries(json(TRAIN, {}))) {
+    if (std) for (const [id, time] of Object.entries(json(TRAIN, {}))) {
       const day = id.slice(0, 10), name = id.slice(11), uid = 'planer-t' + hash(id);
       if (day < from) continue;
       const x = window.intervals.itemsOn(day).find(i => i.name === name && !i.done);
       if (!x && known[uid] && window.intervals.ausgeblendet(day).some(i => i.name === name)) weg.add(uid);
-      else if (x) put(uid, name, day, time, Math.round((x.secs || 1800) / 60));
+      else if (x) put(uid, name, day, time, Math.round((x.secs || 1800) / 60), std);
       else if (known[uid]) out[uid] = null; // Training gerade nicht geladen oder schon absolviert: so lassen
     }
     Object.defineProperty(out, 'weg', { value: weg });
@@ -43,12 +49,19 @@
   const sig = o => hash(JSON.stringify([...(o.a ? [o.t, o.a] : [o.t, o.s, o.e]), ...(o.n ? [o.n] : [])]));
 
   function diff(st, c) {
-    const want = c.write ? wanted(c.writeFrom || today(), st.map) : {}, ops = [];
-    if (st.cal && st.cal !== c.write) return { cal: st.cal, ops: Object.keys(st.map).map(uid => ({ uid, del: 1 })), want: {} };
-    for (const [uid, o] of Object.entries(want)) if (o && st.map[uid]?.h !== sig(o)) ops.push({ uid, t: o.t, ...(o.a ? { a: o.a } : { s: o.s, e: o.e }), ...(o.n ? { n: o.n } : {}) });
+    const from = c.writeFrom || Object.values(st.map).map(m => m.d).concat(today()).sort()[0], want = wanted(from, st.map, c.write), ops = [];
+    for (const [uid, o] of Object.entries(want)) {
+      const m = st.map[uid];
+      if (!o) { if (m.c !== c.write) ops.push({ c: m.c, uid, del: 1 }); }
+      else if (m && m.c !== o.c) ops.push({ c: m.c, uid, del: 1 }); // erst im alten Kalender löschen, die nächste Runde trägt im neuen ein
+      else if (m?.h !== sig(o)) ops.push({ c: o.c, uid, t: o.t, ...(o.a ? { a: o.a } : { s: o.s, e: o.e }), ...(o.n ? { n: o.n } : {}) });
+    }
     // Vergangenes Training verschwindet aus dem Merkzettel, der Kalendereintrag soll bleiben
-    for (const uid in st.map) if (!(uid in want) && (want.weg?.has(uid) || !(uid.startsWith('planer-t') && st.map[uid].d < today()))) ops.push({ uid, del: 1 });
-    return { cal: c.write, ops, want };
+    for (const uid in st.map) {
+      const m = st.map[uid], bleibt = uid.startsWith('planer-t') && m.d < today() && m.c === c.write && !want.weg.has(uid);
+      if (!(uid in want) && !bleibt) ops.push({ c: m.c, uid, del: 1 });
+    }
+    return { ops, want };
   }
 
   const TEXT = { login: 'Apple hat das App-Passwort abgelehnt', readonly: 'In diesen Kalender darfst du nicht schreiben', gone: 'Diesen Kalender gibt es nicht mehr, bitte neu wählen', create: 'Apple hat den Kalender „Planer“ nicht angelegt. Wähle bitte einen vorhandenen.', net: 'Keine Verbindung, wird nachgeholt' };
@@ -58,35 +71,45 @@
     if (!c.user || !navigator.onLine) return;
     if (busy) { again = true; return; }
     busy = true;
+    const zu = new Set(); // Kalender, die gerade nicht mitmachen, halten die anderen nicht auf
+    let klage = '';
     try {
-      for (let round = 0; round < 40; round++) {
-        const cur = conf(), st = read();
-        const { cal, ops, want } = diff(st, cur);
-        if (!ops.length) {
-          if (st.cal !== (cur.write || '')) { st.cal = cur.write || ''; st.map = {}; write(st); if (cur.write) continue; }
-          say(cur.write ? 'Alle Einträge sind übertragen' : '');
-          break;
-        }
+      for (let round = 0; round < 60; round++) {
+        const cur = conf(), st = read(), { ops, want } = diff(st, cur), cal = ops.find(o => !zu.has(o.c))?.c;
+        if (!cal) { say(klage || (Object.keys(st.map).length || cur.write ? 'Alle Einträge sind übertragen' : '')); break; }
         say('Trage ein …');
-        st.cal = cal;
-        const part = ops.slice(0, 40), r = await post({ user: cur.user, pass: cur.pass, write: { calendar: cal, ops: part } });
+        const part = ops.filter(o => o.c === cal).slice(0, 40).map(({ c, ...o }) => o);
+        let r;
+        try { r = await post({ user: cur.user, pass: cur.pass, write: { calendar: cal, ops: part } }); } catch (e) {
+          if (!['readonly', 'gone', 'create'].includes(e.code)) throw e;
+          zu.add(cal); klage = TEXT[e.code];
+          continue;
+        }
         for (const uid of r.done) {
           const o = part.find(x => x.uid === uid);
           if (o.del) { delete st.map[uid]; st.gone[uid] = Date.now(); }
-          else { st.map[uid] = { h: sig(o), d: want[uid].d }; delete st.gone[uid]; }
+          else { st.map[uid] = { h: sig(o), d: want[uid].d, c: cal }; delete st.gone[uid]; }
         }
         for (const uid in st.gone) if (Date.now() - st.gone[uid] > 30 * 864e5) delete st.gone[uid];
         write(st);
-        if (r.failed.length) { say(r.failed.length === 1 ? 'Ein Eintrag ließ sich nicht übertragen' : r.failed.length + ' Einträge ließen sich nicht übertragen'); break; }
+        if (r.failed.length) { zu.add(cal); klage = r.failed.length === 1 ? 'Ein Eintrag ließ sich nicht übertragen' : r.failed.length + ' Einträge ließen sich nicht übertragen'; }
       }
     } catch (e) { say(TEXT[e.code] || 'Apple antwortet gerade nicht, wird nachgeholt'); }
     busy = false;
     if (again) { again = false; soon(); }
   }
-  const soon = () => { if (!conf().write && !read().cal) return; clearTimeout(timer); timer = setTimeout(run, 2500); };
+  const soon = () => { if (!conf().user) return; clearTimeout(timer); timer = setTimeout(run, 2500); };
 
   window.eintragen = {
     status: () => status,
+    // Kalender zur Auswahl am einzelnen Eintrag: null, solange Apple nicht verbunden ist
+    ziele() {
+      const c = conf(), l = window.kalender.schreibbar().map(x => ({ id: x.id, name: x.name }));
+      if (!c.user || !l.length) return null;
+      if (c.write === 'planer' && !l.some(x => x.id === 'planer')) l.unshift({ id: 'planer', name: 'Planer' });
+      return { l, std: l.find(x => x.id === c.write)?.name || '' };
+    },
+    farbe(id) { const c = id && window.kalender.calendars().find(x => x.id === id); return c ? window.kalender.colorOf(c) : ''; },
     // Eigene Blöcke kommen aus Apple zurück und sollen hier nicht doppelt stehen.
     // Blöcke von einem anderen Gerät bleiben sichtbar.
     mine: uid => { const s = read(); return uid in s.map || uid in s.gone; },

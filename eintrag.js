@@ -22,6 +22,7 @@ window.eintrag = (() => {
     Object.assign(i, neu);
     if (!i.dur) delete i.dur;
     if (!i.notiz) delete i.notiz;
+    if (!i.kal) delete i.kal;
     if (marke(i) !== marke(alt)) {
       if (i.date !== alt.date) delete i.egal;
       if (i.done && alt.auto === marke(alt)) {
@@ -57,7 +58,7 @@ window.eintrag = (() => {
       for (; k <= bis; k = plus(k, 1)) {
         const id = `${s.id}-${k.replace(/-/g, '')}`;
         if (!trifft(s, k) || da.has(id)) continue;
-        const i = { id, text: s.text, date: k, time: s.time || '', ...(s.dur ? { dur: s.dur } : {}), ...(s.notiz ? { notiz: s.notiz } : {}), done: false, created: Date.now(), serie: s.id };
+        const i = { id, text: s.text, date: k, time: s.time || '', ...(s.dur ? { dur: s.dur } : {}), ...(s.notiz ? { notiz: s.notiz } : {}), ...(s.kal ? { kal: s.kal } : {}), done: false, created: Date.now(), serie: s.id };
         S.items.push(i); saveItem(i); neu++;
       }
       s.voll = bis; anders = true;
@@ -96,7 +97,7 @@ window.eintrag = (() => {
   // Aus einem Eintrag wird der erste einer Serie
   function starte(i, r) {
     const alle = lade(), id = 's' + uid();
-    alle[id] = { id, text: i.text, time: i.time || '', ...(i.dur ? { dur: i.dur } : {}), ...(i.notiz ? { notiz: i.notiz } : {}), ...r, ab: i.date, voll: i.date };
+    alle[id] = { id, text: i.text, time: i.time || '', ...(i.dur ? { dur: i.dur } : {}), ...(i.notiz ? { notiz: i.notiz } : {}), ...(i.kal ? { kal: i.kal } : {}), ...r, ab: i.date, voll: i.date };
     lege(alle);
     i.serie = id;
     saveItem(i);
@@ -110,9 +111,10 @@ window.eintrag = (() => {
   // Offene Folgen einer Serie zählen nur einmal
   const doppelt = (i, bis) => !!i.serie && S.items.some(x => x.serie === i.serie && x !== i && x.date > i.date && x.date <= bis);
 
-  function anlegen({ text, date, time, dur, reg }) {
+  function anlegen({ text, date, time, dur, reg, kal }) {
     const undo = merke(), i = { id: uid(), text, date: reg ? erster(reg, date) : date, time: time || '', done: false, created: Date.now() };
     if (dur) i.dur = dur;
+    if (kal && i.date) i.kal = kal;
     S.items.push(i);
     saveItem(i);
     if (reg) starte(i, reg);
@@ -132,12 +134,24 @@ window.eintrag = (() => {
   }
 
   /* ---- Formular, im Tagesplan und im Fenster dasselbe ---- */
+  // Apple-Kalender für einen Eintrag, leer heißt wie in den Einstellungen
+  function kalender(k = '') {
+    const z = window.eintragen?.ziele();
+    if (!z) return '';
+    const l = [['', z.std ? `Standard (${z.std})` : 'Nicht übertragen'], ...z.l.map(x => [x.id, x.name]), ...(z.std ? [['-', 'Nicht übertragen']] : [])];
+    if (!l.some(x => x[0] === k)) l.push(k === '-' ? ['-', 'Nicht übertragen'] : [k, 'Nicht mehr vorhanden']);
+    return l.map(([v, n]) => `<option value="${esc(v)}"${v === k ? ' selected' : ''}>${esc(n)}</option>`).join('');
+  }
   const DAUER = [15, 30, 45, 60, 75, 90, 120, 150, 180, 240, 300, 360, 480];
   function form(id, p = 'ae') {
     const i = wieder(id);
     if (!i) return '';
-    const s = lade()[i.serie], d = i.dur || 30, l = DAUER.includes(d) ? DAUER : [...DAUER, d].sort((a, b) => a - b);
-    return `<form class="ae" data-af="${esc(id)}"><input id="${p}T" name="t" maxlength="300" autocomplete="off" enterkeyhint="done" aria-label="Text" value="${esc(i.text)}"><label>Tag<input id="${p}D" name="d" type="date" value="${esc(i.date || '')}"></label><label>Uhrzeit<input id="${p}Z" name="z" type="time" value="${esc(i.time || '')}"></label><label>Dauer<select id="${p}L" name="l">${l.map(m => `<option value="${m}"${m === d ? ' selected' : ''}>${lang(m)}</option>`).join('')}</select></label><label>Wiederholen<select id="${p}W" name="w">${wahl(s)}</select></label><label class="nz">Notiz<textarea id="${p}N" name="notiz" rows="3" maxlength="2000" placeholder="Adresse, Link, Einkaufsliste …">${esc(i.notiz)}</textarea></label>${s ? `<label class="alle"><input id="${p}A" name="a" type="checkbox"><span>Auch alle folgenden ändern</span></label>` : ''}<button class="add">Speichern</button><button type="button" data-ax>Abbrechen</button>${s ? `<button type="button" class="serweg" data-serie-weg="${esc(id)}">Diesen und alle folgenden löschen</button>` : ''}</form>`;
+    const s = lade()[i.serie], kal = kalender(i.kal), d = i.dur || 30, l = DAUER.includes(d) ? DAUER : [...DAUER, d].sort((a, b) => a - b);
+    const zeile = (t, h, x = '') => `<label${x}><span>${t}</span>${h}</label>`;
+    return `<form class="ae" id="${p}F" data-af="${esc(id)}"><div class="gr"><input id="${p}T" name="t" maxlength="300" autocomplete="off" enterkeyhint="done" aria-label="Titel" placeholder="Titel" value="${esc(i.text)}"></div>
+      <div class="gr">${zeile('Tag', `<input id="${p}D" name="d" type="date" value="${esc(i.date || '')}">`)}${zeile('Uhrzeit', `<input id="${p}Z" name="z" type="time" value="${esc(i.time || '')}">`)}${zeile('Dauer', `<select id="${p}L" name="l">${l.map(m => `<option value="${m}"${m === d ? ' selected' : ''}>${lang(m)}</option>`).join('')}</select>`)}</div>
+      <div class="gr">${zeile('Wiederholen', `<select id="${p}W" name="w">${wahl(s)}</select>`)}${kal ? zeile('Kalender', `<i class="kp" aria-hidden="true"></i><select id="${p}K" name="kal">${kal}</select>`) : ''}${s ? zeile('Auch alle folgenden ändern', `<input id="${p}A" name="a" type="checkbox" role="switch">`) : ''}</div>
+      <div class="gr"><textarea id="${p}N" name="notiz" rows="4" maxlength="2000" aria-label="Notizen" placeholder="Notizen">${esc(i.notiz)}</textarea></div></form>`;
   }
   // Notiz zum Lesen, Adressen darin lassen sich antippen
   const notiz = t => t ? `<p class="nz" tabindex="0">${String(t).split(/(https?:\/\/[^\s<>"]+[^\s<>".,;:!?)])/).map((x, n) => n % 2 ? `<a href="${esc(x)}" target="_blank" rel="noopener">${esc(x.replace(/^https?:\/\/(www\.)?/, ''))}</a>` : esc(x)).join('')}</p>` : '';
@@ -145,7 +159,7 @@ window.eintrag = (() => {
     const i = wieder(f.dataset.af), e = f.elements, text = e.t.value.trim();
     if (!i || !text) return false;
     const time = e.z.value.slice(0, 5), s = lade()[i.serie], war = wahlVon(s), w = e.w.value, dur = +e.l.value;
-    const notiz = e.notiz.value.trim(), nz = notiz !== (i.notiz || '') ? { notiz } : {}; // bei Serien nur weitergeben, wenn sie sich geändert hat
+    const notiz = e.notiz.value.trim(), nz = { ...(notiz !== (i.notiz || '') ? { notiz } : {}), ...(e.kal && e.kal.value !== (i.kal || '') ? { kal: e.kal.value } : {}) }; // bei Serien nur weitergeben, wenn sie sich geändert hat
     const date = e.d.value || (time || w ? S.view : null), undo = merke();
     const neu = { text, date, time: date ? time : '', ...(i.dur || dur !== 30 ? { dur } : {}), ...nz };
     // Nur Text, Uhrzeit oder Dauer neu: die folgenden bleiben, wo sie sind, auch verschobene und gelöschte
@@ -182,17 +196,26 @@ window.eintrag = (() => {
     d.id = id;
     d.className = 'fen';
     d.setAttribute('aria-labelledby', id + 'T');
-    d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-zu],[data-ax]')) d.close(); });
+    d.addEventListener('click', e => { if (e.target === d && !d.dataset.neu || e.target.closest('[data-zu]')) d.close(); /* daneben getippt verwirft nichts Geändertes */ });
     document.body.append(d);
     return { d, zeige: h => { d.innerHTML = kopf(id + 'T', titel) + h; if (!d.open) d.showModal(); } };
   }
+  // Aufgebaut wie das Bearbeiten in Apples Kalender: oben Abbrechen und Fertig, darunter Zeilen in Gruppen, Löschen ganz unten
   const blatt = fenster('eintrag', 'Eintrag');
-  function oeffne(id) {
+  const punkt = () => { const k = $('beK'), c = k && (window.eintragen.farbe(k.value) || !k.value && window.eintragen.farbe(window.kalender.conf().write)); if (k) { k.previousElementSibling.hidden = !c; k.previousElementSibling.style.setProperty('--c', c || ''); } };
+  function oeffne(id, notiz) {
     const i = wieder(id);
     if (!i) return;
-    blatt.zeige(`${form(id, 'be')}<div class="acts"><button data-er="${esc(id)}">${i.done ? 'Wieder offen' : 'Erledigt'}</button>${i.date ? `<button data-tag="${i.date}">Tag öffnen</button>` : ''}<button class="weg" data-lo="${esc(id)}">Löschen</button></div>`);
-    blatt.d.querySelector('[data-zu]').focus(); // nicht gleich die Tastatur öffnen
+    blatt.d.innerHTML = `<div class="bk"><button type="button" data-zu>Abbrechen</button><h2 id="eintragT">Eintrag</h2><button class="fertig" form="beF">Fertig</button></div>${form(id, 'be')}
+      <div class="gr tun"><button data-er="${esc(id)}">${i.done ? 'Wieder offen' : 'Als erledigt markieren'}</button>${i.date && (i.date !== S.view || window.app.tab() !== 'heute') ? `<button data-tag="${i.date}">Diesen Tag öffnen</button>` : ''}</div>
+      <div class="gr tun"><button class="weg" data-lo="${esc(id)}">Eintrag löschen</button>${lade()[i.serie] ? `<button class="weg" data-serie-weg="${esc(id)}">Diesen und alle folgenden löschen</button>` : ''}</div>`;
+    delete blatt.d.dataset.neu;
+    punkt();
+    if (!blatt.d.open) blatt.d.showModal();
+    blatt.d.scrollTop = 0;
+    (notiz ? $('beN') : blatt.d.querySelector('[data-zu]')).focus(); // sonst nicht gleich die Tastatur öffnen
   }
+  blatt.d.addEventListener('input', () => { blatt.d.dataset.neu = 1; punkt(); });
   const zumTag = k => { S.view = k; render(); window.planer.loadTrain(); window.app.show('heute'); };
   blatt.d.addEventListener('submit', e => { e.preventDefault(); if (speichern(e.target)) blatt.d.close(); });
   blatt.d.addEventListener('click', e => {
@@ -317,5 +340,5 @@ window.eintrag = (() => {
 
   if (fuellen()) render();
   addEventListener('zurueck', () => { if (fuellen()) render(); });
-  return { notiz, setze, form, speichern, serieWeg, oeffne, suchen, anlegen, regel, wahlVon, sagt, wahl, doppelt, gleichzeitig, marke, merke, fuellen, serie: i => lade()[i.serie] || null, lupe: LUPE };
+  return { notiz, kalender, setze, form, speichern, serieWeg, oeffne, suchen, anlegen, regel, wahlVon, sagt, wahl, doppelt, gleichzeitig, marke, merke, fuellen, serie: i => lade()[i.serie] || null, lupe: LUPE };
 })();
