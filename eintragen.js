@@ -32,8 +32,8 @@
     for (const [id, time] of Object.entries(json(TRAIN, {}))) {
       const day = id.slice(0, 10), name = id.slice(11), uid = 'planer-t' + hash(id);
       if (day < from) continue;
-      const l = window.intervals.itemsOn(day), x = l.find(i => i.name === name && !i.done);
-      if (!x && known[uid] && l.some(i => i.statt && i.plan === name)) weg.add(uid); // stattdessen etwas anderes gefahren
+      const x = window.intervals.itemsOn(day).find(i => i.name === name && !i.done);
+      if (!x && known[uid] && window.intervals.ausgeblendet(day).some(i => i.name === name)) weg.add(uid);
       else if (x) put(uid, name, day, time, Math.round((x.secs || 1800) / 60));
       else if (known[uid]) out[uid] = null; // Training gerade nicht geladen oder schon absolviert: so lassen
     }

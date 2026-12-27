@@ -1,6 +1,6 @@
 // Ein Trainingstag im Detail: Tippen auf einen Balken der Karte „Training“ oder auf eine Einheit in der Tagesliste. Lädt nach heute.js.
 (() => {
-  const iv = window.intervals, { key, addD, pk, loadTrain } = window.planer;
+  const iv = window.intervals, { key, addD, pk, loadTrain, toast } = window.planer;
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const box = document.createElement('dialog');
   box.id = 'einheit';
@@ -30,17 +30,26 @@
   }
   function karte(x) {
     const strava = x.leer && /^\d+$/.test(x.id), vorbei = !x.done && tag < window.planer.todayK();
-    const kopf = [x.done ? 'Geschafft' : vorbei ? 'Nicht gemacht' : 'Geplant', x.art !== x.name && x.art, x.time && x.time + ' Uhr'].filter(Boolean).join(', ');
+    const kopf = [x.hand ? 'Erledigt' : x.done ? 'Geschafft' : vorbei ? 'Nicht gemacht' : 'Geplant', x.art !== x.name && x.art, x.time && x.time + ' Uhr'].filter(Boolean).join(', ');
     const soll = x.done && x.soll ? `<p class="mute">Geplant ${x.plan ? `war „${esc(x.plan)}“ mit` : 'waren'} ${iv.dur(x.soll)}.</p>` : '';
-    const andere = x.done || !x.id || tag > window.planer.todayK() ? [] : iv.itemsOn(tag).filter(a => a.done && a.id && !a.pe && !a.statt);
-    const tausch = x.statt ? `<button class="lk" data-trenn="${esc(x.statt)}">Plan getrennt anzeigen</button>` : andere.map(a => `<button class="lk" data-ersatz="${esc(a.id)}" data-plan="${esc(x.id)}">Ersetzt durch „${esc(a.name)}“</button>`).join('');
-    return `<article><small${x.done ? ' class="ok"' : ''}>${esc(kopf)}</small><h3>${esc(x.name)}</h3>${werte(x)}${soll}${x.txt ? `<pre>${esc(x.txt)}</pre>` : ''}${x.leer ? '<p class="mute">Diese Einheit kam nur über Strava, und Strava gibt die Werte nicht weiter.</p>' : ''}${strava ? `<a class="lk" href="https://www.strava.com/activities/${x.id}" target="_blank" rel="noopener">In Strava öffnen</a>` : ''}${tausch}</article>`;
+    const frei = x.id && (!x.done || x.hand), knopf = (was, t) => `<button class="lk" data-plan="${esc(x.id)}" data-was="${was}">${t}</button>`;
+    const tun = frei ? `<div class="tun">${x.hand ? knopf('', 'Wieder offen') : tag <= window.planer.todayK() ? knopf('ok', 'Als erledigt setzen') : ''}${knopf('weg', 'Ausblenden')}</div>` : '';
+    return `<article><small${x.done ? ' class="ok"' : ''}>${esc(kopf)}</small><h3>${esc(x.name)}</h3>${werte(x)}${soll}${x.txt ? `<pre>${esc(x.txt)}</pre>` : ''}${x.leer ? '<p class="mute">Diese Einheit kam nur über Strava, und Strava gibt die Werte nicht weiter.</p>' : ''}${strava ? `<a class="lk" href="https://www.strava.com/activities/${x.id}" target="_blank" rel="noopener">In Strava öffnen</a>` : ''}${tun}</article>`;
   }
   function malen() {
     const mon = montag(tag), n = (pk(tag).getDay() + 6) % 7, l = iv.itemsOn(tag).filter(x => !nur || x.name === nur);
     box.innerHTML = `<div class="ek"><button data-um="-1" aria-label="Tag davor"${n ? '' : ' disabled'}>‹</button><h2 id="einheitT">${pk(tag).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}</h2><button data-um="1" aria-label="Tag danach"${n < 6 ? '' : ' disabled'}>›</button></div>`
-      + (l.length ? l.map(karte).join('') : `<article><p style="margin:0">${iv.weekOf(mon) ? 'Kein Training an diesem Tag.' : 'Das Training lädt noch.'}</p></article>`) + '<button class="add" data-zu>Schließen</button>';
+      + (l.length ? l.map(karte).join('') : `<article><p style="margin:0">${iv.weekOf(mon) ? 'Kein Training an diesem Tag.' : 'Das Training lädt noch.'}</p></article>`) + iv.ausgeblendet(tag).map(x => `<p class="aus mute">Ausgeblendet: ${esc(x.name)} <button class="lk" data-plan="${esc(x.id)}" data-was="">Wieder zeigen</button></p>`).join('') + '<button class="add" data-zu>Schließen</button>';
   }
+  // Geplante Einheit abhaken oder ausblenden, aus Liste, Zeitstrahl und Details
+  document.addEventListener('click', e => {
+    const w = e.target.closest?.('[data-plan][data-was]');
+    if (!w) return;
+    const { plan, was } = w.dataset, los = x => { iv.setze(plan, x); loadTrain(); };
+    los(was);
+    if (box.open) { nur = ''; malen(); box.querySelector('[data-zu]').focus(); }
+    else if (was === 'weg') toast('Im Planer ausgeblendet, in intervals.icu bleibt die Einheit', () => los(''));
+  });
   document.addEventListener('click', e => {
     const b = e.target.closest?.('[data-einheit]');
     if (!b) return;
@@ -53,15 +62,6 @@
   box.addEventListener('click', e => {
     const um = e.target.dataset?.um;
     if (e.target === box || e.target.closest('[data-zu]')) return box.close();
-    const w = e.target.closest('[data-trenn],[data-ersatz]');
-    if (w) {
-      const { trenn, ersatz, plan } = w.dataset;
-      nur = '';
-      iv.ersetze(trenn || plan, trenn ? '' : ersatz);
-      loadTrain();
-      malen();
-      return box.querySelector('[data-zu]').focus();
-    }
     if (!um) return;
     tag = key(addD(pk(tag), +um)); nur = '';
     malen();

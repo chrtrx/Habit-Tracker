@@ -35,7 +35,7 @@ window.makeZeit = ({ S, plan, saveItem, render, repaint, parse, todayK, pk, esc,
         const at = v => { const d = new Date(v); return d < day0 ? 0 : d >= day1 ? 1440 : d.getHours() * 60 + d.getMinutes(); }, s = at(x.s), e = at(x.e);
         timed.push({ ...x, id: 'c' + timed.length, s, d: Math.max(STEP, e - s), fixed: true });
       } else if (!x.time) open.push(x);
-      else timed.push({ ...x, s: mins(x.time), d: x.kind === 'train' ? Math.max(STEP, Math.round((x.secs || 1800) / 60)) : x.dur || DUR, fixed: x.kind === 'train' && x.done });
+      else timed.push({ ...x, s: mins(x.time), d: x.kind === 'train' ? Math.max(STEP, Math.round((x.secs || 1800) / 60)) : x.dur || DUR, fixed: x.kind === 'train' && x.done && !x.hand });
     }
     return { timed, open, allDay };
   }
@@ -70,7 +70,7 @@ window.makeZeit = ({ S, plan, saveItem, render, repaint, parse, todayK, pk, esc,
   const svg = p => `<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
   const ico = {
     ok: svg('<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>'), stift: svg('<path d="m4 20 1-4L16 5l3 3L8 19zM14 7l3 3"/>'), merk: svg('<path d="M7 4h10v16l-5-4-5 4z"/>'),
-    uhr: svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2M4 4l16 16"/>'), weg: svg('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>'), info: svg('<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.5"/>')
+    aus: svg('<path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6zM4 4l16 16"/>'), uhr: svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2M4 4l16 16"/>'), weg: svg('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>'), info: svg('<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.5"/>')
   };
   function panel(list) {
     const x = list.find(i => i.id === sel);
@@ -78,7 +78,7 @@ window.makeZeit = ({ S, plan, saveItem, render, repaint, parse, todayK, pk, esc,
     if (x.kind === 'item' && form(x.id)) return `<div class="zp">${form(x.id)}</div>`;
     const note = x.kind === 'cal' ? 'Kommt aus deinem Kalender und lässt sich nur dort ändern.' : x.fixed ? 'Absolviertes Training aus intervals.icu.' : '';
     const own = x.kind === 'item', zu = '<button class="zx" data-zu aria-label="Auswahl schließen">×</button>';
-    const info = x.kind === 'train' ? `<button data-einheit="${S.view}" data-name="${esc(x.text)}">${ico.info}Details</button>` : '';
+    const info = x.kind === 'train' ? `<button data-einheit="${S.view}" data-name="${esc(x.text)}">${ico.info}Details</button>${x.pid && S.view <= todayK() ? `<button data-plan="${esc(x.pid)}" data-was="${x.done ? '' : 'ok'}">${ico.ok}${x.done ? 'Offen' : 'Erledigt'}</button>` : ''}${x.pid ? `<button data-plan="${esc(x.pid)}" data-was="weg">${ico.aus}Ausblenden</button>` : ''}` : '';
     if (note) return `<div class="zp"><p class="zl"><b>${esc(x.text)}</b>${zu}</p><p class="mute">${hm(x.s)}–${hm(x.s + x.d)}, ${len(x.d)}. ${note}</p>${info ? `<div class="zk">${info}</div>` : ''}</div>`;
     // Alles auf einen Blick statt in einer Zeile zum Wischen: zwei Regler, darunter gleich breite Knöpfe
     const regler = (name, wert, art, ab, auf, weniger, mehr) => `<div role="group" aria-label="${name}"><button id="z${art}m" data-${art}="-15" aria-label="15 Minuten ${weniger}"${ab ? '' : ' disabled'}>−</button><p><small>${name}</small><b aria-live="polite">${wert}</b></p><button id="z${art}p" data-${art}="15" aria-label="15 Minuten ${mehr}"${auf ? '' : ' disabled'}>+</button></div>`;
