@@ -16,7 +16,7 @@ Tages-, Wochen- und Jahresplaner als Homescreen-App (PWA), gehostet über GitHub
 - `zeitstrahl.js`: Tag planen im Tagesplan, mit Bausteinen und Uhrzeit-Linie
 - `koerper.js`: Verlauf von Schlaf, Schlafphasen, HRV und Ruhepuls
 - `mindmap.js`: Gedankenraum als Schmierblatt (Canvas): leuchtende Blasen, die ineinanderfließen (immer dunkel, Emojis werden ausgeblendet), Punkte an Linien, freie Blasen, Stift, Suche. Je weiter man hineinzoomt, desto mehr steht da. Inhalte liegen auf dem Gerät und, wenn eingeschaltet, verschlüsselt im Abgleich
-- `intervals.js`: Training und Form aus intervals.icu, der Schlüssel bleibt auf dem Gerät
+- `intervals.js`: Training und Form aus intervals.icu, eine gefahrene Einheit ersetzt den nicht verknüpften Plan derselben Sportart am selben Tag (nur in der Anzeige), der Schlüssel bleibt auf dem Gerät
 - `kalender.js`: Termine und Farben aus Apple-Kalender und Abo-Links, geholt über die Supabase-Funktion `supabase/functions/planer-kalender` (speichert nichts)
 - `eintragen.js`: schreibt eigene Blöcke in den Apple-Kalender, nur Einträge mit der Kennung `planer-…`
 - `erinnern.js`: Push-Mitteilungen vor jedem Eintrag mit Uhrzeit und ein Briefing am Morgen (Schlaf, Ruhepuls und Form ergänzt `sw.js` beim Eintreffen direkt von intervals.icu). Verschlüsselt den Text für das Gerät, `supabase/functions/planer-push` stellt ihn zur rechten Minute zu (`supabase/migrations/planer_push.sql`)
