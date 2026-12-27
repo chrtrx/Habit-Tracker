@@ -20,6 +20,8 @@
   function daten(x, ok, events) {
     const o = {}, put = (k, v, f = 1) => { if (v > 0) o[k] = Math.round(v * f) / f; };
     o.id = String(x.id ?? '');
+    o.g = GRUPPE(x.type);
+    if (ok && x.paired_event_id) o.pe = 1;
     if (ok && !x.type) o.leer = 1; // nur über Strava, ohne Inhalt
     put('km', x.distance / 1000, 100); put('up', x.total_elevation_gain); put('hr', x.average_heartrate); put('hm', x.max_heartrate);
     put('w', x.icu_average_watts); put('np', x.icu_weighted_avg_watts); put('load', x.icu_training_load); put('kcal', x.calories);
@@ -28,6 +30,38 @@
     if (p) { put('soll', p.moving_time); if (p.name && p.name !== x.name) o.plan = p.name; }
     return o;
   }
+
+  // Etwas anderes gefahren als geplant: intervals.icu verknüpft das nicht, also stünden Plan und Fahrt doppelt da.
+  // Eine Einheit derselben Sportart am selben Tag ersetzt deshalb den Plan. np:ersatz hält fest, was von Hand entschieden wurde:
+  // { Plan: Einheit } oder { Plan: '' } für „nicht ersetzt“. Es ändert nur die Anzeige, nichts in intervals.icu.
+  const ERSATZ = 'np:ersatz', lies = k => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch { return {}; } };
+  const GRUPPE = type => /ride|velo|handcycle/i.test(type) ? 'rad' : /run/i.test(type) ? 'lauf' : /swim/i.test(type) ? 'schwimm' : type || '';
+  const gemerkt = new WeakMap();
+  function fein(w) {
+    if (!w?.items) return w;
+    const jetzt = new Date(), heute = iso(jetzt), uhr = jetzt.toTimeString().slice(0, 5);
+    const stand = [heute, uhr, localStorage.getItem(ERSATZ), localStorage.getItem('np:trainingszeit')].join(), alt = gemerkt.get(w);
+    if (alt?.stand === stand) return alt.out;
+    const wahl = lies(ERSATZ), zeiten = lies('np:trainingszeit'), statt = new Map(), weg = new Set();
+    const frei = w.items.filter(i => i.done && i.id && !i.pe), nimm = (p, a) => { statt.set(a, p); weg.add(p); };
+    const offen = w.items.filter(i => !i.done && i.id && i.d <= heute);
+    for (const p of offen) { const a = wahl[p.id] && frei.find(x => x.id === wahl[p.id] && x.d === p.d && !statt.has(x)); if (a) nimm(p, a); }
+    offen.filter(p => !weg.has(p) && wahl[p.id] !== '').flatMap(p => {
+      const um = p.time || zeiten[p.d + '|' + p.name] || '';
+      if (p.d === heute && um > uhr) return []; // kommt heute noch
+      // Nur über Strava gekommen heißt Sportart unbekannt, dann muss die Dauer besser passen
+      return frei.filter(a => a.d === p.d && p.g && (a.g === p.g ? a.secs >= p.secs / 2 : a.leer && a.secs >= p.secs * .6 && a.secs <= p.secs * 1.6)).map(a => [p, a, Math.abs(a.secs - p.secs) + (a.leer ? 1e6 : 0)]);
+    }).sort((x, y) => x[2] - y[2]).forEach(([p, a]) => { if (!weg.has(p) && !statt.has(a)) nimm(p, a); });
+    let out = w;
+    if (weg.size) {
+      const items = w.items.filter(i => !weg.has(i)).map(i => { const p = statt.get(i); return p ? { ...i, soll: p.secs, plan: p.name, statt: p.id } : i; }), rows = [...w.rows || []];
+      for (const p of weg) { const n = rows.findIndex(r => r.Erledigt === '__NO__' && r.Einheit === p.name && r.d.startsWith(p.d)); if (n >= 0) rows.splice(n, 1); }
+      out = { ...w, items, rows, days: tage(items) };
+    }
+    gemerkt.set(w, { stand, out });
+    return out;
+  }
+  const tage = items => { const days = {}; items.forEach(i => { (days[i.d] ||= { done: 0, plan: 0 })[i.done ? 'done' : 'plan'] += i.secs; }); return days; };
 
   // Geplantes und Absolviertes einer Woche; erledigte Pläne erscheinen nur einmal
   async function week(from, to) {
@@ -50,9 +84,7 @@
       const time = String(x.start_date_local).slice(11, 16);
       return { d: x.start_date_local.slice(0, 10), time: time === '00:00' ? '' : time, name: x.name || SPORT[x.type] || x.type || 'Einheit', art: SPORT[x.type] || '', secs: x.moving_time || 0, done: ok, ...daten(x, ok, events) };
     });
-    const days = {};
-    items.forEach(i => { (days[i.d] ||= { done: 0, plan: 0 })[i.done ? 'done' : 'plan'] += i.secs; });
-    return { items, days, rows, hidden, strava, secs: done.reduce((s, a) => s + (a.moving_time || 0), 0), load: done.reduce((s, a) => s + (a.icu_training_load || 0), 0), count: done.length };
+    return { items, days: tage(items), rows, hidden, strava, secs: done.reduce((s, a) => s + (a.moving_time || 0), 0), load: done.reduce((s, a) => s + (a.icu_training_load || 0), 0), count: done.length };
   }
 
   const names = () => { try { return JSON.parse(localStorage.getItem('np:strava-namen')) || {}; } catch { return {}; } };
@@ -119,7 +151,7 @@
     watchTool(_server, _tool, input, cb) {
       let live = true;
       const [from, until] = input.data.params, to = until.slice(0, 10);
-      const emit = w => { cb({ type: 'data', result: { payload: { results: w.rows } } }); };
+      const emit = w => { cb({ type: 'data', result: { payload: { results: fein(w).rows } } }); };
       const old = readCache()[from];
       if (old) emit(old); // sofort anzeigen, dann auffrischen
       else emit({ rows: [] });
@@ -131,7 +163,9 @@
   if (!window.claude) window.claude = { use: async what => what === 'mcp' && getKey() ? mcp : null };
 
   window.intervals = {
-    dur, route, weekOf: k => getKey() ? (mem[k] ||= readCache()[k]) : null,
+    dur, route, weekOf: k => getKey() ? fein(mem[k] ||= readCache()[k]) : null,
+    // Plan durch eine Einheit ersetzen, mit '' beide getrennt zeigen
+    ersetze(plan, einheit) { const w = lies(ERSATZ); w[plan] = einheit; localStorage.setItem(ERSATZ, JSON.stringify(w)); tell({ quiet: true }); },
     // Aus dem Speicher ist eine Woche sofort da, nach einer halben Stunde wird sie trotzdem neu geholt
     ensureWeek: k => { if (!mem[k] || Date.now() - (frisch[k] || 0) > 30 * 60e3) ensure(k, k, shift(k, 6), w => { mem[k] = w; frisch[k] = Date.now(); writeCache(k, w); }); },
     // Geplante Einheit auf einen anderen Tag legen, direkt im Plan von intervals.icu
@@ -146,9 +180,12 @@
     ensureMonth: (from, to) => ensure('m' + from, from, to, w => { months[from] = { to, items: w.items }; }),
     itemsOn(k) {
       const mon = shift(k, -((new Date(+k.slice(0, 4), k.slice(5, 7) - 1, +k.slice(8)).getDay() + 6) % 7));
-      const w = this.weekOf(mon) || Object.entries(months).find(([f, m]) => f <= k && k <= m.to)?.[1];
+      const w = this.weekOf(mon) || fein(Object.entries(months).find(([f, m]) => f <= k && k <= m.to)?.[1]);
       return (w?.items || []).filter(i => i.d === k);
-    }, connected: () => !!getKey(),
+    },
+    // Alle Namen eines Tages, auch die ersetzter Pläne, um Kalendertermine wiederzuerkennen
+    titel(k) { return this.itemsOn(k).flatMap(i => i.plan ? [i.name, i.plan] : [i.name]); },
+    connected: () => !!getKey(),
     async connect(key) { await get('activities', { oldest: iso(new Date()), newest: shift(iso(new Date()), 1) }, key); localStorage.setItem(KEY, key); },
     disconnect() { localStorage.removeItem(KEY); localStorage.removeItem(CACHE); localStorage.removeItem(ROUTE); localStorage.removeItem(FIT); localStorage.removeItem(VIT); },
     names, vitalCache: () => { try { return JSON.parse(localStorage.getItem(VIT)); } catch { return null; } },

@@ -1,6 +1,6 @@
 // Ein Trainingstag im Detail: Tippen auf einen Balken der Karte „Training“ oder auf eine Einheit in der Tagesliste. Lädt nach heute.js.
 (() => {
-  const iv = window.intervals, { key, addD, pk } = window.planer;
+  const iv = window.intervals, { key, addD, pk, loadTrain } = window.planer;
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const box = document.createElement('dialog');
   box.id = 'einheit';
@@ -32,7 +32,9 @@
     const strava = x.leer && /^\d+$/.test(x.id), vorbei = !x.done && tag < window.planer.todayK();
     const kopf = [x.done ? 'Geschafft' : vorbei ? 'Nicht gemacht' : 'Geplant', x.art !== x.name && x.art, x.time && x.time + ' Uhr'].filter(Boolean).join(', ');
     const soll = x.done && x.soll ? `<p class="mute">Geplant ${x.plan ? `war „${esc(x.plan)}“ mit` : 'waren'} ${iv.dur(x.soll)}.</p>` : '';
-    return `<article><small${x.done ? ' class="ok"' : ''}>${esc(kopf)}</small><h3>${esc(x.name)}</h3>${werte(x)}${soll}${x.txt ? `<pre>${esc(x.txt)}</pre>` : ''}${x.leer ? '<p class="mute">Diese Einheit kam nur über Strava, und Strava gibt die Werte nicht weiter.</p>' : ''}${strava ? `<a class="lk" href="https://www.strava.com/activities/${x.id}" target="_blank" rel="noopener">In Strava öffnen</a>` : ''}</article>`;
+    const andere = x.done || !x.id || tag > window.planer.todayK() ? [] : iv.itemsOn(tag).filter(a => a.done && a.id && !a.pe && !a.statt);
+    const tausch = x.statt ? `<button class="lk" data-trenn="${esc(x.statt)}">Plan getrennt anzeigen</button>` : andere.map(a => `<button class="lk" data-ersatz="${esc(a.id)}" data-plan="${esc(x.id)}">Ersetzt durch „${esc(a.name)}“</button>`).join('');
+    return `<article><small${x.done ? ' class="ok"' : ''}>${esc(kopf)}</small><h3>${esc(x.name)}</h3>${werte(x)}${soll}${x.txt ? `<pre>${esc(x.txt)}</pre>` : ''}${x.leer ? '<p class="mute">Diese Einheit kam nur über Strava, und Strava gibt die Werte nicht weiter.</p>' : ''}${strava ? `<a class="lk" href="https://www.strava.com/activities/${x.id}" target="_blank" rel="noopener">In Strava öffnen</a>` : ''}${tausch}</article>`;
   }
   function malen() {
     const mon = montag(tag), n = (pk(tag).getDay() + 6) % 7, l = iv.itemsOn(tag).filter(x => !nur || x.name === nur);
@@ -51,6 +53,15 @@
   box.addEventListener('click', e => {
     const um = e.target.dataset?.um;
     if (e.target === box || e.target.closest('[data-zu]')) return box.close();
+    const w = e.target.closest('[data-trenn],[data-ersatz]');
+    if (w) {
+      const { trenn, ersatz, plan } = w.dataset;
+      nur = '';
+      iv.ersetze(trenn || plan, trenn ? '' : ersatz);
+      loadTrain();
+      malen();
+      return box.querySelector('[data-zu]').focus();
+    }
     if (!um) return;
     tag = key(addD(pk(tag), +um)); nur = '';
     malen();

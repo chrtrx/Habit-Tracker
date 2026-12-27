@@ -56,7 +56,7 @@
     for (const w of [...Object.values(read(CACHE)), ...months, ...Object.values(weeks)]) for (const e of w?.events || []) {
       if (e.u) continue;
       const t = norm(e.t), d = typeof e.s === 'number' ? iso(new Date(e.s)) : e.s.slice(0, 10);
-      if (t.length > 3 && window.intervals.itemsOn(d).some(i => { const n = norm(i.name); return n.length > 3 && (n === t || t.includes(n) || n.includes(t)); })) hits[e.c] = (hits[e.c] || 0) + 1;
+      if (t.length > 3 && window.intervals.titel(d).some(i => { const n = norm(i); return n.length > 3 && (n === t || t.includes(n) || n.includes(t)); })) hits[e.c] = (hits[e.c] || 0) + 1;
     }
     const id = Object.entries(hits).sort((a, b) => b[1] - a[1])[0]?.[0];
     twin = id ? calendars().find(c => c.id === id) : null;
@@ -111,7 +111,7 @@
     if (!w) return [];
     const by = Object.fromEntries(w.calendars.map(x => [x.id, x])), api = window.intervals?.connected();
     // Steht dieselbe Einheit schon über den API-Key im Plan, nicht doppelt zeigen
-    const known = new Set((window.intervals?.itemsOn(k) || []).map(i => i.name));
+    const known = new Set(window.intervals?.titel(k) || []);
     return w.events.filter(e => !c.hide.includes(e.c) && !known.has(e.t) && !(e.u && window.eintragen?.mine(e.u)) && !(api && isIv(by[e.c]))).filter(e => {
       const id = JSON.stringify([e.t, e.s, e.e]); // derselbe Termin aus zwei Kalendern
       return !seen.has(id) && seen.add(id);

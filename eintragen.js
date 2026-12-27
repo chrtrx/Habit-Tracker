@@ -14,7 +14,7 @@
 
   // Soll-Zustand direkt aus dem Speicher, damit ein halb geladener Planer nie wie „alles gelöscht“ aussieht
   function wanted(from, known) {
-    const out = {};
+    const out = {}, weg = new Set();
     const put = (uid, t, day, time, min) => {
       const [y, m, d] = day.split('-').map(Number), s = +new Date(y, m - 1, d, +time.slice(0, 2), +time.slice(3, 5));
       const e = s + Math.max(5, Math.min(1440, min)) * 6e4;
@@ -32,10 +32,12 @@
     for (const [id, time] of Object.entries(json(TRAIN, {}))) {
       const day = id.slice(0, 10), name = id.slice(11), uid = 'planer-t' + hash(id);
       if (day < from) continue;
-      const x = window.intervals.itemsOn(day).find(i => i.name === name && !i.done);
-      if (x) put(uid, name, day, time, Math.round((x.secs || 1800) / 60));
+      const l = window.intervals.itemsOn(day), x = l.find(i => i.name === name && !i.done);
+      if (!x && known[uid] && l.some(i => i.statt && i.plan === name)) weg.add(uid); // stattdessen etwas anderes gefahren
+      else if (x) put(uid, name, day, time, Math.round((x.secs || 1800) / 60));
       else if (known[uid]) out[uid] = null; // Training gerade nicht geladen oder schon absolviert: so lassen
     }
+    Object.defineProperty(out, 'weg', { value: weg });
     return out;
   }
   const sig = o => hash(JSON.stringify(o.a ? [o.t, o.a] : [o.t, o.s, o.e]));
@@ -45,7 +47,7 @@
     if (st.cal && st.cal !== c.write) return { cal: st.cal, ops: Object.keys(st.map).map(uid => ({ uid, del: 1 })), want: {} };
     for (const [uid, o] of Object.entries(want)) if (o && st.map[uid]?.h !== sig(o)) ops.push(o.a ? { uid, t: o.t, a: o.a } : { uid, t: o.t, s: o.s, e: o.e });
     // Vergangenes Training verschwindet aus dem Merkzettel, der Kalendereintrag soll bleiben
-    for (const uid in st.map) if (!(uid in want) && !(uid.startsWith('planer-t') && st.map[uid].d < today())) ops.push({ uid, del: 1 });
+    for (const uid in st.map) if (!(uid in want) && (want.weg?.has(uid) || !(uid.startsWith('planer-t') && st.map[uid].d < today()))) ops.push({ uid, del: 1 });
     return { cal: c.write, ops, want };
   }
 
