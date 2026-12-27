@@ -58,7 +58,7 @@ window.eintrag = (() => {
       for (; k <= bis; k = plus(k, 1)) {
         const id = `${s.id}-${k.replace(/-/g, '')}`;
         if (!trifft(s, k) || da.has(id)) continue;
-        const i = { id, text: s.text, date: k, time: s.time || '', ...(s.dur ? { dur: s.dur } : {}), ...(s.notiz ? { notiz: s.notiz } : {}), ...(s.kal ? { kal: s.kal } : {}), done: false, created: Date.now(), serie: s.id };
+        const i = { id, text: s.text, date: k, time: s.time || '', ...(s.dur ? { dur: s.dur } : {}), ...(s.notiz ? { notiz: s.notiz } : {}), ...(s.kal ? { kal: s.kal } : {}), ...(s.todo != null ? { todo: s.todo } : {}), done: false, created: Date.now(), serie: s.id };
         S.items.push(i); saveItem(i); neu++;
       }
       s.voll = bis; anders = true;
@@ -97,7 +97,7 @@ window.eintrag = (() => {
   // Aus einem Eintrag wird der erste einer Serie
   function starte(i, r) {
     const alle = lade(), id = 's' + uid();
-    alle[id] = { id, text: i.text, time: i.time || '', ...(i.dur ? { dur: i.dur } : {}), ...(i.notiz ? { notiz: i.notiz } : {}), ...(i.kal ? { kal: i.kal } : {}), ...r, ab: i.date, voll: i.date };
+    alle[id] = { id, text: i.text, time: i.time || '', ...(i.dur ? { dur: i.dur } : {}), ...(i.notiz ? { notiz: i.notiz } : {}), ...(i.kal ? { kal: i.kal } : {}), ...(i.todo != null ? { todo: i.todo } : {}), ...r, ab: i.date, voll: i.date };
     lege(alle);
     i.serie = id;
     saveItem(i);
@@ -111,10 +111,13 @@ window.eintrag = (() => {
   // Offene Folgen einer Serie zählen nur einmal
   const doppelt = (i, bis) => !!i.serie && S.items.some(x => x.serie === i.serie && x !== i && x.date > i.date && x.date <= bis);
 
-  function anlegen({ text, date, time, dur, reg, kal, notiz }) {
+  // To-do oder Termin? Ältere Einträge ohne Angabe zählen ohne Uhrzeit als To-do
+  const istTodo = i => i.todo ?? !i.time;
+  function anlegen({ text, date, time, dur, reg, kal, notiz, todo }) {
     const undo = merke(), i = { id: uid(), text, date: reg ? erster(reg, date) : date, time: time || '', done: false, created: Date.now() };
     if (dur) i.dur = dur;
-    if (kal && i.date) i.kal = kal;
+    i.todo = todo ?? (!i.time && !kal);
+    if (kal && i.date && !i.todo) i.kal = kal;
     if (notiz?.trim()) i.notiz = notiz.trim();
     S.items.push(i);
     saveItem(i);
@@ -144,14 +147,15 @@ window.eintrag = (() => {
     return l.map(([v, n]) => `<option value="${esc(v)}"${v === k ? ' selected' : ''}>${esc(n)}</option>`).join('');
   }
   const DAUER = [15, 30, 45, 60, 75, 90, 120, 150, 180, 240, 300, 360, 480];
+  const art = todo => `<div class="drei art" role="group" aria-label="Art"><button type="button" data-art="0" aria-pressed="${!todo}">Termin</button><button type="button" data-art="1" aria-pressed="${!!todo}">To-do</button></div>`;
   function form(id, p = 'ae') {
     const i = wieder(id);
     if (!i) return '';
     const s = lade()[i.serie], kal = kalender(i.kal), d = i.dur || 30, l = DAUER.includes(d) ? DAUER : [...DAUER, d].sort((a, b) => a - b);
-    const zeile = (t, h, x = '') => `<label${x}><span>${t}</span>${h}</label>`;
-    return `<form class="ae" id="${p}F" data-af="${esc(id)}"><div class="gr"><input id="${p}T" name="t" maxlength="300" autocomplete="off" enterkeyhint="done" aria-label="Titel" placeholder="Titel" value="${esc(i.text)}"></div>
-      <div class="gr">${zeile('Tag', `<input id="${p}D" name="d" type="date" value="${esc(i.date || '')}">`)}${zeile('Uhrzeit', `<input id="${p}Z" name="z" type="time" value="${esc(i.time || '')}">`)}${zeile('Dauer', `<select id="${p}L" name="l">${l.map(m => `<option value="${m}"${m === d ? ' selected' : ''}>${lang(m)}</option>`).join('')}</select>`)}</div>
-      <div class="gr">${zeile('Wiederholen', `<select id="${p}W" name="w">${wahl(s)}</select>`)}${kal ? zeile('Kalender', `<i class="kp" aria-hidden="true"></i><select id="${p}K" name="kal">${kal}</select>`) : ''}${s ? zeile('Auch alle folgenden ändern', `<input id="${p}A" name="a" type="checkbox" role="switch">`) : ''}</div>
+    const td = istTodo(i), zeile = (t, h, x = '') => `<label${x}><span>${t}</span>${h}</label>`;
+    return `<form class="ae${td ? ' istodo' : ''}" id="${p}F" data-af="${esc(id)}">${art(td)}<input type="hidden" name="todo" value="${td ? 1 : 0}"><div class="gr"><input id="${p}T" name="t" maxlength="300" autocomplete="off" enterkeyhint="done" aria-label="Titel" placeholder="Titel" value="${esc(i.text)}"></div>
+      <div class="gr">${zeile('Tag', `<input id="${p}D" name="d" type="date" value="${esc(i.date || '')}">`)}${zeile('Uhrzeit', `<input id="${p}Z" name="z" type="time" value="${esc(i.time || '')}">`)}${zeile('Dauer', `<select id="${p}L" name="l">${l.map(m => `<option value="${m}"${m === d ? ' selected' : ''}>${lang(m)}</option>`).join('')}</select>`, ' class="dau"')}</div>
+      <div class="gr">${zeile('Wiederholen', `<select id="${p}W" name="w">${wahl(s)}</select>`)}${kal ? zeile('Kalender', `<i class="kp" aria-hidden="true"></i><select id="${p}K" name="kal">${kal}</select>`, ' class="kal"') : ''}${s ? zeile('Auch alle folgenden ändern', `<input id="${p}A" name="a" type="checkbox" role="switch">`) : ''}</div>
       <div class="gr"><textarea id="${p}N" name="notiz" rows="4" maxlength="2000" aria-label="Notizen" placeholder="Notizen">${esc(i.notiz)}</textarea></div></form>`;
   }
   // Notiz zum Lesen, Adressen darin lassen sich antippen
@@ -161,7 +165,9 @@ window.eintrag = (() => {
     if (!i || !text) return false;
     const time = e.z.value.slice(0, 5), s = lade()[i.serie], war = wahlVon(s), w = e.w.value, dur = +e.l.value;
     const notiz = e.notiz.value.trim(), nz = { ...(notiz !== (i.notiz || '') ? { notiz } : {}), ...(e.kal && e.kal.value !== (i.kal || '') ? { kal: e.kal.value } : {}) }; // bei Serien nur weitergeben, wenn sie sich geändert hat
-    const date = e.d.value || (time || w ? S.view : null), undo = merke();
+    const todo = e.todo.value === '1', date = e.d.value || (time || w || !todo ? S.view : null);
+    if (i.todo != null || todo !== istTodo(i) || todo !== !time) nz.todo = todo;
+    const undo = merke();
     const neu = { text, date, time: date ? time : '', ...(i.dur || dur !== 30 ? { dur } : {}), ...nz };
     // Nur Text, Uhrzeit oder Dauer neu: die folgenden bleiben, wo sie sind, auch verschobene und gelöschte
     const gleich = !!s && !!e.a?.checked && w === war && date === i.date;
@@ -216,6 +222,15 @@ window.eintrag = (() => {
     blatt.d.scrollTop = 0;
     (notiz ? $('beN') : blatt.d.querySelector('[data-zu]')).focus(); // sonst nicht gleich die Tastatur öffnen
   }
+  blatt.d.addEventListener('click', e => {
+    const b = e.target.closest('[data-art]');
+    if (!b) return;
+    const f = $('beF'), an = b.dataset.art === '1';
+    f.elements.todo.value = b.dataset.art;
+    f.classList.toggle('istodo', an);
+    f.querySelectorAll('[data-art]').forEach(x => x.setAttribute('aria-pressed', x === b));
+    blatt.d.dataset.neu = 1;
+  });
   blatt.d.addEventListener('input', () => { blatt.d.dataset.neu = 1; punkt(); });
   const zumTag = k => { S.view = k; render(); window.planer.loadTrain(); window.app.show('heute'); };
   blatt.d.addEventListener('submit', e => { e.preventDefault(); if (speichern(e.target)) blatt.d.close(); });
@@ -341,5 +356,5 @@ window.eintrag = (() => {
 
   if (fuellen()) render();
   addEventListener('zurueck', () => { if (fuellen()) render(); });
-  return { DAUER, lang, notiz, kalender, setze, form, speichern, serieWeg, oeffne, suchen, anlegen, regel, wahlVon, sagt, wahl, doppelt, gleichzeitig, marke, merke, fuellen, serie: i => lade()[i.serie] || null, lupe: LUPE };
+  return { istTodo, art, DAUER, lang, notiz, kalender, setze, form, speichern, serieWeg, oeffne, suchen, anlegen, regel, wahlVon, sagt, wahl, doppelt, gleichzeitig, marke, merke, fuellen, serie: i => lade()[i.serie] || null, lupe: LUPE };
 })();

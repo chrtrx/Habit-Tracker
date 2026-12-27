@@ -16,7 +16,7 @@
 
   const VIEW = 'np:plan-ansicht';
   const strahl = () => localStorage.getItem(VIEW) !== '"liste"';
-  const zeit = window.makeZeit({ S, plan, saveItem, render, repaint: force => { if (force) els.plan.last = null; paint(); }, parse, todayK, pk, esc, toast });
+  const zeit = window.makeZeit({ S, plan, saveItem, render, repaint: force => { if (force) els.plan.last = null; paint(); }, todayK, pk, esc, toast });
   // Die Kachel bleibt beim Tageswechsel an ihrer Stelle, auch wenn sich darüber die Höhe ändert
   function hold(el, fn) {
     const seg = () => (el.querySelector('.seg') || el).getBoundingClientRect().top, y = seg();
@@ -36,7 +36,7 @@
   function plan(k) {
     const cal = (window.kalender?.onDay(k) || []).map(e => ({ kind: 'cal', time: e.time, sort: e.time ? (e.time.startsWith('bis') ? '00:01' : e.time) : '00:00', text: e.t, sub: e.l || (e.time ? '' : 'Ganztägig'), color: e.color, c: e.c, s: e.s, e: e.e }));
     const train = iv.itemsOn(k).map(t => ({ ...t, time: t.time || (t.done && !t.hand ? '' : zeit.trainTime(k, t.name)) })).map(t => ({ kind: 'train', id: zeit.tid(k, t.name), time: t.time, sort: t.time || '98', text: t.name, sub: [t.art !== t.name && t.art, iv.dur(t.secs)].filter(Boolean).join(', '), done: t.done, secs: t.secs, art: t.art, hand: t.hand, pid: t.done && !t.hand ? '' : t.id }));
-    const items = itemsOn(k).map(i => ({ kind: 'item', id: i.id, time: i.time, sort: i.time || '99', text: i.text, done: i.done, dur: i.dur, serie: i.serie, notiz: i.notiz, farbe: window.eintragen?.farbe(i.kal) }));
+    const items = itemsOn(k).map(i => ({ kind: 'item', id: i.id, time: i.time, sort: i.time || (E.istTodo(i) ? '99' : '00:01'), text: i.text, done: i.done, dur: i.dur, serie: i.serie, notiz: i.notiz, todo: E.istTodo(i), farbe: window.eintragen?.farbe(i.kal) }));
     return [...cal, ...train, ...items].sort((a, b) => a.sort.localeCompare(b.sort));
   }
 
@@ -54,10 +54,10 @@
     const n = trip ? days(trip) : 0, nth = trip ? Math.round((pk(k) - pk(String(trip.s).slice(0, 10))) / 864e5) + 1 : 0;
     return { fest, trip, tripText: trip && (n > 1 ? `${cut(trip.text)}, Tag\u00a0${nth}\u00a0von\u00a0${n}` : cut(trip.text)) };
   }
-  const liegen = () => { const t = todayK(), ab = key(addD(pk(t), -7)); return S.items.filter(i => i.date && i.date < t && i.date >= ab && !i.time && !i.done && !i.egal && !E.doppelt(i, t)).sort((a, b) => b.date.localeCompare(a.date)); };
+  const liegen = () => { const t = todayK(), ab = key(addD(pk(t), -7)); return S.items.filter(i => i.date && i.date < t && i.date >= ab && E.istTodo(i) && !i.done && !i.egal && !E.doppelt(i, t)).sort((a, b) => b.date.localeCompare(a.date)); };
   // Tagesabschluss ab 18 Uhr: was heute noch offen ist, mit einem Tipp auf morgen
   const ABEND = 'planer:abend';
-  const abends = () => { const t = todayK(), m = key(addD(pk(t), 1)); return new Date().getHours() < 18 || localStorage.getItem(ABEND) === t ? [] : S.items.filter(i => i.date === t && !i.time && !i.done && !E.doppelt(i, m)); };
+  const abends = () => { const t = todayK(), m = key(addD(pk(t), 1)); return new Date().getHours() < 18 || localStorage.getItem(ABEND) === t ? [] : S.items.filter(i => i.date === t && E.istTodo(i) && !i.done && !E.doppelt(i, m)); };
   function abschluss(morgen) {
     const l = abends(), m = key(addD(pk(todayK()), 1));
     if (!morgen) { localStorage.setItem(ABEND, todayK()); paint(); return toast('Bleibt für heute stehen', () => { localStorage.removeItem(ABEND); paint(); }); }
@@ -198,10 +198,10 @@
         const next = isT && l.find(x => x.kind === 'cal' && typeof x.s === 'number' && x.time && x.s > ms);
         const row = x => {
           const timed = x.kind === 'cal' && x.time, live = isT && timed && x.s <= ms && ms < x.e, over = timed && x.e <= ms, wait = x === next && Math.round((x.s - ms) / 6e4);
-          const sub = timed ? `${x.time}${x.time.startsWith('bis') || x.e >= +addD(pk(S.view), 1) ? '' : ' bis ' + new Date(x.e).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}` : [x.time, x.kind === 'cal' ? 'Ganztägig' : x.kind === 'train' ? [iv.dur(x.secs), !x.done && !x.time && 'geplant'].filter(Boolean).join(' ') : !x.time && 'Aufgabe'].filter(Boolean).join(', ');
+          const sub = timed ? `${x.time}${x.time.startsWith('bis') || x.e >= +addD(pk(S.view), 1) ? '' : ' bis ' + new Date(x.e).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}` : [x.time, x.kind === 'cal' ? 'Ganztägig' : x.kind === 'train' ? [iv.dur(x.secs), !x.done && !x.time && 'geplant'].filter(Boolean).join(' ') : x.todo ? 'To-do' : !x.time && 'Ganztägig'].filter(Boolean).join(', ');
           const text = `<b>${esc(x.text)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}${vor(x)}`, c = x.kind === 'cal' ? x.color : x.kind === 'train' ? 'var(--train)' : x.farbe || '#a98be8';
           const right = x.kind === 'item' ? `<button class="ck" data-a="tog" data-id="${esc(x.id)}" aria-label="${esc(x.text)} erledigt" aria-pressed="${!!x.done}">${tick}</button>` : x.kind === 'train' && x.done && !x.hand ? `<span class="ck" role="img" aria-label="Absolviert">${tick}</span>` : haken(x) && !live && !wait ? haken(x) : live ? '<em>jetzt</em>' : wait ? `<em>in ${wait < 60 ? wait + ' min' : Math.floor(wait / 60) + ':' + String(wait % 60).padStart(2, '0') + ' h'}</em>` : '<span></span>';
-          return `<li class="e ${x.kind}${x.done ? ' done' : ''}${over ? ' vorbei' : ''}"${x.kind === 'item' ? ` data-sw="${esc(x.id)}"` : ''} style="--c:${c}${x.kind === 'cal' ? `;--i:${window.kalender.inkOn(x.color)}` : x.kind === 'train' ? ';--i:var(--train-ink)' : ''}"><u>${icon(x)}</u>${x.kind === 'item' ? `<button class="tx" data-open="${esc(x.id)}">${text}</button>` : x.kind === 'train' ? `<button class="tx" data-einheit="${S.view}" data-name="${esc(x.text)}">${text}</button>` : `<span class="tx">${text}</span>`}${right}${x.kind === 'item' && x.id === openId ? more(x.id, true) : ''}</li>`;
+          return `<li class="e ${x.kind}${x.todo ? ' todo' : ''}${x.done ? ' done' : ''}${over ? ' vorbei' : ''}"${x.kind === 'item' ? ` data-sw="${esc(x.id)}"` : ''} style="--c:${c}${x.kind === 'cal' ? `;--i:${window.kalender.inkOn(x.color)}` : x.kind === 'train' ? ';--i:var(--train-ink)' : ''}"><u>${icon(x)}</u>${x.kind === 'item' ? `<button class="tx" data-open="${esc(x.id)}">${text}</button>` : x.kind === 'train' ? `<button class="tx" data-einheit="${S.view}" data-name="${esc(x.text)}">${text}</button>` : `<span class="tx">${text}</span>`}${right}${x.kind === 'item' && x.id === openId ? more(x.id, true) : ''}</li>`;
         };
         const v = pk(S.view), diff = Math.round((v - pk(todayK())) / 864e5);
         return hd({ 0: 'Heute', 1: 'Morgen', '-1': 'Gestern' }[diff] || WD[v.getDay()], can.length ? `${can.filter(x => x.done).length} von ${can.length} erledigt` : '') + '<ul>' + l.slice(ab, ab + max).map(row).join('') + '</ul>' + (l.length > max ? `<button class="lk" data-plan>${l.length - max} weitere im Tagesplan</button>` : '');
@@ -249,7 +249,7 @@
         const cs = getComputedStyle(document.documentElement), fit = innerWidth < 900 ? Math.max(3, Math.floor(((innerHeight - parseFloat(cs.scrollPaddingTop) - parseFloat(cs.scrollPaddingBottom) - 98) / rows - 30) / 17) || 3) : 3;
         const cells = [...Array(rows * 7)].map((_, i) => {
           const d = addD(from, i), k = key(d), l = plan(k), max = l.length > fit ? fit - 1 : fit;
-          const chip = x => { const c = x.kind === 'cal' ? x.color : ''; return `<i class="${x.kind}${x.done ? ' done' : ''}"${c ? ` style="--c:${c};--i:${window.kalender.inkOn(c)}"` : ''}>${esc(x.text)}</i>`; };
+          const chip = x => { const c = x.kind === 'cal' ? x.color : ''; return `<i class="${x.kind}${x.todo ? ' todo' : ''}${x.done ? ' done' : ''}"${c ? ` style="--c:${c};--i:${window.kalender.inkOn(c)}"` : ''}>${esc(x.text)}</i>`; };
           return `<button data-a="go" data-k="${k}" class="${d.getMonth() === m ? '' : 'out '}${k === todayK() ? 'now ' : ''}${k === S.view ? 'sel' : ''}" aria-label="${d.getDate()}. ${MON[d.getMonth()]}, ${l.length ? plural(l.length, 'Eintrag', 'Einträge') : 'frei'}"${k === S.view ? ' aria-current="date"' : ''}><b>${d.getDate()}</b>${l.slice(0, max).map(chip).join('')}${l.length > max ? `<small>+${l.length - max}</small>` : ''}</button>`;
         });
         return `<div class="h"><h2><button data-mt>${MON[m]} ${first.getFullYear()}</button></h2><div class="mn"><button data-m="-1" aria-label="Vorheriger Monat">‹</button><button data-m="1" aria-label="Nächster Monat">›</button></div></div>
@@ -264,7 +264,7 @@
         const last = () => { const m = zeit.voll(S.view); return m ? `, ${zeit.len(m)} verplant${m > 600 ? ', sehr voll' : ''}` : ''; };
         const top = `<div class="pg"><button data-turn="-1" aria-label="Vorheriger Tag">‹</button><div><h2>${near ? near + ', ' : ''}${WD[v.getDay()].slice(0, near ? 2 : 20)} ${v.getDate()}. ${MON[v.getMonth()].slice(0, near ? 3 : 20)}</h2>${diff ? '<button class="lk back" data-turn="0">Zurück zu heute</button>' : `<small>${can.length ? `${can.filter(x => x.done).length} von ${can.length} erledigt` : 'Tagesplan'}${last()}</small>`}</div><button data-turn="1" aria-label="Nächster Tag">›</button></div>` + `<div class="seg" role="group" aria-label="Ansicht">${[['strahl', 'Zeitstrahl'], ['liste', 'Liste']].map(([v, n]) => `<button data-view="${v}" aria-pressed="${(v === 'strahl') === strahl()}">${n}</button>`).join('')}</div>`;
         if (strahl()) return top + zeit.html();
-        return top + (l.length ? '<ul>' + l.map(x => `<li class="it ${x.kind}${x.done ? ' done' : ''}"${x.kind === 'item' ? ` data-sw="${esc(x.id)}"` : ''}${x.color || x.farbe ? ` style="--c:${x.color || x.farbe}"` : ''}><time>${x.time || (x.kind === 'cal' ? '' : 'offen')}</time><i></i>${x.kind === 'item' ? `<button class="tx" data-open="${esc(x.id)}">${esc(x.text)}${x.serie ? '<small>Wiederholt sich</small>' : ''}${vor(x)}</button>` : `<span class="tx">${esc(x.text)}${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span>`}${x.kind === 'item' ? `<button class="ck" data-a="tog" data-id="${esc(x.id)}" aria-label="${esc(x.text)} erledigt" aria-pressed="${!!x.done}">${tick}</button>` : haken(x) || (x.done ? `<span class="ck" role="img" aria-label="Absolviert">${tick}</span>` : '<span></span>')}${x.id === openId ? more(x.id, true) : ''}</li>`).join('') + '</ul>' : '<p>Noch nichts geplant.</p>');
+        return top + (l.length ? '<ul>' + l.map((x, n) => `${x.todo && !x.time && !(l[n - 1]?.todo && !l[n - 1].time) ? '<li class="tk">To-dos</li>' : ''}<li class="it ${x.kind}${x.todo ? ' todo' : ''}${x.done ? ' done' : ''}"${x.kind === 'item' ? ` data-sw="${esc(x.id)}"` : ''}${x.color || x.farbe ? ` style="--c:${x.color || x.farbe}"` : ''}><time>${x.time || (x.kind === 'train' ? 'offen' : '')}</time><i></i>${x.kind === 'item' ? `<button class="tx" data-open="${esc(x.id)}">${esc(x.text)}${!x.time && !x.todo ? '<small>Ganztägig</small>' : ''}${x.serie ? '<small>Wiederholt sich</small>' : ''}${vor(x)}</button>` : `<span class="tx">${esc(x.text)}${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span>`}${x.kind === 'item' ? `<button class="ck" data-a="tog" data-id="${esc(x.id)}" aria-label="${esc(x.text)} erledigt" aria-pressed="${!!x.done}">${tick}</button>` : haken(x) || (x.done ? `<span class="ck" role="img" aria-label="Absolviert">${tick}</span>` : '<span></span>')}${x.id === openId ? more(x.id, true) : ''}</li>`).join('') + '</ul>' : '<p>Noch nichts geplant.</p>');
       }
     },
     route: {
@@ -549,7 +549,6 @@
   /* ---- Bedienung ---- */
   root.addEventListener('submit', e => {
     e.preventDefault();
-    if (e.target.dataset.zf != null) return zeit.submit(els.plan, e.target);
     const r = eingabe.rein();
     if (!r) return;
     if ($('nMsg')) $('nMsg').textContent = r.wo;
@@ -703,7 +702,7 @@
   function vorbei() {
     if (document.querySelector('.wz')) return; // gerade wird gezogen
     const ab = key(addD(pk(todayK()), -7)), jetzt = Date.now(), neu = S.items.filter(i => {
-      if (!i.date || !/^\d\d:\d\d$/.test(i.time || '') || i.done || i.date < ab || i.auto === marke(i)) return false;
+      if (!i.date || !/^\d\d:\d\d$/.test(i.time || '') || i.done || i.todo || i.date < ab || i.auto === marke(i)) return false;
       const e = pk(i.date);
       e.setHours(+i.time.slice(0, 2), +i.time.slice(3) + (i.dur || 30));
       return +e <= jetzt;

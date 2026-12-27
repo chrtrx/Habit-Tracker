@@ -28,7 +28,7 @@
       const k = localStorage.key(i);
       if (!k.startsWith(ITEMS)) continue;
       const it = json(k, null);
-      if (!it?.date || it.date < from) continue;
+      if (!it?.date || it.date < from || it.todo) continue; // To-dos bleiben im Planer
       const c = it.kal || std; // eigener Kalender des Eintrags, '-' heißt nicht übertragen
       if (!c || c === '-') continue;
       const uid = 'planer-' + String(it.id).toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 30).padStart(4, '0');

@@ -20,7 +20,7 @@
   box.className = 'card w12';
   box.id = 'cData';
   box.innerHTML = `<div class="hd"><h2>Deine Daten</h2></div><div id="data">
-    <button class="zr" id="exp"><span>Sichern</span><small id="expS"></small></button><button class="zr" id="imp"><span>Wiederherstellen</span></button>
+    <button class="srow" id="exp"><span>Sichern</span><small id="expS"></small></button><button class="srow" id="imp"><span>Wiederherstellen</span></button>
     <p class="mute">Deine Einträge liegen auf diesem Gerät. Weitergegeben wird nur, was du unter „Verbindungen“ einschaltest. Sichere sie ab und zu, zum Beispiel in „Dateien“.</p>
     <input type="file" id="impF" accept=".json,application/json" hidden></div>`;
   document.querySelector('main').append(box);
@@ -177,7 +177,7 @@
   const kc = document.createElement('section');
   kc.className = 'card w12';
   kc.id = 'cKacheln';
-  kc.innerHTML = '<div class="hd"><h2>Seiten anpassen</h2></div>' + [['heute', 'Heute'], ['koerper', 'Körper'], ['ziele', 'Ziele']].map(([t, n]) => `<button class="zr pf" data-kacheln="${t}"><svg viewBox="0 0 24 24" aria-hidden="true">${TABS.find(x => x[0] === t)[3]}</svg><span>${n}</span></button>`).join('');
+  kc.innerHTML = '<div class="hd"><h2>Seiten anpassen</h2></div>' + [['heute', 'Heute'], ['koerper', 'Körper'], ['ziele', 'Ziele']].map(([t, n]) => `<button class="srow pf" data-kacheln="${t}"><svg viewBox="0 0 24 24" aria-hidden="true">${TABS.find(x => x[0] === t)[3]}</svg><span>${n}</span></button>`).join('');
   con.before(kc);
   const ZEICHEN = {
     'intervals.icu': '<path d="M3 13h4l3-8 4 14 3-6h4"/>',

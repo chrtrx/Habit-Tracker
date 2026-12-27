@@ -14,7 +14,7 @@
       if (w.querySelector('.wp')) return;
       const g = w.querySelector('h3 small');
       if (g?.textContent === '0/0') g.textContent = ''; // keine Gewohnheiten, keine Zahl
-      w.querySelectorAll('.ev[data-id]').forEach(ev => { const t = document.createElement('span'); t.className = 'wk'; t.setAttribute('role', 'checkbox'); t.setAttribute('aria-checked', ev.classList.contains('done')); t.setAttribute('aria-label', 'Erledigt'); ev.append(t); });
+      w.querySelectorAll('.ev[data-id]').forEach(ev => { const i = S.items.find(x => x.id === ev.dataset.id); ev.classList.toggle('todo', !!i && window.eintrag.istTodo(i)); const t = document.createElement('span'); t.className = 'wk'; t.setAttribute('role', 'checkbox'); t.setAttribute('aria-checked', ev.classList.contains('done')); t.setAttribute('aria-label', 'Erledigt'); ev.append(t); });
       const b = document.createElement('button');
       b.className = 'wp';
       b.textContent = '+';
