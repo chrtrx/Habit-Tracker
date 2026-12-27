@@ -1,9 +1,11 @@
 // Woche zum Planen: Einträge gedrückt halten und auf einen anderen Tag ziehen, + legt an diesem Tag etwas an. Lädt nach heute.js.
 (() => {
-  const { S, pk, saveItem, render, toast, loadTrain } = window.planer, iv = window.intervals, week = document.getElementById('week');
+  const { S, pk, render, toast, loadTrain } = window.planer, iv = window.intervals, week = document.getElementById('week');
   const hint = document.createElement('p');
   hint.className = 'mute wtip';
-  hint.textContent = 'Zum Verschieben einen Eintrag gedrückt halten und auf einen anderen Tag ziehen.';
+  hint.textContent = 'Zum Ändern antippen, zum Verschieben gedrückt halten und ziehen.';
+  const GELERNT = 'planer:woche-gezogen';
+  hint.hidden = !!localStorage.getItem(GELERNT); // wer es einmal gemacht hat, braucht den Hinweis nicht mehr
   week.parentElement.before(hint);
 
   // Der Planer zeichnet die Woche nach jeder Änderung neu, dann kommen die Knöpfe wieder dazu
@@ -12,6 +14,7 @@
       if (w.querySelector('.wp')) return;
       const g = w.querySelector('h3 small');
       if (g?.textContent === '0/0') g.textContent = ''; // keine Gewohnheiten, keine Zahl
+      w.querySelectorAll('.ev[data-id]').forEach(ev => { const t = document.createElement('span'); t.className = 'wk'; t.setAttribute('role', 'checkbox'); t.setAttribute('aria-checked', ev.classList.contains('done')); t.setAttribute('aria-label', 'Erledigt'); ev.append(t); });
       const b = document.createElement('button');
       b.className = 'wp';
       b.textContent = '+';
@@ -21,7 +24,12 @@
   }
   new MutationObserver(plus).observe(week, { childList: true });
   plus();
-  week.addEventListener('click', e => { const b = e.target.closest('.wp'); if (b) { e.stopPropagation(); window.neu.open(b.closest('.wd').dataset.k); } });
+  week.addEventListener('click', e => {
+    const b = e.target.closest('.wp'), ev = e.target.closest('.ev[data-id]');
+    if (b) { e.stopPropagation(); window.neu.open(b.closest('.wd').dataset.k); }
+    // Der Kreis hakt ab, der Eintrag selbst öffnet sich zum Ändern
+    else if (ev && !e.target.closest('.wk')) { e.stopPropagation(); window.eintrag.oeffne(ev.dataset.id); }
+  });
 
   // Was lässt sich verschieben? Eigene Einträge und geplantes Training, keine Kalendertermine
   function was(ev) {
@@ -34,10 +42,12 @@
   const am = k => window.neu.tagName(k);
   function setzen(w, k) {
     const alt = w.k;
+    localStorage.setItem(GELERNT, '1');
+    hint.hidden = true;
     if (w.i) {
-      const los = z => { w.i.date = z; saveItem(w.i); render(); };
-      los(k);
-      return toast(`Auf ${am(k)} verschoben: ${w.text.slice(0, 40)}`, () => los(alt));
+      const undo = window.eintrag.setze(w.i, { date: k });
+      render();
+      return toast(`Auf ${am(k)} verschoben: ${w.text.slice(0, 40)}`, undo);
     }
     const los = (von, nach) => iv.move(w.x.id, von, nach, w.x.time).then(() => { loadTrain(); return true; }, () => false);
     toast('Verschiebe in intervals.icu …', null);

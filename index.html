@@ -237,7 +237,7 @@ let db=null,base='local',dict=null;
 /* ---------- storage ---------- */
 const LS='np:';
 const cp=o=>JSON.parse(JSON.stringify(o));
-async function dset(p,v){if(db)return db.doc(p).set(v);try{localStorage.setItem(LS+p,JSON.stringify(v))}catch(e){}}
+async function dset(p,v){if(db)return db.doc(p).set(v);localStorage.setItem(LS+p,JSON.stringify(v))}
 async function ddel(p){if(db)return db.doc(p).delete();try{localStorage.removeItem(LS+p)}catch(e){}}
 async function dget(p){if(db){const s=await db.doc(p).get();return s.exists?cp(s.data()):null}try{return JSON.parse(localStorage.getItem(LS+p))}catch(e){return null}}
 async function dlist(c){
@@ -254,7 +254,7 @@ const saveHabit=h=>save(P.habits()+'/'+h.id,h);
 const saveGoal=g=>save(P.goals()+'/'+g.id,g);
 function day(k){return S.days[k]||(S.days[k]={id:k,water:0,sleep:0,move:0,mood:0,energy:0,hab:{}})}
 const saveDay=k=>save(P.days()+'/'+k,day(k));
-function status(m){$('status').textContent=m||(db?'Gespeichert in deinem Konto · auf allen Geräten':'Nur in diesem Browser gespeichert')}
+function status(m){if(m)toast(m,null);$('status').textContent=m||(db?'Gespeichert in deinem Konto · auf allen Geräten':'Nur in diesem Browser gespeichert')}
 
 /* ---------- undo ---------- */
 let undoFn=null,tt=null;
@@ -277,7 +277,7 @@ function parse(s){
 
 /* ---------- renders ---------- */
 const viewD=()=>pk(S.view);
-function habitsDue(k){const d=dow(pk(k));return S.habits.filter(h=>(h.days||[]).includes(d))}
+function habitsDue(k){const d=dow(pk(k));return S.habits.filter(h=>(h.days||[]).includes(d)&&!S.days[k]?.pause?.[h.id])}
 function itemsOn(k){return S.items.filter(i=>i.date===k).sort((a,b)=>(a.time||'99').localeCompare(b.time||'99'))}
 function itemRow(i,showDate){return `<li class="row${i.done?' done':''}"><button class="chk" data-a="tog" data-id="${esc(i.id)}" aria-label="Erledigt"></button><span class="tx">${i.time?`<span class="tag">${esc(i.time)}</span> `:''}${esc(i.text)}</span>${showDate?`<button class="tag" data-a="today" data-id="${esc(i.id)}" style="min-height:36px">→ heute</button>`:''}<button class="x" data-a="del" data-id="${esc(i.id)}" aria-label="Löschen">×</button></li>`}
 
@@ -298,7 +298,7 @@ function rWeek(){
   const v=viewD(),mon=addD(v,-dow(v)),tk=todayK();
   const kw=(()=>{const t=new Date(Date.UTC(v.getFullYear(),v.getMonth(),v.getDate()));const n=t.getUTCDay()||7;t.setUTCDate(t.getUTCDate()+4-n);const y=new Date(Date.UTC(t.getUTCFullYear(),0,1));return Math.ceil(((t-y)/864e5+1)/7)})();
   const sun=addD(mon,6);
-  $('wTitle').textContent=`Woche ${kw} · ${mon.getDate()}.–${sun.getDate()}. ${MON[sun.getMonth()]}`;
+  $('wTitle').textContent=`Woche ${kw} · ${mon.getDate()}.${mon.getMonth()===sun.getMonth()?'–':' '+MON[mon.getMonth()]+' – '}${sun.getDate()}. ${MON[sun.getMonth()]}`;
   $('wNote').textContent=S.trainState==='ok'?'Training aus Notion':S.trainState==='off'?'Notion nicht verbunden':S.trainState==='err'?'Notion gerade nicht erreichbar':'Training lädt …';
   $('week').innerHTML=[...Array(7)].map((_,i)=>{const d=addD(mon,i),k=key(d);
     const tr=S.train.filter(t=>t.d===k).map(t=>`<div class="ev tr${t.done?' done':''}">${esc(t.n)}${t.dur&&t.dur!=='–'?` <span class="mute">${esc(t.dur)}</span>`:''}</div>`).join('');
@@ -306,7 +306,7 @@ function rWeek(){
     return `<div class="wd${k===tk?' now':''}" data-a="go" data-k="${k}"><h3>${WD[i]} ${d.getDate()}<small>${habitsDue(k).filter(h=>day(k).hab[h.id]).length}/${habitsDue(k).length}</small></h3>${tr}${ev}</div>`}).join('');
 }
 function streak(h){let d=new Date(),n=0;d.setHours(0,0,0,0);if(!(S.days[key(d)]?.hab||{})[h.id])d=addD(d,-1);
-  for(let i=0;i<730;i++){if((h.days||[]).includes(dow(d))){if((S.days[key(d)]?.hab||{})[h.id])n++;else break}d=addD(d,-1)}return n}
+  for(let i=0;i<730;i++){if((h.days||[]).includes(dow(d))&&!S.days[key(d)]?.pause?.[h.id]){if((S.days[key(d)]?.hab||{})[h.id])n++;else break}d=addD(d,-1)}return n}
 function rHabits(){const v=viewD(),mon=addD(v,-dow(v)),tk=todayK();
   $('habits').innerHTML=S.habits.length?S.habits.map(h=>`<li class="hab"><div><div class="nm">${esc(h.name)}</div><div class="dots">${[...Array(7)].map((_,i)=>{const k=key(addD(mon,i)),hit=(S.days[k]?.hab||{})[h.id];return `<button class="dot${(h.days||[]).includes(i)?' due':''}${hit?' hit':''}${k===tk?' t':''}" data-a="hab" data-id="${esc(h.id)}" data-k="${k}" aria-label="${WDL[i]}">${WD[i]}</button>`}).join('')}</div></div><div style="text-align:right"><div class="streak">${streak(h)}</div><span class="mute">in Folge</span><br><button class="x" data-a="hdel" data-id="${esc(h.id)}" aria-label="Gewohnheit löschen">×</button></div></li>`).join(''):'<li class="empty">Noch keine Gewohnheit. Unten anlegen und Wochentage wählen.</li>';
   $('hDays').innerHTML=WD.map((w,i)=>`<button type="button" class="chip${S.hDays.includes(i)?' on':''}" data-a="hd" data-i="${i}">${w}</button>`).join('');
@@ -425,7 +425,7 @@ async function start(hot){
   try{await load()}catch(e){status('Laden fehlgeschlagen, bitte neu laden');render();rSliders();return}
   status();render();rSliders();loadTrain();initDict();
 }
-window.planer={S,day,itemsOn,habitsDue,streak,saveItem,render,key,pk,addD,todayK,loadTrain,toast,delItem:i=>del(P.items()+"/"+i.id)};
+window.planer={S,day,itemsOn,habitsDue,streak,saveItem,saveHabit,saveGoal,saveDay,render,key,pk,addD,todayK,loadTrain,toast,delItem:i=>del(P.items()+"/"+i.id)};
 const hot=window.claude?.hot;
 hot?.ready?hot.ready(start):start(hot?.data??{});
 }
@@ -437,6 +437,7 @@ hot?.ready?hot.ready(start):start(hot?.data??{});
 <script src="koerper.js"></script>
 <script src="kalender.js"></script>
 <script src="eintragen.js"></script>
+<script src="eintrag.js"></script>
 <script src="zeitstrahl.js"></script>
 <script src="neu.js"></script>
 <script src="heute.js"></script>

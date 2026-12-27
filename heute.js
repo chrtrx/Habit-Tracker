@@ -4,7 +4,7 @@
 (() => {
   const $ = id => document.getElementById(id);
   const { S, day, itemsOn, habitsDue, streak, saveItem, render, key, pk, addD, todayK, loadTrain, toast, delItem } = window.planer;
-  const iv = window.intervals, app = window.app, parse = window.lies;
+  const iv = window.intervals, app = window.app, parse = window.lies, E = window.eintrag;
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const WD = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
   const MON = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
@@ -16,7 +16,7 @@
 
   const VIEW = 'np:plan-ansicht';
   const strahl = () => localStorage.getItem(VIEW) !== '"liste"';
-  const zeit = window.makeZeit({ S, plan, saveItem, render, repaint: force => { if (force) els.plan.last = null; paint(); }, parse, todayK, pk, esc, toast, drop: i => delItem(i), form: id => aendern === id ? formular(id) : '' });
+  const zeit = window.makeZeit({ S, plan, saveItem, render, repaint: force => { if (force) els.plan.last = null; paint(); }, parse, todayK, pk, esc, toast, form: id => aendern === id ? formular(id) : '' });
   // Die Kachel bleibt beim Tageswechsel an ihrer Stelle, auch wenn sich darüber die Höhe ändert
   function hold(el, fn) {
     const seg = () => (el.querySelector('.seg') || el).getBoundingClientRect().top, y = seg();
@@ -32,7 +32,7 @@
   function plan(k) {
     const cal = (window.kalender?.onDay(k) || []).map(e => ({ kind: 'cal', time: e.time, sort: e.time ? (e.time.startsWith('bis') ? '00:01' : e.time) : '00:00', text: e.t, sub: e.l || (e.time ? '' : 'Ganztägig'), color: e.color, c: e.c, s: e.s, e: e.e }));
     const train = iv.itemsOn(k).map(t => ({ ...t, time: t.time || (t.done ? '' : zeit.trainTime(k, t.name)) })).map(t => ({ kind: 'train', id: zeit.tid(k, t.name), time: t.time, sort: t.time || '98', text: t.name, sub: [t.art !== t.name && t.art, iv.dur(t.secs)].filter(Boolean).join(', '), done: t.done, secs: t.secs, art: t.art }));
-    const items = itemsOn(k).map(i => ({ kind: 'item', id: i.id, time: i.time, sort: i.time || '99', text: i.text, done: i.done, dur: i.dur }));
+    const items = itemsOn(k).map(i => ({ kind: 'item', id: i.id, time: i.time, sort: i.time || '99', text: i.text, done: i.done, dur: i.dur, serie: i.serie }));
     return [...cal, ...train, ...items].sort((a, b) => a.sort.localeCompare(b.sort));
   }
 
@@ -50,12 +50,21 @@
     const n = trip ? days(trip) : 0, nth = trip ? Math.round((pk(k) - pk(String(trip.s).slice(0, 10))) / 864e5) + 1 : 0;
     return { fest, trip, tripText: trip && (n > 1 ? `${cut(trip.text)}, Tag\u00a0${nth}\u00a0von\u00a0${n}` : cut(trip.text)) };
   }
-  const liegen = () => { const t = todayK(), ab = key(addD(pk(t), -7)); return S.items.filter(i => i.date && i.date < t && i.date >= ab && !i.time && !i.done && !i.egal).sort((a, b) => b.date.localeCompare(a.date)); };
-  function auffangen(heute) {
-    const l = liegen(), alt = l.map(i => i.date), t = todayK();
-    l.forEach(i => { if (heute) i.date = t; else i.egal = true; saveItem(i); });
+  const liegen = () => { const t = todayK(), ab = key(addD(pk(t), -7)); return S.items.filter(i => i.date && i.date < t && i.date >= ab && !i.time && !i.done && !i.egal && !E.doppelt(i, t)).sort((a, b) => b.date.localeCompare(a.date)); };
+  // Tagesabschluss ab 18 Uhr: was heute noch offen ist, mit einem Tipp auf morgen
+  const ABEND = 'planer:abend';
+  const abends = () => { const t = todayK(), m = key(addD(pk(t), 1)); return new Date().getHours() < 18 || localStorage.getItem(ABEND) === t ? [] : S.items.filter(i => i.date === t && !i.time && !i.done && !E.doppelt(i, m)); };
+  function abschluss(morgen) {
+    const l = abends(), m = key(addD(pk(todayK()), 1));
+    if (!morgen) { localStorage.setItem(ABEND, todayK()); paint(); return toast('Bleibt für heute stehen', () => { localStorage.removeItem(ABEND); paint(); }); }
+    const undo = l.map(i => E.setze(i, { date: m }));
     render(); paint();
-    toast(heute ? `${plural(l.length, 'Aufgabe', 'Aufgaben')} auf heute gelegt` : 'Bleibt am alten Tag stehen', () => { l.forEach((i, n) => { i.date = alt[n]; delete i.egal; saveItem(i); }); render(); paint(); });
+    toast(`${plural(l.length, 'Aufgabe', 'Aufgaben')} auf morgen gelegt`, () => { undo.forEach(f => f()); paint(); });
+  }
+  function auffangen(heute) {
+    const l = liegen(), t = todayK(), undo = l.map(i => E.setze(i, heute ? { date: t } : { egal: true }));
+    render(); paint();
+    toast(heute ? `${plural(l.length, 'Aufgabe', 'Aufgaben')} auf heute gelegt` : 'Bleibt am alten Tag stehen', () => { undo.forEach(f => f()); paint(); });
   }
   const festText = x => (/^(\d\.|tag der)/i.test(x.text) ? 'der ' : '') + x.text.trim();
   function headline() {
@@ -150,11 +159,11 @@
     // Nur Aufgaben ohne Uhrzeit: Was eine Uhrzeit hatte, gilt am nächsten Tag als vorbei
     rest: {
       name: 'Offen geblieben', html() {
-        const l = S.view === todayK() ? liegen() : [];
+        const h = S.view === todayK(), alt = h ? liegen() : [], abend = h && !alt.length, l = abend ? abends() : alt;
         if (!l.length) return '';
         const g = key(addD(pk(todayK()), -1)), n = plural(l.length, 'Aufgabe', 'Aufgaben');
-        return hd(l.every(i => i.date === g) ? `${n} von gestern offen` : `${n} offen geblieben`) + '<ul>' + l.slice(0, 3).map(i => `<li class="it item flat"><span class="tx">${esc(i.text)}${i.date === g ? '' : ` <small>${window.neu.kurz(i.date)}</small>`}</span><button class="ck" data-a="tog" data-id="${esc(i.id)}" aria-label="${esc(i.text)} ist erledigt"></button></li>`).join('') + '</ul>'
-          + (l.length > 3 ? `<p class="mute">und ${l.length - 3} weitere</p>` : '') + '<div class="rk"><button class="add" data-rest="heute">Auf heute</button><button class="pill" data-rest="weg">Weg damit</button></div>';
+        return hd(abend ? `${n} heute noch offen` : l.every(i => i.date === g) ? `${n} von gestern offen` : `${n} offen geblieben`) + '<ul>' + l.slice(0, 3).map(i => `<li class="it item flat"><span class="tx">${esc(i.text)}${abend || i.date === g ? '' : ` <small>${window.neu.kurz(i.date)}</small>`}</span><button class="ck" data-a="tog" data-id="${esc(i.id)}" aria-label="${esc(i.text)} ist erledigt"></button></li>`).join('') + '</ul>'
+          + (l.length > 3 ? `<p class="mute">und ${l.length - 3} weitere</p>` : '') + (abend ? '<div class="rk"><button class="add" data-abend="morgen">Auf morgen</button><button class="pill" data-abend="lassen">Passt so</button></div>' : '<div class="rk"><button class="add" data-rest="heute">Auf heute</button><button class="pill" data-rest="weg">Weg damit</button></div>');
       }
     },
     tage: {
@@ -247,9 +256,11 @@
       name: 'Tagesplan', html() {
         const l = plan(S.view), can = l.filter(x => x.kind !== 'cal');
         const v = pk(S.view), diff = Math.round((v - pk(todayK())) / 864e5), near = { 0: 'Heute', 1: 'Morgen', '-1': 'Gestern' }[diff];
-        const top = `<div class="pg"><button data-turn="-1" aria-label="Vorheriger Tag">‹</button><div><h2>${near ? near + ', ' : ''}${WD[v.getDay()].slice(0, near ? 2 : 20)} ${v.getDate()}. ${MON[v.getMonth()].slice(0, near ? 3 : 20)}</h2>${diff ? '<button class="lk back" data-turn="0">Zurück zu heute</button>' : `<small>${can.length ? `${can.filter(x => x.done).length} von ${can.length} erledigt` : 'Tagesplan'}</small>`}</div><button data-turn="1" aria-label="Nächster Tag">›</button></div>` + `<div class="seg" role="group" aria-label="Ansicht">${[['strahl', 'Zeitstrahl'], ['liste', 'Liste']].map(([v, n]) => `<button data-view="${v}" aria-pressed="${(v === 'strahl') === strahl()}">${n}</button>`).join('')}</div>`;
+        // Wie voll ist der Tag? Ab zehn Stunden steht es dabei
+        const last = () => { const m = zeit.voll(S.view); return m ? `, ${zeit.len(m)} verplant${m > 600 ? ', sehr voll' : ''}` : ''; };
+        const top = `<div class="pg"><button data-turn="-1" aria-label="Vorheriger Tag">‹</button><div><h2>${near ? near + ', ' : ''}${WD[v.getDay()].slice(0, near ? 2 : 20)} ${v.getDate()}. ${MON[v.getMonth()].slice(0, near ? 3 : 20)}</h2>${diff ? '<button class="lk back" data-turn="0">Zurück zu heute</button>' : `<small>${can.length ? `${can.filter(x => x.done).length} von ${can.length} erledigt` : 'Tagesplan'}${last()}</small>`}</div><button data-turn="1" aria-label="Nächster Tag">›</button></div>` + `<div class="seg" role="group" aria-label="Ansicht">${[['strahl', 'Zeitstrahl'], ['liste', 'Liste']].map(([v, n]) => `<button data-view="${v}" aria-pressed="${(v === 'strahl') === strahl()}">${n}</button>`).join('')}</div>`;
         if (strahl()) return top + zeit.html();
-        return top + (l.length ? '<ul>' + l.map(x => `<li class="it ${x.kind}${x.done ? ' done' : ''}"${x.kind === 'item' ? ` data-sw="${esc(x.id)}"` : ''}${x.color ? ` style="--c:${x.color}"` : ''}><time>${x.time || (x.kind === 'cal' ? '' : 'offen')}</time><i></i>${x.kind === 'item' ? `<button class="tx" data-open="${esc(x.id)}">${esc(x.text)}</button>` : `<span class="tx">${esc(x.text)}${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span>`}${x.kind === 'item' ? `<button class="ck" data-a="tog" data-id="${esc(x.id)}" aria-label="${esc(x.text)} erledigt" aria-pressed="${!!x.done}">${tick}</button>` : x.done ? `<span class="ck" role="img" aria-label="Absolviert">${tick}</span>` : '<span></span>'}${x.id === openId ? more(x.id, true) : ''}</li>`).join('') + '</ul>' : '<p>Noch nichts geplant.</p>');
+        return top + (l.length ? '<ul>' + l.map(x => `<li class="it ${x.kind}${x.done ? ' done' : ''}"${x.kind === 'item' ? ` data-sw="${esc(x.id)}"` : ''}${x.color ? ` style="--c:${x.color}"` : ''}><time>${x.time || (x.kind === 'cal' ? '' : 'offen')}</time><i></i>${x.kind === 'item' ? `<button class="tx" data-open="${esc(x.id)}">${esc(x.text)}${x.serie ? '<small>Wiederholt sich</small>' : ''}</button>` : `<span class="tx">${esc(x.text)}${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span>`}${x.kind === 'item' ? `<button class="ck" data-a="tog" data-id="${esc(x.id)}" aria-label="${esc(x.text)} erledigt" aria-pressed="${!!x.done}">${tick}</button>` : x.done ? `<span class="ck" role="img" aria-label="Absolviert">${tick}</span>` : '<span></span>'}${x.id === openId ? more(x.id, true) : ''}</li>`).join('') + '</ul>' : '<p>Noch nichts geplant.</p>');
       }
     },
     route: {
@@ -291,10 +302,7 @@
     }
   };
   // Text, Tag und Uhrzeit eines Eintrags ändern
-  function formular(id) {
-    const i = S.items.find(x => x.id === id);
-    return i ? `<form class="ae" data-af="${esc(id)}"><input id="aeT" maxlength="300" autocomplete="off" enterkeyhint="done" aria-label="Text" value="${esc(i.text)}"><label>Tag<input id="aeD" type="date" value="${esc(i.date || '')}"></label><label>Uhrzeit<input id="aeZ" type="time" value="${esc(i.time || '')}"></label><button class="add">Speichern</button><button type="button" data-ax>Abbrechen</button></form>` : '';
-  }
+  const formular = id => E.form(id);
   const more = (id, dated) => aendern === id ? `<div class="more">${formular(id)}</div>` : `<div class="more"><button data-ae="${esc(id)}">Ändern</button><button data-mv="${dated ? 'morgen' : 'heute'}" data-id="${esc(id)}">${dated ? 'Einen Tag später' : 'Auf diesen Tag legen'}</button>${dated ? `<button data-mv="liste" data-id="${esc(id)}">Ohne Datum</button>` : ''}<button data-a="del" data-id="${esc(id)}">Löschen</button></div>`;
 
   const root = document.createElement('section');
@@ -402,13 +410,13 @@
       if (off.includes(id)) return false;
       const e = els[id], h = TILES[id].once && e.innerHTML ? e.last : TILES[id].html();
       if (h !== e.last) {
-        const box = e.querySelector('.zs')?.scrollTop, row = e.querySelector('.zt')?.scrollLeft, act = e.contains(document.activeElement) && document.activeElement.id, val = [...e.querySelectorAll('input[id]')].map(i => [i.id, i.value]);
+        const box = e.querySelector('.zs')?.scrollTop, row = e.querySelector('.zt')?.scrollLeft, act = e.contains(document.activeElement) && document.activeElement.id, val = [...e.querySelectorAll('input[id],select[id]')].map(i => [i.id, i.type === 'checkbox' ? 'checked' : 'value', i.type === 'checkbox' ? i.checked : i.value]);
         if (e.querySelector('.zs')?.clientHeight === 0) zeit.recenter(); // unsichtbar geht das Scrollen verloren
         e.last = h;
         e.innerHTML = h;
         if (box != null && e.querySelector('.zs')) e.querySelector('.zs').scrollTop = box;
         if (row && e.querySelector('.zt')) e.querySelector('.zt').scrollLeft = row;
-        for (const [i, v] of val) { const n = e.querySelector('#' + i); if (n) n.value = v; }
+        for (const [i, f, v] of val) { const n = e.querySelector('#' + i); if (n) n[f] = v; }
         if (act) $(act)?.focus();
       }
       return !!h;
@@ -441,7 +449,7 @@
   }
   function head() {
     const d = pk(S.view), t = app.tab(), isT = S.view === todayK();
-    document.querySelector('header h1').textContent = t === 'heute' ? `${WD[d.getDay()]}, ${d.getDate()}. ${MON[d.getMonth()]}` : app.TABS.find(x => x[0] === t)[1];
+    document.querySelector('header h1').textContent = t === 'heute' ? `${innerWidth < 900 ? WD[d.getDay()].slice(0, 2) + '.' : WD[d.getDay()]}, ${d.getDate()}. ${MON[d.getMonth()]}` : app.TABS.find(x => x[0] === t)[1];
     $('todayBtn').hidden = isT;
     document.body.dataset.tab = t;
     for (const id of ['prev', 'next']) $(id).hidden = !['heute', 'woche', 'koerper'].includes(t);
@@ -540,8 +548,7 @@
     e.preventDefault();
     if (e.target.dataset.zf != null) return zeit.submit(els.plan, e.target);
     if (e.target.dataset.af != null) {
-      const i = S.items.find(x => x.id === e.target.dataset.af), f = e.target.elements, t = f.aeT.value.trim();
-      if (i && t) { const old = { ...i }; i.text = t; i.date = f.aeD.value || (f.aeZ.value ? S.view : null); i.time = f.aeZ.value.slice(0, 5); saveItem(i); toast('Geändert: ' + t.slice(0, 40), () => { Object.assign(i, old); saveItem(i); render(); }); }
+      E.speichern(e.target);
       aendern = openId = '';
       document.activeElement?.blur();
       render(); paint();
@@ -557,6 +564,8 @@
     const b = e.target.closest('button');
     if (!b) return;
     if (b.dataset.rest) return auffangen(b.dataset.rest === 'heute');
+    if (b.dataset.abend) return abschluss(b.dataset.abend === 'morgen');
+    if (b.dataset.serieWeg) { aendern = openId = ''; E.serieWeg(b.dataset.serieWeg); paint(); return; }
     if (b.dataset.plan != null) { els.plan.scrollIntoView({ behavior: calm.matches ? 'auto' : 'smooth', block: 'start' }); return; }
     if (b.dataset.turn) { turn(+b.dataset.turn); return; }
     if (b.dataset.view) { localStorage.setItem(VIEW, JSON.stringify(b.dataset.view)); paint(); return; }
@@ -570,12 +579,10 @@
     if (b.dataset.mv) {
       const i = S.items.find(x => x.id === b.dataset.id);
       if (!i) return;
-      if (b.dataset.mv === 'morgen') i.date = key(addD(pk(i.date), 1));
-      else if (b.dataset.mv === 'heute') i.date = S.view;
-      else { i.date = null; i.time = ''; }
+      const undo = E.setze(i, b.dataset.mv === 'morgen' ? { date: key(addD(pk(i.date), 1)) } : b.dataset.mv === 'heute' ? { date: S.view } : { date: null, time: '' });
       openId = '';
-      saveItem(i);
       render();
+      toast(i.date ? `Auf ${window.neu.tagName(i.date)} verschoben` : 'Liegt jetzt auf deiner Liste', undo);
     }
   });
 
@@ -710,7 +717,7 @@
     neu.forEach(i => { i.done = true; i.auto = marke(i); saveItem(i); });
     if (neu.length) { render(); paint(); }
   }
-  const marke = i => `${i.date} ${i.time} ${i.dur || 30}`;
+  const marke = E.marke;
   vorbei();
   setInterval(() => { if (document.visibilityState === 'visible') vorbei(); }, 20e3);
   setInterval(() => { if (document.visibilityState === 'visible' && app.tab() === 'heute') paint(); }, 20e3);

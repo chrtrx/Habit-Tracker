@@ -334,7 +334,7 @@ header #todayBtn{padding-inline:12px;flex:none}
 #cVital:empty{display:none!important}
 .conn .msg{flex-basis:100%;margin:10px 0 0;font-size:15px;color:var(--acc2);scroll-margin:120px}.conn .msg:empty{display:none}#calLink{flex-wrap:wrap}#calLink input{flex:1 1 0;min-width:0}.conn .pill+details{margin-top:14px}
 .steps{margin:0 0 14px;padding-left:22px}.steps li{padding:4px 0;line-height:1.45}.steps a{color:var(--acc2)}#wgText{width:100%;min-height:120px;margin-top:10px;border:0;border-radius:14px;padding:12px;background:var(--card2);color:var(--ink);font:12px/1.4 ui-monospace,monospace}#wgText[hidden]{display:none}#wgOff{margin-left:8px}
-.ae{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%}.ae input{width:100%;min-width:0;min-height:48px;border:0;border-radius:14px;background:var(--card2);color:var(--ink);padding:0 14px;font-size:16px;-webkit-appearance:none;appearance:none;text-align:left}.ae #aeT{grid-column:1/-1}.ae label{display:block;font-size:13px;color:var(--mute);min-width:0}.ae label input{margin-top:4px}.ae button{min-height:48px;border-radius:14px;font-size:16px;font-weight:600}.ae button[data-ax]{background:var(--card2);font-weight:500}
+.ae{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%}.ae input{width:100%;min-width:0;min-height:48px;border:0;border-radius:14px;background:var(--card2);color:var(--ink);padding:0 14px;font-size:16px;-webkit-appearance:none;appearance:none;text-align:left}.ae [name=t]{grid-column:1/-1}.ae label{display:block;font-size:13px;color:var(--mute);min-width:0}.ae label input{margin-top:4px}.ae button{min-height:48px;border-radius:14px;font-size:16px;font-weight:600}.ae button[data-ax]{background:var(--card2);font-weight:500}
 .goal .gh b{min-width:0;overflow-wrap:anywhere}.hab .nm,#toast{overflow-wrap:anywhere;min-width:0}
 
 /* Timer aus einer Erinnerung */
@@ -383,3 +383,21 @@ header #todayBtn{padding-inline:12px;flex:none}
 /* Woche: Einträge ziehen */
 .wtip{margin:0 2px 12px;font-size:14px}.wd h3{display:flex;align-items:center;gap:8px;white-space:nowrap}.wd h3 small{margin-left:auto}.wp{flex:none;width:44px;height:44px;margin:-10px -10px -10px 0;border:0;background:none;color:var(--acc2);font-size:22px;line-height:1}
 .ev{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}.ev.weg{opacity:.3}.wz{position:fixed!important;z-index:40;margin:0!important;pointer-events:none;box-shadow:0 14px 30px #0006,0 0 0 2px var(--ink);background-color:var(--card)}.wd.ziel{outline:2px solid var(--ink);outline-offset:-2px}
+
+/* Fenster: Eintrag, Suche, Bearbeiten */
+.fen{border:0;border-radius:28px;padding:18px 20px 20px;width:min(440px,calc(100vw - 28px));max-height:calc(100dvh - 40px);overflow-y:auto;overscroll-behavior:contain;background:var(--card);color:var(--ink)}.fen::backdrop{background:#0b0811a6}.fen .zx{margin:0 -10px 0 0}
+#suche{margin:calc(env(safe-area-inset-top) + 16px) auto auto;max-height:min(70dvh,620px)}
+.fen input:not([type=checkbox]){width:100%;box-sizing:border-box;min-height:50px;border:0;border-radius:18px;padding:0 16px;background:var(--card2);color:inherit;font-size:16px;-webkit-appearance:none;appearance:none}.fen .ae{margin-top:8px}
+.fen .acts{margin-top:14px}.fen .acts button{flex:1 1 auto;min-height:48px;padding:0 14px;border-radius:999px;background:var(--card2);font-weight:500;font-size:15px}.fen .acts .weg,.serweg{color:#c0301c}
+.ae select{display:block;width:100%;min-width:0;min-height:48px;margin-top:4px;border:0;border-radius:14px;background:var(--card2);color:var(--ink);padding:0 12px;font-size:16px;text-overflow:ellipsis}.ae .alle{grid-column:1/-1;display:flex;align-items:center;gap:12px;min-height:44px;font-size:15px;color:var(--ink)}.ae .alle input{flex:none;width:24px;height:24px;min-height:0;margin:0;padding:0;-webkit-appearance:auto;appearance:auto;accent-color:var(--plum2)}.ae .serweg{grid-column:1/-1;font-weight:500;font-size:15px;min-height:44px;background:none}
+#bearb form{margin-top:8px}#bearb p{margin:14px 0 8px;font-size:15px}#bearb .chips{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin:0}#bearb .chip{min-width:0;min-height:44px}#bearb .acts{margin-top:0}#bearb .add{width:100%;margin-top:18px;min-height:52px}#bearb .serweg{display:block;width:100%;min-height:44px;margin-top:6px;font-weight:500}
+.stift{display:inline-grid;place-items:center;width:44px;height:44px}.stift svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.dot.pau{border-style:dashed;opacity:.6}
+#suE h3{margin:18px 0 4px;font-size:14px;font-weight:500;color:var(--mute)}#suE li button{display:block;width:100%;text-align:left;min-height:54px;padding:8px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}#suE li:first-child button{border:0}#suE b{display:block;font-weight:500}#suE small{color:var(--mute);font-size:14px}#suE .done b{text-decoration:line-through;color:var(--mute)}
+/* Woche: Kreis zum Abhaken, der Rest öffnet den Eintrag */
+.ev[data-id]{position:relative;min-height:44px;padding-right:48px}.wk{position:absolute;right:0;top:50%;width:46px;height:44px;margin-top:-22px;display:grid;place-items:center}.wk::before{content:"";width:22px;height:22px;box-sizing:border-box;border-radius:50%;border:2px solid var(--rim)}.ev.done .wk::before{background:var(--ink)}.ev.done .wk::after{content:"";position:absolute;width:9px;height:5px;border:2px solid var(--on);border-width:0 0 2px 2px;transform:translateY(-1px) rotate(-45deg)}
+.nc select{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px;cursor:pointer}
+@media(max-width:899px){[data-tab=heute] header:has(#todayBtn:not([hidden])) #suBtn{display:none}}
+@media(max-width:374px){[data-tab=heute] #suBtn{display:none}}
+#data #expS{flex-basis:100%;margin:4px 0 0;font-size:14px}
+header .nav{gap:5px}header .nav .ib{flex:none}.ev time{white-space:nowrap}
+@media(min-width:900px){.ev[data-id]{padding-right:38px}.wk{width:38px}.wk::before{width:20px;height:20px}}

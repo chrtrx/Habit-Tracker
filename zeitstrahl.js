@@ -1,6 +1,6 @@
 // Zeitstrahl im Tagesplan: Tag planen mit Terminen, Aufgaben und Bausteinen.
 // Lädt vor heute.js und bekommt von dort Zugriff auf Plan und Planer-Funktionen.
-window.makeZeit = ({ S, plan, saveItem, render, repaint, parse, todayK, pk, esc, toast, form, drop }) => {
+window.makeZeit = ({ S, plan, saveItem, render, repaint, parse, todayK, pk, esc, toast, form }) => {
   const PX = 56, STEP = 15, DUR = 30;
   const BKEY = 'np:bausteine', TKEY = 'np:trainingszeit'; // „np:“, damit beides ins Backup kommt
   const START = [['Fokuszeit', 90], ['Pause', 15], ['Essen', 45], ['Spaziergang', 30], ['Haushalt', 30]];
@@ -142,19 +142,18 @@ window.makeZeit = ({ S, plan, saveItem, render, repaint, parse, todayK, pk, esc,
   function place(id, m, d) {
     const time = hm(Math.max(0, Math.min(1440 - STEP, m)));
     const i = item(id);
-    if (i) { i.date = S.view; i.time = time; if (d) i.dur = d; saveItem(i); render(); }
+    if (i) { window.eintrag.setze(i, { date: S.view, time, ...(d ? { dur: d } : {}) }); render(); }
     else { setTrain(id, time); repaint(); }
   }
-  function add(el, text, d, m, k = S.view) {
-    const i = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), text, date: k, time: hm(m), dur: d, done: false, created: Date.now() };
-    S.items.push(i);
-    saveItem(i);
+  function add(el, text, d, m, k = S.view, reg = null) {
+    const { i, undo } = window.eintrag.anlegen({ text, date: k, time: hm(m), dur: d, reg });
+    k = i.date;
     slot = null;
     if (k !== S.view) { // Datum in der Eingabe: dort eintragen und es sagen
       sel = '';
       render();
       repaint();
-      return toast(`Eingetragen am ${pk(k).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}, ${i.time} Uhr`, () => { S.items = S.items.filter(x => x !== i); drop(i); render(); });
+      return toast(`Eingetragen am ${pk(k).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}, ${i.time} Uhr`, undo);
     }
     sel = i.id;
     render();
@@ -177,7 +176,7 @@ window.makeZeit = ({ S, plan, saveItem, render, repaint, parse, todayK, pk, esc,
       reveal(el, m);
     }
     else if (d.keep != null && cur) { const l = blocks().filter(x => x[0] !== cur.text); store(BKEY, [...l, [cur.text, cur.d]]); repaint(); toast('Als Baustein gemerkt', () => { store(BKEY, l); repaint(); }); }
-    else if (d.z === 'off' && cur) { const i = item(cur.id); sel = ''; if (i) { i.time = ''; saveItem(i); render(); } else { setTrain(cur.id, ''); } repaint(); }
+    else if (d.z === 'off' && cur) { const i = item(cur.id); sel = ''; if (i) { window.eintrag.setze(i, { time: '' }); render(); } else { setTrain(cur.id, ''); } repaint(); }
     else if (d.z && cur) { place(cur.id, cur.s + +d.z); reveal(el, cur.s + +d.z); }
     else if (d.len && cur) place(cur.id, cur.s, Math.max(STEP, Math.min(1440 - cur.s, cur.d + +d.len)));
   }
@@ -188,7 +187,7 @@ window.makeZeit = ({ S, plan, saveItem, render, repaint, parse, todayK, pk, esc,
     f.querySelector('input').value = '';
     const k = p.date || S.view, d = p.dur || DUR;
     if (k !== S.view) slot = null;
-    add(el, p.text, d, p.time ? mins(p.time) : free(k, d), k);
+    add(el, p.text, d, p.time ? mins(p.time) : free(k, d), k, p.reg);
   }
   function bind(el) {
     const pick = id => {
@@ -277,5 +276,7 @@ window.makeZeit = ({ S, plan, saveItem, render, repaint, parse, todayK, pk, esc,
     setInterval(() => { if (!dragging) tick(el); }, 15e3);
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !dragging) tick(el); });
   }
-  return { html, after, bind, click, submit, trainTime, tid, recenter: () => { shownDay = ''; }, busy: () => dragging };
+  // Verplante Minuten eines Tages, Gleichzeitiges zählt einmal
+  function voll(k) { let n = 0, bis = 0; for (const x of split(k).timed.sort((a, b) => a.s - b.s)) { const e = Math.min(1440, x.s + x.d); n += Math.max(0, e - Math.max(bis, x.s)); bis = Math.max(bis, e); } return n; }
+  return { voll, len, html, after, bind, click, submit, trainTime, tid, recenter: () => { shownDay = ''; }, busy: () => dragging };
 };
