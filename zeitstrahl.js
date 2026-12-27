@@ -65,12 +65,12 @@ window.makeZeit = ({ S, plan, saveItem, render, repaint, parse, todayK, pk, esc,
   }
 
   const block = x => `<div class="zb ${x.kind}${x.done ? ' done' : ''}${x.fixed ? ' fix' : ''}${x.id === sel ? ' sel' : ''}${x.d * PX / 60 < 38 ? ' low' : ''}" data-b="${esc(x.id)}" role="button" tabindex="0" aria-label="${esc(x.text)}, ${hm(x.s)} bis ${hm(x.s + x.d)}" aria-pressed="${x.id === sel}"
-    style="top:${(x.s - range[0]) * PX / 60}px;height:${Math.max(22, x.d * PX / 60 - 2)}px;left:${x.lane / x.of * 100}%;width:calc(${100 / x.of}% - 2px)${x.color ? `;--c:${x.color}` : ''}"><b>${esc(x.text)}</b><span>${hm(x.s)}–${hm(x.s + x.d)}</span>${x.id === sel && x.kind === 'item' ? (x.d * PX / 60 >= 52 ? '<i class="ro" aria-hidden="true"></i>' : '') + '<i class="rs" aria-hidden="true"></i>' : ''}</div>`;
+    style="top:${(x.s - range[0]) * PX / 60}px;height:${Math.max(22, x.d * PX / 60 - 2)}px;left:${x.lane / x.of * 100}%;width:calc(${100 / x.of}% - 2px)${x.color ? `;--c:${x.color}` : ''}"><b>${esc(x.text)}</b><span>${hm(x.s)}–${hm(x.s + x.d)}${x.notiz ? ico.notiz : ''}</span>${x.notiz && x.d >= 90 ? `<em>${esc(x.notiz)}</em>` : ''}${x.id === sel && x.kind === 'item' ? (x.d * PX / 60 >= 52 ? '<i class="ro" aria-hidden="true"></i>' : '') + '<i class="rs" aria-hidden="true"></i>' : ''}</div>`;
 
   const svg = p => `<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
   const ico = {
     ok: svg('<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>'), stift: svg('<path d="m4 20 1-4L16 5l3 3L8 19zM14 7l3 3"/>'), merk: svg('<path d="M7 4h10v16l-5-4-5 4z"/>'),
-    aus: svg('<path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6zM4 4l16 16"/>'), uhr: svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2M4 4l16 16"/>'), weg: svg('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>'), info: svg('<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.5"/>')
+    notiz: svg('<path d="M5 5h14v10l-4 4H5zM8.5 9.5h7M8.5 13h4"/>'), aus: svg('<path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6zM4 4l16 16"/>'), uhr: svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2M4 4l16 16"/>'), weg: svg('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>'), info: svg('<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.5"/>')
   };
   function panel(list) {
     const x = list.find(i => i.id === sel);
@@ -82,7 +82,7 @@ window.makeZeit = ({ S, plan, saveItem, render, repaint, parse, todayK, pk, esc,
     if (note) return `<div class="zp"><p class="zl"><b>${esc(x.text)}</b>${zu}</p><p class="mute">${hm(x.s)}–${hm(x.s + x.d)}, ${len(x.d)}. ${note}</p>${info ? `<div class="zk">${info}</div>` : ''}</div>`;
     // Alles auf einen Blick statt in einer Zeile zum Wischen: zwei Regler, darunter gleich breite Knöpfe
     const regler = (name, wert, art, ab, auf, weniger, mehr) => `<div role="group" aria-label="${name}"><button id="z${art}m" data-${art}="-15" aria-label="15 Minuten ${weniger}"${ab ? '' : ' disabled'}>−</button><p><small>${name}</small><b aria-live="polite">${wert}</b></p><button id="z${art}p" data-${art}="15" aria-label="15 Minuten ${mehr}"${auf ? '' : ' disabled'}>+</button></div>`;
-    return `<div class="zp"><p class="zl"><b>${esc(x.text)}</b>${zu}</p>
+    return `<div class="zp"><p class="zl"><b>${esc(x.text)}</b>${own && !x.notiz ? `<button class="nzp" data-ae="${esc(x.id)}" data-nz aria-label="Notiz hinzufügen">${ico.notiz}Notiz</button>` : ''}${zu}</p>${own ? window.eintrag.notiz(x.notiz) : ''}
       <div class="zr">${regler('Beginn', hm(x.s), 'z', x.s > 0, x.s < 1440 - STEP, 'früher', 'später')}${own ? regler('Dauer', len(x.d), 'len', x.d > STEP, x.s + x.d < 1440, 'kürzer', 'länger') : ''}</div>
       <div class="zk">${own ? `<button data-a="tog" data-id="${esc(x.id)}">${ico.ok}${x.done ? 'Offen' : 'Erledigt'}</button><button data-ae="${esc(x.id)}">${ico.stift}Ändern</button><button data-keep aria-label="Als Baustein merken">${ico.merk}Merken</button>` : info}<button data-z="off" aria-label="Ohne Uhrzeit">${ico.uhr}Ohne Zeit</button>${own ? `<button class="weg" data-a="del" data-id="${esc(x.id)}">${ico.weg}Löschen</button>` : ''}</div></div>`;
   }

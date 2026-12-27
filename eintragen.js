@@ -15,10 +15,10 @@
   // Soll-Zustand direkt aus dem Speicher, damit ein halb geladener Planer nie wie „alles gelöscht“ aussieht
   function wanted(from, known) {
     const out = {}, weg = new Set();
-    const put = (uid, t, day, time, min) => {
+    const put = (uid, t, day, time, min, n) => {
       const [y, m, d] = day.split('-').map(Number), s = +new Date(y, m - 1, d, +time.slice(0, 2), +time.slice(3, 5));
       const e = s + Math.max(5, Math.min(1440, min)) * 6e4;
-      out[uid] = { uid, t: title(t), s, e, d: day };
+      out[uid] = { uid, t: title(t), s, e, d: day, ...(n ? { n } : {}) };
     };
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i);
@@ -26,8 +26,8 @@
       const it = json(k, null);
       if (!it?.date || it.date < from) continue;
       const uid = 'planer-' + String(it.id).toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 30).padStart(4, '0');
-      if (it.time) put(uid, it.text, it.date, it.time, it.dur || 30);
-      else out[uid] = { uid, t: title(it.text), a: it.date, d: it.date }; // ohne Uhrzeit: ganztägig
+      if (it.time) put(uid, it.text, it.date, it.time, it.dur || 30, it.notiz);
+      else out[uid] = { uid, t: title(it.text), a: it.date, d: it.date, ...(it.notiz ? { n: it.notiz } : {}) }; // ohne Uhrzeit: ganztägig
     }
     for (const [id, time] of Object.entries(json(TRAIN, {}))) {
       const day = id.slice(0, 10), name = id.slice(11), uid = 'planer-t' + hash(id);
@@ -40,12 +40,12 @@
     Object.defineProperty(out, 'weg', { value: weg });
     return out;
   }
-  const sig = o => hash(JSON.stringify(o.a ? [o.t, o.a] : [o.t, o.s, o.e]));
+  const sig = o => hash(JSON.stringify([...(o.a ? [o.t, o.a] : [o.t, o.s, o.e]), ...(o.n ? [o.n] : [])]));
 
   function diff(st, c) {
     const want = c.write ? wanted(c.writeFrom || today(), st.map) : {}, ops = [];
     if (st.cal && st.cal !== c.write) return { cal: st.cal, ops: Object.keys(st.map).map(uid => ({ uid, del: 1 })), want: {} };
-    for (const [uid, o] of Object.entries(want)) if (o && st.map[uid]?.h !== sig(o)) ops.push(o.a ? { uid, t: o.t, a: o.a } : { uid, t: o.t, s: o.s, e: o.e });
+    for (const [uid, o] of Object.entries(want)) if (o && st.map[uid]?.h !== sig(o)) ops.push({ uid, t: o.t, ...(o.a ? { a: o.a } : { s: o.s, e: o.e }), ...(o.n ? { n: o.n } : {}) });
     // Vergangenes Training verschwindet aus dem Merkzettel, der Kalendereintrag soll bleiben
     for (const uid in st.map) if (!(uid in want) && (want.weg?.has(uid) || !(uid.startsWith('planer-t') && st.map[uid].d < today()))) ops.push({ uid, del: 1 });
     return { cal: c.write, ops, want };

@@ -31,10 +31,12 @@
   /* ---- Tagesplan: Termine, Training und Aufgaben in einer Liste ---- */
   // Geplantes Training bis heute lässt sich von Hand abhaken
   const haken = x => x.pid && S.view <= todayK() ? `<button class="ck" data-plan="${esc(x.pid)}" data-was="${x.done ? '' : 'ok'}" aria-label="${esc(x.text)} erledigt" aria-pressed="${!!x.done}">${tick}</button>` : '';
+  // Erste Zeile der Notiz, solange der Eintrag zugeklappt ist
+  const vor = x => x.notiz && x.id !== openId ? `<small class="vor">${esc(x.notiz.split('\n')[0])}</small>` : '';
   function plan(k) {
     const cal = (window.kalender?.onDay(k) || []).map(e => ({ kind: 'cal', time: e.time, sort: e.time ? (e.time.startsWith('bis') ? '00:01' : e.time) : '00:00', text: e.t, sub: e.l || (e.time ? '' : 'Ganztägig'), color: e.color, c: e.c, s: e.s, e: e.e }));
     const train = iv.itemsOn(k).map(t => ({ ...t, time: t.time || (t.done && !t.hand ? '' : zeit.trainTime(k, t.name)) })).map(t => ({ kind: 'train', id: zeit.tid(k, t.name), time: t.time, sort: t.time || '98', text: t.name, sub: [t.art !== t.name && t.art, iv.dur(t.secs)].filter(Boolean).join(', '), done: t.done, secs: t.secs, art: t.art, hand: t.hand, pid: t.done && !t.hand ? '' : t.id }));
-    const items = itemsOn(k).map(i => ({ kind: 'item', id: i.id, time: i.time, sort: i.time || '99', text: i.text, done: i.done, dur: i.dur, serie: i.serie }));
+    const items = itemsOn(k).map(i => ({ kind: 'item', id: i.id, time: i.time, sort: i.time || '99', text: i.text, done: i.done, dur: i.dur, serie: i.serie, notiz: i.notiz }));
     return [...cal, ...train, ...items].sort((a, b) => a.sort.localeCompare(b.sort));
   }
 
@@ -197,7 +199,7 @@
         const row = x => {
           const timed = x.kind === 'cal' && x.time, live = isT && timed && x.s <= ms && ms < x.e, over = timed && x.e <= ms, wait = x === next && Math.round((x.s - ms) / 6e4);
           const sub = timed ? `${x.time}${x.time.startsWith('bis') || x.e >= +addD(pk(S.view), 1) ? '' : ' bis ' + new Date(x.e).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}` : [x.time, x.kind === 'cal' ? 'Ganztägig' : x.kind === 'train' ? [iv.dur(x.secs), !x.done && !x.time && 'geplant'].filter(Boolean).join(' ') : !x.time && 'Aufgabe'].filter(Boolean).join(', ');
-          const text = `<b>${esc(x.text)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}`, c = x.kind === 'cal' ? x.color : x.kind === 'train' ? 'var(--train)' : '#a98be8';
+          const text = `<b>${esc(x.text)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}${vor(x)}`, c = x.kind === 'cal' ? x.color : x.kind === 'train' ? 'var(--train)' : '#a98be8';
           const right = x.kind === 'item' ? `<button class="ck" data-a="tog" data-id="${esc(x.id)}" aria-label="${esc(x.text)} erledigt" aria-pressed="${!!x.done}">${tick}</button>` : x.kind === 'train' && x.done && !x.hand ? `<span class="ck" role="img" aria-label="Absolviert">${tick}</span>` : haken(x) && !live && !wait ? haken(x) : live ? '<em>jetzt</em>' : wait ? `<em>in ${wait < 60 ? wait + ' min' : Math.floor(wait / 60) + ':' + String(wait % 60).padStart(2, '0') + ' h'}</em>` : '<span></span>';
           return `<li class="e ${x.kind}${x.done ? ' done' : ''}${over ? ' vorbei' : ''}"${x.kind === 'item' ? ` data-sw="${esc(x.id)}"` : ''} style="--c:${c}${x.kind === 'cal' ? `;--i:${window.kalender.inkOn(x.color)}` : x.kind === 'train' ? ';--i:var(--train-ink)' : ''}"><u>${icon(x)}</u>${x.kind === 'item' ? `<button class="tx" data-open="${esc(x.id)}">${text}</button>` : x.kind === 'train' ? `<button class="tx" data-einheit="${S.view}" data-name="${esc(x.text)}">${text}</button>` : `<span class="tx">${text}</span>`}${right}${x.kind === 'item' && x.id === openId ? more(x.id, true) : ''}</li>`;
         };
@@ -262,7 +264,7 @@
         const last = () => { const m = zeit.voll(S.view); return m ? `, ${zeit.len(m)} verplant${m > 600 ? ', sehr voll' : ''}` : ''; };
         const top = `<div class="pg"><button data-turn="-1" aria-label="Vorheriger Tag">‹</button><div><h2>${near ? near + ', ' : ''}${WD[v.getDay()].slice(0, near ? 2 : 20)} ${v.getDate()}. ${MON[v.getMonth()].slice(0, near ? 3 : 20)}</h2>${diff ? '<button class="lk back" data-turn="0">Zurück zu heute</button>' : `<small>${can.length ? `${can.filter(x => x.done).length} von ${can.length} erledigt` : 'Tagesplan'}${last()}</small>`}</div><button data-turn="1" aria-label="Nächster Tag">›</button></div>` + `<div class="seg" role="group" aria-label="Ansicht">${[['strahl', 'Zeitstrahl'], ['liste', 'Liste']].map(([v, n]) => `<button data-view="${v}" aria-pressed="${(v === 'strahl') === strahl()}">${n}</button>`).join('')}</div>`;
         if (strahl()) return top + zeit.html();
-        return top + (l.length ? '<ul>' + l.map(x => `<li class="it ${x.kind}${x.done ? ' done' : ''}"${x.kind === 'item' ? ` data-sw="${esc(x.id)}"` : ''}${x.color ? ` style="--c:${x.color}"` : ''}><time>${x.time || (x.kind === 'cal' ? '' : 'offen')}</time><i></i>${x.kind === 'item' ? `<button class="tx" data-open="${esc(x.id)}">${esc(x.text)}${x.serie ? '<small>Wiederholt sich</small>' : ''}</button>` : `<span class="tx">${esc(x.text)}${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span>`}${x.kind === 'item' ? `<button class="ck" data-a="tog" data-id="${esc(x.id)}" aria-label="${esc(x.text)} erledigt" aria-pressed="${!!x.done}">${tick}</button>` : haken(x) || (x.done ? `<span class="ck" role="img" aria-label="Absolviert">${tick}</span>` : '<span></span>')}${x.id === openId ? more(x.id, true) : ''}</li>`).join('') + '</ul>' : '<p>Noch nichts geplant.</p>');
+        return top + (l.length ? '<ul>' + l.map(x => `<li class="it ${x.kind}${x.done ? ' done' : ''}"${x.kind === 'item' ? ` data-sw="${esc(x.id)}"` : ''}${x.color ? ` style="--c:${x.color}"` : ''}><time>${x.time || (x.kind === 'cal' ? '' : 'offen')}</time><i></i>${x.kind === 'item' ? `<button class="tx" data-open="${esc(x.id)}">${esc(x.text)}${x.serie ? '<small>Wiederholt sich</small>' : ''}${vor(x)}</button>` : `<span class="tx">${esc(x.text)}${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span>`}${x.kind === 'item' ? `<button class="ck" data-a="tog" data-id="${esc(x.id)}" aria-label="${esc(x.text)} erledigt" aria-pressed="${!!x.done}">${tick}</button>` : haken(x) || (x.done ? `<span class="ck" role="img" aria-label="Absolviert">${tick}</span>` : '<span></span>')}${x.id === openId ? more(x.id, true) : ''}</li>`).join('') + '</ul>' : '<p>Noch nichts geplant.</p>');
       }
     },
     route: {
@@ -280,7 +282,7 @@
     liste: {
       name: 'Liste ohne Datum', html() {
         const l = S.items.filter(i => !i.date).sort((a, b) => a.done - b.done || (b.created || 0) - (a.created || 0));
-        return l.length ? hd('Liste', plural(l.filter(i => !i.done).length, 'offen', 'offen')) + '<ul>' + l.map(i => `<li class="it item flat${i.done ? ' done' : ''}" data-sw="${esc(i.id)}"><button class="tx" data-open="${esc(i.id)}">${esc(i.text)}</button><button class="ck" data-a="tog" data-id="${esc(i.id)}" aria-label="${esc(i.text)} erledigt" aria-pressed="${!!i.done}">${tick}</button>${i.id === openId ? more(i.id, false) : ''}</li>`).join('') + '</ul>' : '';
+        return l.length ? hd('Liste', plural(l.filter(i => !i.done).length, 'offen', 'offen')) + '<ul>' + l.map(i => `<li class="it item flat${i.done ? ' done' : ''}" data-sw="${esc(i.id)}"><button class="tx" data-open="${esc(i.id)}">${esc(i.text)}${vor(i)}</button><button class="ck" data-a="tog" data-id="${esc(i.id)}" aria-label="${esc(i.text)} erledigt" aria-pressed="${!!i.done}">${tick}</button>${i.id === openId ? more(i.id, false) : ''}</li>`).join('') + '</ul>' : '';
       }
     },
     gewohnheiten: {
@@ -305,7 +307,7 @@
   };
   // Text, Tag und Uhrzeit eines Eintrags ändern
   const formular = id => E.form(id);
-  const more = (id, dated) => aendern === id ? `<div class="more">${formular(id)}</div>` : `<div class="more"><button data-ae="${esc(id)}">Ändern</button><button data-mv="${dated ? 'morgen' : 'heute'}" data-id="${esc(id)}">${dated ? 'Einen Tag später' : 'Auf diesen Tag legen'}</button>${dated ? `<button data-mv="liste" data-id="${esc(id)}">Ohne Datum</button>` : ''}<button data-a="del" data-id="${esc(id)}">Löschen</button></div>`;
+  const more = (id, dated) => aendern === id ? `<div class="more">${formular(id)}</div>` : `<div class="more">${E.notiz(S.items.find(i => i.id === id)?.notiz)}<button data-ae="${esc(id)}">Ändern</button><button data-mv="${dated ? 'morgen' : 'heute'}" data-id="${esc(id)}">${dated ? 'Einen Tag später' : 'Auf diesen Tag legen'}</button>${dated ? `<button data-mv="liste" data-id="${esc(id)}">Ohne Datum</button>` : ''}<button data-a="del" data-id="${esc(id)}">Löschen</button></div>`;
 
   const root = document.createElement('section');
   root.id = 'heute';
@@ -412,7 +414,7 @@
       if (off.includes(id)) return false;
       const e = els[id], h = TILES[id].once && e.innerHTML ? e.last : TILES[id].html();
       if (h !== e.last) {
-        const box = e.querySelector('.zs')?.scrollTop, row = e.querySelector('.zt')?.scrollLeft, act = e.contains(document.activeElement) && document.activeElement.id, val = [...e.querySelectorAll('input[id],select[id]')].map(i => [i.id, i.type === 'checkbox' ? 'checked' : 'value', i.type === 'checkbox' ? i.checked : i.value]);
+        const box = e.querySelector('.zs')?.scrollTop, row = e.querySelector('.zt')?.scrollLeft, act = e.contains(document.activeElement) && document.activeElement.id, val = [...e.querySelectorAll('input[id],select[id],textarea[id]')].map(i => [i.id, i.type === 'checkbox' ? 'checked' : 'value', i.type === 'checkbox' ? i.checked : i.value]);
         if (e.querySelector('.zs')?.clientHeight === 0) zeit.recenter(); // unsichtbar geht das Scrollen verloren
         e.last = h;
         e.innerHTML = h;
@@ -568,14 +570,14 @@
     if (b.dataset.rest) return auffangen(b.dataset.rest === 'heute');
     if (b.dataset.abend) return abschluss(b.dataset.abend === 'morgen');
     if (b.dataset.serieWeg) { aendern = openId = ''; E.serieWeg(b.dataset.serieWeg); paint(); return; }
-    if (b.dataset.plan != null) { els.plan.scrollIntoView({ behavior: calm.matches ? 'auto' : 'smooth', block: 'start' }); return; }
+    if (b.dataset.plan != null && b.dataset.was == null) { els.plan.scrollIntoView({ behavior: calm.matches ? 'auto' : 'smooth', block: 'start' }); return; }
     if (b.dataset.turn) { turn(+b.dataset.turn); return; }
     if (b.dataset.view) { localStorage.setItem(VIEW, JSON.stringify(b.dataset.view)); paint(); return; }
     if (els.plan.contains(b)) zeit.click(els.plan, e);
     if (b.dataset.mt != null) { month = S.view.slice(0, 7); paint(); return; } // zurück zum Monat des gewählten Tages
     if (b.dataset.m) { turn(+b.dataset.m, els.monat); return; }
     if (b.dataset.a === 'go') setTimeout(loadTrain); // Woche im Tab „Woche“ nachladen
-    if (b.dataset.ae) { aendern = b.dataset.ae; paint(); $('aeT')?.focus(); return; }
+    if (b.dataset.ae) { aendern = b.dataset.ae; paint(); $(b.dataset.nz != null ? 'aeN' : 'aeT')?.focus(); return; }
     if (b.dataset.ax != null) { aendern = ''; paint(); return; }
     if (b.dataset.open) { aendern = ''; openId = openId === b.dataset.open ? '' : b.dataset.open; paint(); }
     if (b.dataset.mv) {
