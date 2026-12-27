@@ -1,6 +1,6 @@
 // Zeitstrahl im Tagesplan: Tag planen mit Terminen, Aufgaben und Bausteinen.
 // Lädt vor heute.js und bekommt von dort Zugriff auf Plan und Planer-Funktionen.
-window.makeZeit = ({ S, plan, saveItem, render, repaint, parse, todayK, pk, esc, toast, form }) => {
+window.makeZeit = ({ S, plan, saveItem, render, repaint, parse, todayK, pk, esc, toast }) => {
   const PX = 56, STEP = 15, DUR = 30;
   const BKEY = 'np:bausteine', TKEY = 'np:trainingszeit'; // „np:“, damit beides ins Backup kommt
   const START = [['Fokuszeit', 90], ['Pause', 15], ['Essen', 45], ['Spaziergang', 30], ['Haushalt', 30]];
@@ -64,8 +64,8 @@ window.makeZeit = ({ S, plan, saveItem, render, repaint, parse, todayK, pk, esc,
     return t + d <= 1440 ? t : first;
   }
 
-  const block = x => `<div class="zb ${x.kind}${x.done ? ' done' : ''}${x.fixed ? ' fix' : ''}${x.id === sel ? ' sel' : ''}${x.d * PX / 60 < 38 ? ' low' : ''}" data-b="${esc(x.id)}" role="button" tabindex="0" aria-label="${esc(x.text)}, ${hm(x.s)} bis ${hm(x.s + x.d)}" aria-pressed="${x.id === sel}"
-    style="top:${(x.s - range[0]) * PX / 60}px;height:${Math.max(22, x.d * PX / 60 - 2)}px;left:${x.lane / x.of * 100}%;width:calc(${100 / x.of}% - 2px)${x.color ? `;--c:${x.color}` : ''}"><b>${esc(x.text)}</b><span>${hm(x.s)}–${hm(x.s + x.d)}${x.notiz ? ico.notiz : ''}</span>${x.notiz && x.d >= 90 ? `<em>${esc(x.notiz)}</em>` : ''}${x.id === sel && x.kind === 'item' ? (x.d * PX / 60 >= 52 ? '<i class="ro" aria-hidden="true"></i>' : '') + '<i class="rs" aria-hidden="true"></i>' : ''}</div>`;
+  const block = x => `<div class="zb ${x.kind}${x.farbe ? ' farb' : ''}${x.done ? ' done' : ''}${x.fixed ? ' fix' : ''}${x.id === sel ? ' sel' : ''}${x.d * PX / 60 < 38 ? ' low' : ''}" data-b="${esc(x.id)}" role="button" tabindex="0" aria-label="${esc(x.text)}, ${hm(x.s)} bis ${hm(x.s + x.d)}" aria-pressed="${x.id === sel}"
+    style="top:${(x.s - range[0]) * PX / 60}px;height:${Math.max(22, x.d * PX / 60 - 2)}px;left:${x.lane / x.of * 100}%;width:calc(${100 / x.of}% - 2px)${x.color || x.farbe ? `;--c:${x.color || x.farbe}` : ''}"><b>${esc(x.text)}</b><span>${hm(x.s)}–${hm(x.s + x.d)}${x.notiz ? ico.notiz : ''}</span>${x.notiz && x.d >= 90 ? `<em>${esc(x.notiz)}</em>` : ''}${x.id === sel && x.kind === 'item' ? (x.d * PX / 60 >= 52 ? '<i class="ro" aria-hidden="true"></i>' : '') + '<i class="rs" aria-hidden="true"></i>' : ''}</div>`;
 
   const svg = p => `<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
   const ico = {
@@ -75,7 +75,6 @@ window.makeZeit = ({ S, plan, saveItem, render, repaint, parse, todayK, pk, esc,
   function panel(list) {
     const x = list.find(i => i.id === sel);
     if (!x) return `<form class="zf" data-zf><input id="zIn" autocomplete="off" enterkeyhint="done" placeholder="${slot == null ? 'Eigener Eintrag' : 'Was um ' + hm(slot) + '?'}" aria-label="Eigener Eintrag"><button aria-label="Einplanen">+</button></form>`;
-    if (x.kind === 'item' && form(x.id)) return `<div class="zp">${form(x.id)}</div>`;
     const note = x.kind === 'cal' ? 'Kommt aus deinem Kalender und lässt sich nur dort ändern.' : x.fixed ? 'Absolviertes Training aus intervals.icu.' : '';
     const own = x.kind === 'item', zu = '<button class="zx" data-zu aria-label="Auswahl schließen">×</button>';
     const info = x.kind === 'train' ? `<button data-einheit="${S.view}" data-name="${esc(x.text)}">${ico.info}Details</button>${x.pid && S.view <= todayK() ? `<button data-plan="${esc(x.pid)}" data-was="${x.done ? '' : 'ok'}">${ico.ok}${x.done ? 'Offen' : 'Erledigt'}</button>` : ''}${x.pid ? `<button data-plan="${esc(x.pid)}" data-was="weg">${ico.aus}Ausblenden</button>` : ''}` : '';
