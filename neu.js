@@ -25,9 +25,10 @@ window.neu = (() => {
       // Ein selbst gewählter Tag verschiebt auch „jeden Montag“
       let reg = !date ? null : 'r' in w ? E.regel(w.r, date) : p.reg;
       if (reg && !('r' in w) && w.d && reg.art === 'woche' && reg.tage.length === 1) reg = { ...reg, tage: [(pk(date).getDay() + 6) % 7] };
-      return { text: p.text, dur: w.l || p.dur, notiz: nz?.value, date, time: date ? 'z' in w ? w.z : p.time : '', reg, kal: date && w.k || '' };
+      return { text: p.text, dur: w.l || p.dur || w.vl, notiz: nz?.value, date, todo: blatt ? !!w.todo : undefined, time: date ? 'z' in w ? w.z : p.time || w.vz || '' : '', reg, kal: date && w.k || '' };
     };
     const malen = () => {
+      if (blatt) zeit.previousElementSibling.dataset.leer = w.todo ? 'Keine' : 'Ganztägig';
       const n = jetzt(), t = todayK(), m = key(addD(pk(t), 1)), on = (b, v) => { b.classList.toggle('on', v); if (b.matches('button')) b.setAttribute('aria-pressed', v); };
       on($('[data-w=heute]'), n.date === t); on($('[data-w=morgen]'), n.date === m); on($('[data-w=ohne]'), !n.date);
       const and = !!n.date && n.date !== t && n.date !== m;
@@ -39,14 +40,15 @@ window.neu = (() => {
       if (wdh.previousElementSibling.textContent !== rt) { wdh.previousElementSibling.textContent = rt; wdh.innerHTML = E.wahl(n.reg); }
       wdh.value = rw;
       const kl = E.kalender(n.kal);
-      kal.parentElement.hidden = !n.date || !kl;
+      kal.parentElement.hidden = !n.date || !kl || !!n.todo;
       if (kal.last !== kl) { kal.innerHTML = kal.last = kl; kal.previousElementSibling.textContent = n.kal || blatt ? kal.selectedOptions[0]?.textContent : 'Kalender'; }
       on(kal.parentElement, !!n.kal);
       if (blatt) {
         const f = window.eintragen?.farbe(n.kal || window.kalender?.conf().write), kp = c.querySelector('.kp'), d = n.dur || 30;
         kp.hidden = !f || n.kal === '-'; kp.style.setProperty('--c', f || '');
         wdh.closest('.gr').hidden = !n.date;
-        dau.parentElement.hidden = !n.time;
+        dau.parentElement.hidden = !n.time || n.todo;
+        box.querySelectorAll('[data-art]').forEach(b => b.setAttribute('aria-pressed', (b.dataset.art === '1') === n.todo));
         if (dau.last !== d) { dau.last = d; dau.innerHTML = [...new Set([...E.DAUER, d])].sort((a, b) => a - b).map(m => `<option value="${m}"${m === d ? ' selected' : ''}>${E.lang(m)}</option>`).join(''); dau.previousElementSibling.textContent = E.lang(d); }
         $('.fertig').disabled = !input.value.trim();
       }
@@ -54,7 +56,7 @@ window.neu = (() => {
       if (document.activeElement !== zeit) zeit.value = n.time;
     };
     const auf = an => { if (c.hidden === an) { c.hidden = !an; box.classList.toggle('auf', an); } if (an) malen(); };
-    const leer = () => { w = {}; input.value = ''; if (nz) nz.value = ''; malen(); };
+    const leer = (v = {}) => { w = v; input.value = ''; if (nz) nz.value = ''; malen(); };
     input.addEventListener('input', malen);
     box.addEventListener('focusin', () => auf(true));
     if (!blatt) box.addEventListener('focusout', () => setTimeout(() => { if (!input.value.trim() && !box.contains(document.activeElement)) { w = {}; auf(false); } }, 150));
@@ -63,6 +65,14 @@ window.neu = (() => {
       const b = e.target.closest('[data-w]');
       if (!b) return;
       w.d = { heute: todayK(), morgen: key(addD(pk(todayK()), 1)), ohne: null }[b.dataset.w];
+      if (blatt && !w.d) w.todo = true; // ein Termin braucht einen Tag
+      malen();
+    });
+    if (blatt) box.addEventListener('click', e => {
+      const b = e.target.closest('[data-art]');
+      if (!b) return;
+      w.todo = b.dataset.art === '1';
+      if (!w.todo && w.d === null) delete w.d;
       malen();
     });
     tag.addEventListener('change', () => { if (tag.value) w.d = tag.value; else delete w.d; malen(); });
@@ -89,13 +99,14 @@ window.neu = (() => {
   const box = document.createElement('dialog');
   box.id = 'neu';
   box.setAttribute('aria-labelledby', 'neuT');
-  box.innerHTML = `<div class="bk"><button type="button" data-zu>Abbrechen</button><h2 id="neuT">Neu</h2><button class="fertig" form="neuF">Hinzufügen</button></div><form id="neuF" class="ae"><div class="gr"><input id="neuIn" name="t" maxlength="300" autocomplete="off" enterkeyhint="done" placeholder="Titel, z. B. Friseur morgen 16 Uhr" aria-label="Was steht an?"></div>${zeilen()}</form>`;
+  box.innerHTML = `<div class="bk"><button type="button" data-zu>Abbrechen</button><h2 id="neuT">Neu</h2><button class="fertig" form="neuF">Hinzufügen</button></div><form id="neuF" class="ae">${E.art(false)}<div class="gr"><input id="neuIn" name="t" maxlength="300" autocomplete="off" enterkeyhint="done" placeholder="Titel, z. B. Friseur morgen 16 Uhr" aria-label="Was steht an?"></div>${zeilen()}</form>`;
   document.body.append(box);
   let vor = null;
   const start = () => vor || (window.app.tab() === 'heute' && S.view > todayK() ? S.view : todayK()), e1 = wire(box, start);
-  function open(k) {
+  // v: Vorschlag aus dem Zeitstrahl, { vz: Uhrzeit, vl: Dauer, todo }. Getipptes geht vor
+  function open(k, v) {
     vor = k || null;
-    e1.leer();
+    e1.leer({ ...v });
     e1.auf(true);
     box.showModal();
     box.scrollTop = 0;
