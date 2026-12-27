@@ -21,6 +21,7 @@ window.eintrag = (() => {
     const alt = { ...i };
     Object.assign(i, neu);
     if (!i.dur) delete i.dur;
+    if (!i.notiz) delete i.notiz;
     if (marke(i) !== marke(alt)) {
       if (i.date !== alt.date) delete i.egal;
       if (i.done && alt.auto === marke(alt)) {
@@ -56,7 +57,7 @@ window.eintrag = (() => {
       for (; k <= bis; k = plus(k, 1)) {
         const id = `${s.id}-${k.replace(/-/g, '')}`;
         if (!trifft(s, k) || da.has(id)) continue;
-        const i = { id, text: s.text, date: k, time: s.time || '', ...(s.dur ? { dur: s.dur } : {}), done: false, created: Date.now(), serie: s.id };
+        const i = { id, text: s.text, date: k, time: s.time || '', ...(s.dur ? { dur: s.dur } : {}), ...(s.notiz ? { notiz: s.notiz } : {}), done: false, created: Date.now(), serie: s.id };
         S.items.push(i); saveItem(i); neu++;
       }
       s.voll = bis; anders = true;
@@ -95,7 +96,7 @@ window.eintrag = (() => {
   // Aus einem Eintrag wird der erste einer Serie
   function starte(i, r) {
     const alle = lade(), id = 's' + uid();
-    alle[id] = { id, text: i.text, time: i.time || '', ...(i.dur ? { dur: i.dur } : {}), ...r, ab: i.date, voll: i.date };
+    alle[id] = { id, text: i.text, time: i.time || '', ...(i.dur ? { dur: i.dur } : {}), ...(i.notiz ? { notiz: i.notiz } : {}), ...r, ab: i.date, voll: i.date };
     lege(alle);
     i.serie = id;
     saveItem(i);
@@ -136,19 +137,22 @@ window.eintrag = (() => {
     const i = wieder(id);
     if (!i) return '';
     const s = lade()[i.serie], d = i.dur || 30, l = DAUER.includes(d) ? DAUER : [...DAUER, d].sort((a, b) => a - b);
-    return `<form class="ae" data-af="${esc(id)}"><input id="${p}T" name="t" maxlength="300" autocomplete="off" enterkeyhint="done" aria-label="Text" value="${esc(i.text)}"><label>Tag<input id="${p}D" name="d" type="date" value="${esc(i.date || '')}"></label><label>Uhrzeit<input id="${p}Z" name="z" type="time" value="${esc(i.time || '')}"></label><label>Dauer<select id="${p}L" name="l">${l.map(m => `<option value="${m}"${m === d ? ' selected' : ''}>${lang(m)}</option>`).join('')}</select></label><label>Wiederholen<select id="${p}W" name="w">${wahl(s)}</select></label>${s ? `<label class="alle"><input id="${p}A" name="a" type="checkbox"><span>Auch alle folgenden ändern</span></label>` : ''}<button class="add">Speichern</button><button type="button" data-ax>Abbrechen</button>${s ? `<button type="button" class="serweg" data-serie-weg="${esc(id)}">Diesen und alle folgenden löschen</button>` : ''}</form>`;
+    return `<form class="ae" data-af="${esc(id)}"><input id="${p}T" name="t" maxlength="300" autocomplete="off" enterkeyhint="done" aria-label="Text" value="${esc(i.text)}"><label>Tag<input id="${p}D" name="d" type="date" value="${esc(i.date || '')}"></label><label>Uhrzeit<input id="${p}Z" name="z" type="time" value="${esc(i.time || '')}"></label><label>Dauer<select id="${p}L" name="l">${l.map(m => `<option value="${m}"${m === d ? ' selected' : ''}>${lang(m)}</option>`).join('')}</select></label><label>Wiederholen<select id="${p}W" name="w">${wahl(s)}</select></label><label class="nz">Notiz<textarea id="${p}N" name="notiz" rows="3" maxlength="2000" placeholder="Adresse, Link, Einkaufsliste …">${esc(i.notiz)}</textarea></label>${s ? `<label class="alle"><input id="${p}A" name="a" type="checkbox"><span>Auch alle folgenden ändern</span></label>` : ''}<button class="add">Speichern</button><button type="button" data-ax>Abbrechen</button>${s ? `<button type="button" class="serweg" data-serie-weg="${esc(id)}">Diesen und alle folgenden löschen</button>` : ''}</form>`;
   }
+  // Notiz zum Lesen, Adressen darin lassen sich antippen
+  const notiz = t => t ? `<p class="nz" tabindex="0">${String(t).split(/(https?:\/\/[^\s<>"]+[^\s<>".,;:!?)])/).map((x, n) => n % 2 ? `<a href="${esc(x)}" target="_blank" rel="noopener">${esc(x.replace(/^https?:\/\/(www\.)?/, ''))}</a>` : esc(x)).join('')}</p>` : '';
   function speichern(f) {
     const i = wieder(f.dataset.af), e = f.elements, text = e.t.value.trim();
     if (!i || !text) return false;
     const time = e.z.value.slice(0, 5), s = lade()[i.serie], war = wahlVon(s), w = e.w.value, dur = +e.l.value;
+    const notiz = e.notiz.value.trim(), nz = notiz !== (i.notiz || '') ? { notiz } : {}; // bei Serien nur weitergeben, wenn sie sich geändert hat
     const date = e.d.value || (time || w ? S.view : null), undo = merke();
-    const neu = { text, date, time: date ? time : '', ...(i.dur || dur !== 30 ? { dur } : {}) };
+    const neu = { text, date, time: date ? time : '', ...(i.dur || dur !== 30 ? { dur } : {}), ...nz };
     // Nur Text, Uhrzeit oder Dauer neu: die folgenden bleiben, wo sie sind, auch verschobene und gelöschte
     const gleich = !!s && !!e.a?.checked && w === war && date === i.date;
     // Anderer Tag oder andere Wiederholung: ab hier beginnt eine neue Serie
     const alle = !!s && !gleich && (e.a?.checked || w !== war);
-    if (gleich) { const o = lade(), z = o[s.id]; Object.assign(z, { text, time: neu.time, ...(neu.dur ? { dur: neu.dur } : {}) }); lege(o); folgende(i).forEach(x => setze(x, { text, time: neu.time, ...(neu.dur ? { dur: neu.dur } : {}) })); }
+    if (gleich) { const o = lade(), z = o[s.id]; Object.assign(z, { text, time: neu.time, ...(neu.dur ? { dur: neu.dur } : {}), ...nz }); lege(o); folgende(i).forEach(x => setze(x, { text, time: neu.time, ...(neu.dur ? { dur: neu.dur } : {}), ...nz })); }
     if (alle) beende(i);
     setze(i, neu);
     if (alle) delete i.serie;
@@ -210,7 +214,7 @@ window.eintrag = (() => {
   function finde(q) {
     const w = glatt(q).split(/\s+/).filter(Boolean), t = todayK(), passt = x => { const g = glatt(x); return w.every(y => g.includes(y)); };
     if (!w.length) return [];
-    const gesehen = new Set(), l = S.items.filter(i => passt(i.text)).map(i => ({ id: i.id, t: i.text, k: i.date || '', z: i.time, done: i.done, serie: i.serie }));
+    const gesehen = new Set(), l = S.items.filter(i => passt(i.text + ' ' + (i.notiz || ''))).map(i => ({ id: i.id, t: i.text, k: i.date || '', z: i.time, done: i.done, serie: i.serie }));
     const alle = [...l, ...termine.filter(x => passt(x.t))];
     const kommt = alle.filter(x => x.k >= t).sort((a, b) => (a.k + (a.z || '99')).localeCompare(b.k + (b.z || '99'))).filter(x => !x.serie || !gesehen.has(x.serie) && gesehen.add(x.serie)); // Serien nur einmal
     const war = alle.filter(x => x.k && x.k < t).sort((a, b) => b.k.localeCompare(a.k));
@@ -313,5 +317,5 @@ window.eintrag = (() => {
 
   if (fuellen()) render();
   addEventListener('zurueck', () => { if (fuellen()) render(); });
-  return { setze, form, speichern, serieWeg, oeffne, suchen, anlegen, regel, wahlVon, sagt, wahl, doppelt, gleichzeitig, marke, merke, fuellen, serie: i => lade()[i.serie] || null, lupe: LUPE };
+  return { notiz, setze, form, speichern, serieWeg, oeffne, suchen, anlegen, regel, wahlVon, sagt, wahl, doppelt, gleichzeitig, marke, merke, fuellen, serie: i => lade()[i.serie] || null, lupe: LUPE };
 })();

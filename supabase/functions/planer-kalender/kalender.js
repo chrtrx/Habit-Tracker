@@ -176,6 +176,7 @@ async function write(account, { calendar, ops }) {
       ev.addPropertyWithValue('dtend', ICAL.Time.fromJSDate(new Date(o.e), true));
     }
     ev.addPropertyWithValue('summary', o.t);
+    if (o.n) ev.addPropertyWithValue('description', o.n);
     cal.addSubcomponent(ev);
     return await send('PUT', url, 'text/calendar', cal.toString() + '\r\n') < 300;
   };
@@ -210,7 +211,7 @@ export async function handle(q) {
   const day = /^\d{4}-\d\d-\d\d$/;
   const realDay = d => typeof d === 'string' && day.test(d) && new Date(d + 'T00:00Z').toJSON()?.slice(0, 10) === d;
   if (q?.write) {
-    const { calendar, ops } = q.write, ok = o => o && OWN.test(o.uid) && (o.del || (typeof o.t === 'string' && o.t.trim() && o.t.length <= 300 && (o.a != null ? realDay(o.a) : Number.isFinite(o.s) && o.e > o.s && o.e - o.s <= 864e5)));
+    const { calendar, ops } = q.write, ok = o => o && OWN.test(o.uid) && (o.del || (typeof o.t === 'string' && o.t.trim() && o.t.length <= 300 && (o.n == null || (typeof o.n === 'string' && o.n.length <= 4000)) && (o.a != null ? realDay(o.a) : Number.isFinite(o.s) && o.e > o.s && o.e - o.s <= 864e5)));
     if (!q.user || !q.pass || typeof calendar !== 'string' || !Array.isArray(ops) || !ops.length || ops.length > 50 || !ops.every(ok)) return { status: 400, body: { error: 'input' } };
     try { return { status: 200, body: await write({ user: String(q.user), pass: String(q.pass) }, { calendar, ops }) }; } catch (e) { return { status: e.code === 'login' ? 401 : 502, body: { error: e.code || 'apple' } }; }
   }

@@ -401,3 +401,11 @@ button.stift{display:inline-grid;place-items:center;width:44px;height:44px}butto
 #data #expS{flex-basis:100%;margin:4px 0 0;font-size:14px}
 header .nav{gap:5px}header .nav .ib{flex:none}.ev time{white-space:nowrap}
 @media(min-width:900px){.ev[data-id]{padding-right:38px}.wk{width:38px}.wk::before{width:20px;height:20px}}
+/* Notizen am Eintrag */
+.ae .nz{grid-column:1/-1}.ae textarea{display:block;width:100%;box-sizing:border-box;margin-top:4px;min-height:84px;border:0;border-radius:14px;background:var(--card2);color:var(--ink);padding:12px 14px;font:inherit;font-size:16px;line-height:1.4;resize:vertical}
+p.nz{white-space:pre-wrap;overflow-wrap:anywhere;max-height:6.2em;overflow-y:auto;overscroll-behavior:contain;font-size:15px;line-height:1.45;color:var(--soft)}.more p.nz{flex-basis:100%;margin:0 0 6px}@media(max-height:700px){.zp p.nz{max-height:2.9em}}p.nz a{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+.nzp{flex:none;display:flex;padding:0 6px;align-items:center;gap:6px;min-height:44px;margin:-6px 0;background:none;color:var(--mute);font-size:15px;font-weight:500}.nzp svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.zb svg{width:13px;height:13px;margin-left:5px;vertical-align:-2px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}.zb em{display:block;font-style:normal;font-size:12px;color:var(--soft);white-space:pre-line;overflow-wrap:anywhere;margin-top:2px}
+small.vor{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Offenes Formular: Die Kachel wächst mit, statt dass es über den Rand ragt */
+@media(max-width:899px){#heute .t-plan:has(.zp .ae){height:auto;min-height:max(460px,calc(var(--hoch,100svh) - var(--oben) - var(--unten)))}.t-plan:has(.zp .ae) .zw{position:relative;flex:1 0 96px}.t-plan:has(.zp .ae) .zs{position:absolute;inset:0;height:auto}}
