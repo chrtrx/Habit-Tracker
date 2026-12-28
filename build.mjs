@@ -42,6 +42,9 @@ swap(/return S\.habits\.filter\(h=>\(h\.days\|\|\[\]\)\.includes\(d\)\)\}/, "ret
 swap(/for\(let i=0;i<730;i\+\+\)\{if\(\(h\.days\|\|\[\]\)\.includes\(dow\(d\)\)\)\{/, "for(let i=0;i<730;i++){if((h.days||[]).includes(dow(d))&&!S.days[key(d)]?.pause?.[h.id]){", 'streak');
 // heute.js braucht Zugriff auf Zustand und Funktionen des Planers
 swap(/const p=parse\(v\);const it=\{id:uid\(\),text:p\.text,date:p\.date,time:p\.time,done:false,created:Date\.now\(\)\};/, 'const p=window.lies(v);const it={id:uid(),text:p.text,date:p.date||(p.time?todayK():null),time:p.time,...(p.dur?{dur:p.dur}:{}),done:false,created:Date.now()};', 'Eingabe');
+// Einträge über mehrere Tage stehen an jedem davon
+swap(/i=>i\.date===k\)\.sort/, 'i=>i.date===k||i.bis>=k&&i.date<k).sort');
+swap(/\$\{it\.time\?(?=`<time>\$\{esc\(it\.time\)\}<\/time>`:''\}\$\{esc\(it\.text\)\}<\/button>`\)\.join)/, '${it.time&&it.date===k?');
 swap(/const hot=window\.claude\?\.hot;\n(?=hot\?\.ready)/, 'window.planer={S,day,itemsOn,habitsDue,streak,saveItem,saveHabit,saveGoal,saveDay,render,key,pk,addD,todayK,loadTrain,toast,delItem:i=>del(P.items()+"/"+i.id)};\nconst hot=window.claude?.hot;\n', 'Start');
 // Das Repo ist öffentlich: keine privaten Notion-IDs veröffentlichen
 html = html.replace(/<meta name="claude:search"[^>]*>\n?/, '')

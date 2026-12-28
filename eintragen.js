@@ -16,9 +16,12 @@
   const today = () => iso(new Date());
   let busy = false, again = false, timer = 0, status = '';
 
+  // Ort, Link und Erinnerung. Erinnert schon der Planer selbst, bekommt Apple keine eigene, sonst klingelt es doppelt
+  const extra = it => ({ ...(it.ort && !istTodo(it) ? { l: it.ort } : {}), ...(it.url ? { url: it.url } : {}), ...(Number.isInteger(it.al) && !window.erinnern?.an() ? { al: it.al } : {}) });
+  const LANG = 31 * 1440;
   function block(uid, t, day, time, min, c, n) {
     const [y, m, d] = day.split('-').map(Number), s = +new Date(y, m - 1, d, +time.slice(0, 2), +time.slice(3, 5));
-    return { uid, t: title(t), s, e: s + Math.max(5, Math.min(1440, min)) * 6e4, d: day, c, ...(n ? { n } : {}) };
+    return { uid, t: title(t), s, e: s + Math.max(5, Math.min(LANG, min)) * 6e4, d: day, c, ...(n ? { n } : {}) };
   }
   const kennung = it => 'planer-' + String(it.id).toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 30).padStart(4, '0');
   const istTodo = it => it.todo ?? !it.time;
@@ -28,8 +31,8 @@
     if (!it.date || !c || c === '-') return null;
     // Apple kennt hier nur Termine: To-dos tragen dort einen Kreis vor dem Titel, erledigt einen Haken
     const uid = kennung(it), todo = istTodo(it), text = (todo ? it.done ? '✓ ' : '○ ' : '') + it.text;
-    if (it.time) return block(uid, text, it.date, it.time, todo ? 30 : it.dur || 30, c, it.notiz);
-    return { uid, t: title(text), a: it.date, d: it.date, c, ...(it.notiz ? { n: it.notiz } : {}) }; // ohne Uhrzeit: ganztägig
+    if (it.time) return { ...block(uid, text, it.date, it.time, todo ? 30 : it.dur || 30, c, it.notiz), ...extra(it) };
+    return { uid, t: title(text), a: it.date, ...(it.bis > it.date ? { b: it.bis } : {}), d: it.date, c, ...(it.notiz ? { n: it.notiz } : {}), ...extra(it) }; // ohne Uhrzeit: ganztägig
   }
 
   // Soll-Zustand direkt aus dem Speicher, damit ein halb geladener Planer nie wie „alles gelöscht“ aussieht
@@ -41,8 +44,6 @@
       if (!k.startsWith(ITEMS)) continue;
       const it = json(k, null);
       if (!it?.date || it.date < from) continue;
-      // Apple kennt hier nur Termine: To-dos tragen dort einen Kreis vor dem Titel, erledigt einen Haken
-      const todo = it.todo ?? !it.time, text = (todo ? it.done ? '✓ ' : '○ ' : '') + it.text;
       const o = soll(it, std);
       if (o) out[o.uid] = o;
     }
@@ -57,7 +58,7 @@
     Object.defineProperty(out, 'weg', { value: weg });
     return out;
   }
-  const sig = o => hash(JSON.stringify([...(o.a ? [o.t, o.a] : [o.t, o.s, o.e]), ...(o.n ? [o.n] : [])]));
+  const sig = o => hash(JSON.stringify([...(o.a ? [o.t, o.a] : [o.t, o.s, o.e]), ...(o.n ? [o.n] : []), ...(['b', 'l', 'url', 'al'].some(f => o[f] != null) ? [[o.b, o.l, o.url, o.al]] : [])]));
 
   function diff(st, c) {
     const from = c.writeFrom || Object.values(st.map).map(m => m.d).concat(today()).sort()[0], want = wanted(from, st.map, c.write), ops = [];
@@ -65,7 +66,7 @@
       const m = st.map[uid];
       if (!o) { if (m.c !== c.write) ops.push({ c: m.c, uid, del: 1 }); }
       else if (m && m.c !== o.c) ops.push({ c: m.c, uid, del: 1 }); // erst im alten Kalender löschen, die nächste Runde trägt im neuen ein
-      else if (m?.h !== sig(o)) ops.push({ c: o.c, uid, t: o.t, ...(o.a ? { a: o.a } : { s: o.s, e: o.e }), ...(o.n ? { n: o.n } : {}) });
+      else if (m?.h !== sig(o)) ops.push({ c: o.c, uid, t: o.t, ...(o.a ? { a: o.a } : { s: o.s, e: o.e }), ...Object.fromEntries(['n', 'b', 'l', 'url', 'al'].filter(f => o[f] != null).map(f => [f, o[f]])) });
     }
     // Vergangenes Training verschwindet aus dem Merkzettel, der Kalendereintrag soll bleiben
     for (const uid in st.map) {
@@ -154,9 +155,20 @@
       const todo = istTodo(i), text = String(e.t).trim(), kern = todo ? text.replace(/^[○✓]\s*/, '') : text, neu = {};
       if (kern && kern !== title(i.text)) neu.text = kern;
       if (todo && /^✓/.test(text) && !i.done) neu.done = true;
-      if (e.a) { if (o.a !== e.s) Object.assign(neu, { date: e.s, time: '', todo }); }
+      if (e.h) { // Notiz, Ort und Link kommen nur mit vollständigen Antworten
+        const eben = t => String(t || '').replace(/\r/g, '').trim();
+        if (!e.nl && eben(e.n) !== eben(i.notiz)) neu.notiz = eben(e.n);
+        if (!todo && eben(e.l) !== eben(i.ort).slice(0, 200)) neu.ort = eben(e.l);
+        if (eben(e.url) !== eben(i.url).slice(0, 500)) neu.url = window.termin.link(e.url) ? e.url : '';
+        if (!window.erinnern?.an() && (e.al ?? null) !== (o.al ?? null)) neu.al = e.al;
+      }
+      if (e.a) {
+        const [y, mo, t] = e.e.split('-').map(Number), z = iso(new Date(y, mo - 1, t - 1)), b = !todo && z > e.s ? z : '';
+        if (o.a !== e.s) Object.assign(neu, { date: e.s, time: '', todo });
+        if (b !== (o.b || '') || neu.date) neu.bis = b;
+      }
       else {
-        const s = new Date(e.s), min = Math.round((new Date(e.e) - s) / 6e4), dur = Math.max(5, Math.min(1440, min));
+        const s = new Date(e.s), min = Math.round((new Date(e.e) - s) / 6e4), dur = Math.max(5, Math.min(LANG, min));
         if (+s !== o.s) Object.assign(neu, { date: iso(s), time: String(s.getHours()).padStart(2, '0') + ':' + String(s.getMinutes()).padStart(2, '0'), todo });
         if (!todo && dur !== (o.a ? 0 : (o.e - o.s) / 6e4)) neu.dur = dur;
       }
