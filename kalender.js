@@ -80,7 +80,7 @@
   const MONTHS = 'planer:kalender-monate';
   let months = (() => { const m = read(MONTHS); return Array.isArray(m) ? m : []; })();
   const askedM = {};
-  let lastM = null; // der gerade gezeigte Monat
+  let lastM = []; // was gerade gezeigt wird
   // Die nächsten Tage für die Erinnerungen, auch über die gezeigte Woche hinaus
   const VORAUS = 'planer:kalender-voraus';
   let next = read(VORAUS), askedV = 0;
@@ -97,7 +97,7 @@
     } catch { if (at === askedV) askedV = 0; }
   }
   async function ensureMonth(from, to, force) {
-    lastM = [from, to];
+    lastM = [[from, to], ...lastM.filter(x => x[0] !== from)].slice(0, 2); // Monat und Wochenraster
     if (!active(conf()) || !force && Date.now() - (askedM[from] || 0) < 2 * 60e3) return;
     const at = askedM[from] = Date.now();
     try {
@@ -105,7 +105,7 @@
       // Eine langsame ältere Antwort darf eine neuere nicht überschreiben
       if ((months.find(x => x.from === from)?.at || 0) > at) return;
       window.eintragen?.abgleich(m, at, from, to);
-      months = [{ ...keep(m, months.find(x => x.from === from)), from, to, at }, ...months.filter(x => x.from !== from)].slice(0, 4);
+      months = [{ ...keep(m, months.find(x => x.from === from)), from, to, at }, ...months.filter(x => x.from !== from)].slice(0, 8);
       write(MONTHS, months);
       paint();
     } catch { if (askedM[from] === at) askedM[from] = Date.now() - 60e3; return false; }
@@ -275,7 +275,7 @@
   observe();
   refresh();
   // Neu abholen, was gerade zu sehen ist
-  const reload = () => active(conf()) ? Promise.all([refresh(true), lastM && ensureMonth(...lastM, true), next.from && voraus(Math.round((pk(next.to) - pk(next.from)) / 864e5), true)]).then(r => !r.includes(false)) : Promise.resolve(true);
+  const reload = () => active(conf()) ? Promise.all([refresh(true), ...lastM.map(x => ensureMonth(...x, true)), next.from && voraus(Math.round((pk(next.to) - pk(next.from)) / 864e5), true)]).then(r => !r.includes(false)) : Promise.resolve(true);
   window.kalender.reload = reload;
   // Zurück aus einer anderen App: sofort holen und noch einmal etwas später,
   // weil das iPhone eine Änderung erst nach einigen Sekunden an iCloud gibt

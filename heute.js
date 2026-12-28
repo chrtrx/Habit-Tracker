@@ -43,6 +43,13 @@
   }
 
   window.tagesplan = plan;
+  window.strahl = zeit;
+  // Aus dem Jahr in einen Monat. Ohne die Kachel „Monatskalender“ geht es zum Monatsersten
+  window.zumMonat = m => {
+    window.app.show('heute');
+    if (els.monat?.offsetParent) { monthFor = S.view; month = m; paint(); els.monat.scrollIntoView({ block: 'start' }); }
+    else { S.view = m === todayK().slice(0, 7) ? todayK() : m + '-01'; render(); loadTrain(); }
+  };
   const { ZONES, zone, sign, form: calc } = window.fitness, F = x => x ? calc(...x) : null;
 
   /* ---- Karte „Als Nächstes“: erst das Besondere, dann das Nächste, dann der Rest ---- */
@@ -254,7 +261,7 @@
           const chip = x => { const c = x.kind === 'cal' ? x.color : ''; return `<i class="${x.kind}${x.todo ? ' todo' : ''}${x.done ? ' done' : ''}"${c ? ` style="--c:${c};--i:${window.kalender.inkOn(c)}"` : ''}>${esc(x.text)}</i>`; };
           return `<button data-a="go" data-k="${k}" class="${d.getMonth() === m ? '' : 'out '}${k === todayK() ? 'now ' : ''}${k === S.view ? 'sel' : ''}" aria-label="${d.getDate()}. ${MON[d.getMonth()]}, ${l.length ? plural(l.length, 'Eintrag', 'Einträge') : 'frei'}"${k === S.view ? ' aria-current="date"' : ''}><b>${d.getDate()}</b>${l.slice(0, max).map(chip).join('')}${l.length > max ? `<small>+${l.length - max}</small>` : ''}</button>`;
         });
-        return `<div class="h"><h2><button data-mt>${MON[m]} ${first.getFullYear()}</button></h2><div class="mn"><button data-m="-1" aria-label="Vorheriger Monat">‹</button><button data-m="1" aria-label="Nächster Monat">›</button></div></div>
+        return `<div class="h"><h2><button data-mt>${MON[m]}</button> <button data-jahr="${first.getFullYear()}" aria-label="Jahr ${first.getFullYear()} zeigen">${first.getFullYear()}</button></h2><div class="mn"><button data-m="-1" aria-label="Vorheriger Monat">‹</button><button data-m="1" aria-label="Nächster Monat">›</button></div></div>
           <div class="wh" aria-hidden="true">${['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map(x => `<span>${x}</span>`).join('')}</div><div class="mg">${cells.join('')}</div>`;
       }
     },
@@ -567,6 +574,7 @@
     if (b.dataset.view) { localStorage.setItem(VIEW, JSON.stringify(b.dataset.view)); paint(); return; }
     if (els.plan.contains(b)) zeit.click(els.plan, e);
     if (b.dataset.mt != null) { month = S.view.slice(0, 7); paint(); return; } // zurück zum Monat des gewählten Tages
+    if (b.dataset.jahr) return window.zumJahr(+b.dataset.jahr);
     if (b.dataset.m) { turn(+b.dataset.m, els.monat); return; }
     if (b.dataset.a === 'go') setTimeout(loadTrain); // Woche im Tab „Woche“ nachladen
     if (b.dataset.ae) return E.oeffne(b.dataset.ae, b.dataset.nz != null);

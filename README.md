@@ -19,6 +19,7 @@ Tages-, Wochen- und Jahresplaner als Homescreen-App (PWA), gehostet über GitHub
 - `mindmap.js`: Gedankenraum als Schmierblatt (Canvas): leuchtende Blasen, die ineinanderfließen (immer dunkel, Emojis werden ausgeblendet), Punkte an Linien, freie Blasen, Stift, Suche. Je weiter man hineinzoomt, desto mehr steht da. Inhalte liegen auf dem Gerät und, wenn eingeschaltet, verschlüsselt im Abgleich
 - `intervals.js`: Training und Form aus intervals.icu, geplante Einheiten lassen sich von Hand abhaken oder ausblenden (nur im Planer), der Schlüssel bleibt auf dem Gerät
 - `kalender.js`: Termine und Farben aus Apple-Kalender und Abo-Links, geholt über die Supabase-Funktion `supabase/functions/planer-kalender` (speichert nichts)
+- **Ansichten:** `ansichten.js` zeichnet die Woche als Zeitraster (Telefon drei Tage, ab 700 px sieben, Ziehen und Halten wie im Tagesplan) und das Jahr mit zwölf Monaten; die Liste bleibt als zweite Ansicht
 - **Felder am Eintrag:** `ort`, `url`, `al` (Erinnerung in Minuten vorher, `null` keine, ohne Angabe wie eingestellt), `bis` (letzter Tag, wenn er über mehrere Tage geht; mit Uhrzeit folgt er aus `dur`)
 - **Abgleich:** Bei offener App alle 90 Sekunden und beim Herunterziehen. Ändert jemand einen übertragenen Eintrag in Apple, übernimmt ihn der Planer (`abgleich()`). Wird er dort gelöscht, verschwindet er auch hier, mit Rückgängig.
 - **To-dos** (`todo`) haben einen Ring zum Abhaken, brauchen keinen Tag und stehen in Apple mit ○ vor dem Titel, erledigt mit ✓. Im Zeitstrahl legt Gedrückthalten einen Termin an.
