@@ -133,6 +133,7 @@ window.termin = (() => {
       const knopf = f.closest('dialog')?.querySelector('.fertig');
       if (knopf) knopf.disabled = falsch || !e.t.value.trim();
       if (e.todo) e.al.closest('label').hidden = !!n?.todo && !n.z;
+      if (e.todo && e.kal) e.kal.closest('label').hidden = !!n?.todo && !!window.aufgaben?.ohne();
       if (n) alt = n;
     };
     f.addEventListener('input', pruefe);
