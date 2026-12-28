@@ -237,7 +237,7 @@ let db=null,base='local',dict=null;
 /* ---------- storage ---------- */
 const LS='np:';
 const cp=o=>JSON.parse(JSON.stringify(o));
-async function dset(p,v){if(db)return db.doc(p).set(v);localStorage.setItem(LS+p,JSON.stringify(v))}
+async function dset(p,v){if(db)return db.doc(p).set(v);localStorage.setItem(LS+p,JSON.stringify(v));dispatchEvent(new Event('gespeichert'))}
 async function ddel(p){if(db)return db.doc(p).delete();try{localStorage.removeItem(LS+p)}catch(e){}}
 async function dget(p){if(db){const s=await db.doc(p).get();return s.exists?cp(s.data()):null}try{return JSON.parse(localStorage.getItem(LS+p))}catch(e){return null}}
 async function dlist(c){
@@ -425,7 +425,9 @@ async function start(hot){
   try{await load()}catch(e){status('Laden fehlgeschlagen, bitte neu laden');render();rSliders();return}
   status();render();rSliders();loadTrain();initDict();
 }
-window.planer={S,day,itemsOn,habitsDue,streak,saveItem,saveHabit,saveGoal,saveDay,render,key,pk,addD,todayK,loadTrain,toast,delItem:i=>del(P.items()+"/"+i.id)};
+window.planer={S,day,itemsOn,habitsDue,streak,saveItem,saveHabit,saveGoal,saveDay,render,key,pk,addD,todayK,loadTrain,toast,delItem:i=>del(P.items()+"/"+i.id),
+  // Für den Abgleich der Geräte: alles Offene schreiben, alles neu zeichnen
+  fertig:async()=>{for(const f of[...offen.values()])f();await Promise.all(Object.values(chain))},neu(){render();if(!$("sliders").contains(document.activeElement))rSliders()}};
 const hot=window.claude?.hot;
 hot?.ready?hot.ready(start):start(hot?.data??{});
 }
@@ -453,5 +455,6 @@ hot?.ready?hot.ready(start):start(hot?.data??{});
 <script src="claude.js"></script>
 <script src="abgleich.js"></script>
 <script src="aufgaben.js"></script>
+<script src="geraete.js"></script>
 </body>
 </html>

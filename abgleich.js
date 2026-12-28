@@ -69,13 +69,15 @@
   const clean = s => { const c = s.toUpperCase().replace(/O/g, '0').replace(/[IL]/g, '1').replace(/[^0-9A-Z]/g, ''); return c.length === 28 && [...c].every(x => ABC.includes(x)) && check(c.slice(0, 26)) === c.slice(26) ? c : null; };
   const show = c => c.match(/.{4}/g).join('-');
   const made = new Map();
-  function keys(code) {
-    if (!made.has(code)) made.set(code, (async () => {
+  // zweck trennt Mindmap und übrige Daten (geraete.js): eigenes Token, eigener Schlüssel, derselbe Code
+  function keys(code, zweck = '') {
+    const id = code + zweck;
+    if (!made.has(id)) made.set(id, (async () => {
       const k = await crypto.subtle.importKey('raw', utf(code), 'HKDF', false, ['deriveKey', 'deriveBits']), how = info => ({ name: 'HKDF', hash: 'SHA-256', salt: utf('planer-blatt'), info: utf(info) });
-      const token = [...new Uint8Array(await crypto.subtle.deriveBits(how('token'), k, 256))].map(b => b.toString(16).padStart(2, '0')).join('');
-      return { token, key: await crypto.subtle.deriveKey(how('key'), k, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']) };
+      const token = [...new Uint8Array(await crypto.subtle.deriveBits(how('token' + zweck), k, 256))].map(b => b.toString(16).padStart(2, '0')).join('');
+      return { token, key: await crypto.subtle.deriveKey(how('key' + zweck), k, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']) };
     })());
-    return made.get(code);
+    return made.get(id);
   }
   const pipe = async (b, s) => new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(s)).arrayBuffer());
   async function seal(key, text) {
@@ -88,14 +90,17 @@
     let s = ''; for (let i = 0; i < all.length; i += 8192) s += String.fromCharCode(...all.subarray(i, i + 8192));
     return btoa(s);
   }
-  async function open(key, data) {
+  async function oeffne(key, data) {
     const all = Uint8Array.from(atob(data), c => c.charCodeAt(0)), b = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: all.subarray(0, 12) }, key, all.subarray(12)));
-    const t = blatt.pruefen(JSON.parse(new TextDecoder().decode(b[0] ? await pipe(b.subarray(1), new DecompressionStream('gzip')) : b.subarray(1))));
+    return new TextDecoder().decode(b[0] ? await pipe(b.subarray(1), new DecompressionStream('gzip')) : b.subarray(1));
+  }
+  async function open(key, data) {
+    const t = blatt.pruefen(JSON.parse(await oeffne(key, data)));
     if (!t) throw new Error('Inhalt');
     return t;
   }
-  async function post(code, body) {
-    const { token } = await keys(code), text = JSON.stringify({ ...body, token });
+  async function post(code, body, zweck) {
+    const { token } = await keys(code, zweck), text = JSON.stringify({ ...body, token });
     const r = await fetch(URL, { method: 'POST', keepalive: text.length < 6e4, headers: { 'Content-Type': 'application/json', apikey: anon, Authorization: 'Bearer ' + anon }, body: text, ...(AbortSignal.timeout ? { signal: AbortSignal.timeout(20000) } : {}) });
     const j = await r.json().catch(() => ({}));
     return { ...j, status: r.status };
@@ -121,6 +126,7 @@
       const st = json(STAND) || { rev: 0, basis: null }, mine = blatt.lesen(), text = sig(mine), dirty = text && text !== sig(st.basis);
       const r = await post(me.code, dirty ? { op: 'put', rev: st.rev, data: await seal(key, text) } : { op: 'get', rev: mine ? st.rev : 0 });
       if (state()?.code !== me.code) return; // inzwischen ausgeschaltet
+      if (r.status === 404 && !st.rev) break; // noch auf keinem Gerät eine Mindmap
       if (r.status === 404) { forget(); note = ''; card('Der Abgleich wurde auf einem anderen Gerät beendet. Dein Blatt ist noch hier.'); return; }
       if (r.status === 413) { note = 'Das Blatt ist zu groß für den Abgleich'; return; }
       if (r.status !== 200 && r.status !== 409) throw 0;
@@ -149,7 +155,8 @@
   const status = () => { const e = el.querySelector('small'); if (e) e.textContent = !state() ? 'Aus' : note || (at ? 'Stand ' + new Date(at).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) : 'Gleiche ab …'); };
   function card(say = '') {
     const s = state(), here = blatt.lesen();
-    el.innerHTML = `<summary><span>iPhone und iPad abgleichen</span><small role="status"></small></summary>` + (s
+    el.innerHTML = `<summary><span>iPhone und iPad abgleichen</span><small role="status"></small></summary>` + (window.geraete?.an()
+      ? `<p class="mute">Die Mindmap läuft mit über Einstellungen → iPhone und iPad.</p>${localStorage.getItem(OLD) ? '<button class="pill" data-s="old">Altes Blatt von diesem Gerät dazulegen</button>' : ''}` : s
       ? `<p class="mute">Dieses Blatt ist auf allen verbundenen Geräten gleich. Gib den Code auf dem anderen Gerät an dieser Stelle ein.</p><p class="code">${show(s.code)}</p>
         <div class="acts"><button class="add" data-s="copy">Code kopieren</button><button class="pill" data-s="off">Ausschalten</button></div>${localStorage.getItem(OLD) ? '<button class="pill" data-s="old">Altes Blatt von diesem Gerät dazulegen</button>' : ''}`
       : wait ? `<p>Auf diesem Gerät liegt schon ein Blatt mit ${num(blatt.zahl())}. Was soll damit passieren?</p><button class="add" data-s="nimm">Durch das andere Blatt ersetzen</button><button class="pill" data-s="beide">Beide zusammenlegen</button><button class="pill" data-s="nein">Abbrechen</button><p class="mute">Beim Ersetzen bleibt das jetzige Blatt gesichert, du kannst es später dazulegen.</p>`
@@ -217,6 +224,14 @@
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') soon(0); else if (timer) sync(); });
   // Solange das Blatt offen ist, kommen Änderungen vom anderen Gerät laufend an
   setInterval(() => { if (state() && blatt.offen() && document.visibilityState === 'visible' && !timer && !busy) sync(); }, 6000);
-  window.abgleich = { merge, sig, clean, fresh, jetzt: sync };
+  window.abgleich = {
+    merge, sig, clean, fresh, show, keys, seal, oeffne, post, jetzt: sync, zeig: () => card(),
+    code: () => state()?.code || '',
+    starte(code) { start(code, 0); card(); return sync(); },
+    // Beim Verbinden der Geräte ist die Entscheidung schon gefallen
+    async komm(code, how) { const r = await post(code, { op: 'get', rev: 0 }); if (r.status === 404) return this.starte(code); if (r.status !== 200) throw 0; await join(code, how); },
+    async aus() { const s = state(); if (!s) return; const r = await post(s.code, { op: 'del' }); if (r.status !== 200) throw 0; forget(); card(); },
+    vergiss() { forget(); card(); }
+  };
   card(); seat(); soon(0);
 })();

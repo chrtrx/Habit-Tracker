@@ -59,7 +59,7 @@
       if (!data) throw 0;
       data.forEach(([k, v]) => { if (!k.startsWith(PRE)) throw 0; JSON.parse(v); });
     } catch { alert('Das ist keine gültige Planer-Sicherung.'); return; }
-    if (!confirm('Sicherung laden? Die jetzigen Einträge auf diesem Gerät werden ersetzt.')) return;
+    if (!confirm('Sicherung laden? Die jetzigen Einträge auf diesem Gerät werden ersetzt.' + (window.geraete?.an() ? ' Das gilt dann auch für deine anderen verbundenen Geräte.' : ''))) return;
     const old = dump();
     const put = o => { Object.keys(dump()).forEach(k => localStorage.removeItem(k)); Object.entries(o).forEach(([k, v]) => localStorage.setItem(k, v)); };
     try { put(Object.fromEntries(data)); } catch { put(old); alert('Zu wenig Speicher, es wurde nichts geändert.'); return; }
@@ -182,6 +182,7 @@
   const ZEICHEN = {
     'intervals.icu': '<path d="M3 13h4l3-8 4 14 3-6h4"/>',
     Wetter: '<path d="M7 18h10a4 4 0 0 0 .6-7.9A6 6 0 0 0 6.2 11 3.6 3.6 0 0 0 7 18z"/>',
+    'iPhone und iPad': '<rect x="3" y="4" width="13" height="16" rx="2.5"/><rect x="13.5" y="10" width="7.5" height="11" rx="2" fill="var(--card)"/>',
     Kalender: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>',
     Erinnerungen: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 21h4"/>',
     'Apple Erinnerungen': '<circle cx="5" cy="7" r="2"/><circle cx="5" cy="16.5" r="2"/><path d="M10.5 7H20M10.5 16.5H20"/>',
