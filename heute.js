@@ -268,11 +268,8 @@
     },
     plan: {
       name: 'Tagesplan', html() {
-        const l = plan(S.view), can = l.filter(x => x.kind !== 'cal');
-        const v = pk(S.view), diff = Math.round((v - pk(todayK())) / 864e5), near = { 0: 'Heute', 1: 'Morgen', '-1': 'Gestern' }[diff];
-        // Wie voll ist der Tag? Ab zehn Stunden steht es dabei
-        const last = () => { const m = zeit.voll(S.view); return m ? `, ${zeit.len(m)} verplant${m > 600 ? ', sehr voll' : ''}` : ''; };
-        const top = `<div class="pg"><button data-turn="-1" aria-label="Vorheriger Tag">‹</button><div><h2>${near ? near + ', ' : ''}${WD[v.getDay()].slice(0, near ? 2 : 20)} ${v.getDate()}. ${MON[v.getMonth()].slice(0, near ? 3 : 20)}</h2>${diff ? '<button class="lk back" data-turn="0">Zurück zu heute</button>' : `<small>${can.length ? `${can.filter(x => x.done).length} von ${can.length} erledigt` : 'Tagesplan'}${last()}</small>`}</div><button data-turn="1" aria-label="Nächster Tag">›</button></div>` + `<div class="seg" role="group" aria-label="Ansicht">${[['strahl', 'Zeitstrahl'], ['liste', 'Liste']].map(([v, n]) => `<button data-view="${v}" aria-pressed="${(v === 'strahl') === strahl()}">${n}</button>`).join('')}</div>`;
+        const l = plan(S.view), v = pk(S.view), diff = Math.round((v - pk(todayK())) / 864e5), near = { 0: 'Heute', 1: 'Morgen', '-1': 'Gestern' }[diff];
+        const top = `<div class="pg"><button data-turn="-1" aria-label="Vorheriger Tag">‹</button><div><h2>${near ? near + ', ' : ''}${WD[v.getDay()].slice(0, near ? 2 : 20)} ${v.getDate()}. ${MON[v.getMonth()].slice(0, near ? 3 : 20)}</h2>${diff ? '<button class="lk back" data-turn="0">Zurück zu heute</button>' : ''}</div><button data-turn="1" aria-label="Nächster Tag">›</button></div>` + `<div class="seg" role="group" aria-label="Ansicht">${[['strahl', 'Zeitstrahl'], ['liste', 'Liste']].map(([v, n]) => `<button data-view="${v}" aria-pressed="${(v === 'strahl') === strahl()}">${n}</button>`).join('')}</div>`;
         if (strahl()) return top + zeit.html();
         return top + (l.length ? '<ul>' + l.map((x, n) => `${x.todo && !x.time && !(l[n - 1]?.todo && !l[n - 1].time) ? '<li class="tk">To-dos</li>' : ''}<li class="it ${x.kind}${x.todo ? ' todo' : ''}${x.done ? ' done' : ''}"${x.kind === 'item' ? ` data-sw="${esc(x.id)}"` : ''}${x.color || x.farbe ? ` style="--c:${x.color || x.farbe}"` : ''}><time>${x.time || (x.kind === 'train' ? 'offen' : '')}</time><i></i>${x.kind === 'item' ? `<button class="tx" data-open="${esc(x.id)}">${esc(x.text)}${!x.time && !x.todo ? '<small>Ganztägig</small>' : ''}${x.sub ? `<small>${esc(x.sub)}</small>` : ''}${x.serie ? '<small>Wiederholt sich</small>' : ''}${vor(x)}</button>` : x.kind === 'cal' ? `<button class="tx" data-ak="${esc(x.ev.ak)}" data-k="${S.view}">${esc(x.text)}${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</button>` : `<span class="tx">${esc(x.text)}${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span>`}${x.kind === 'item' ? `<button class="ck" data-a="tog" data-id="${esc(x.id)}" aria-label="${esc(x.text)} erledigt" aria-pressed="${!!x.done}">${tick}</button>` : haken(x) || (x.done ? `<span class="ck" role="img" aria-label="Absolviert">${tick}</span>` : '<span></span>')}${x.id === openId ? more(x.id, true) : ''}</li>`).join('') + '</ul>' : '<p>Noch nichts geplant.</p>');
       }
@@ -424,12 +421,11 @@
       if (off.includes(id)) return false;
       const e = els[id], h = TILES[id].once && e.innerHTML ? e.last : TILES[id].html();
       if (h !== e.last) {
-        const box = e.querySelector('.zs')?.scrollTop, row = e.querySelector('.zt')?.scrollLeft, act = e.contains(document.activeElement) && document.activeElement.id, val = [...e.querySelectorAll('input[id],select[id]')].map(i => [i.id, i.type === 'checkbox' ? 'checked' : 'value', i.type === 'checkbox' ? i.checked : i.value]);
+        const box = e.querySelector('.zs')?.scrollTop, act = e.contains(document.activeElement) && document.activeElement.id, val = [...e.querySelectorAll('input[id],select[id]')].map(i => [i.id, i.type === 'checkbox' ? 'checked' : 'value', i.type === 'checkbox' ? i.checked : i.value]);
         if (e.querySelector('.zs')?.clientHeight === 0) zeit.recenter(); // unsichtbar geht das Scrollen verloren
         e.last = h;
         e.innerHTML = h;
         if (box != null && e.querySelector('.zs')) e.querySelector('.zs').scrollTop = box;
-        if (row && e.querySelector('.zt')) e.querySelector('.zt').scrollLeft = row;
         for (const [i, f, v] of val) { const n = e.querySelector('#' + i); if (n) n[f] = v; }
         if (act) $(act)?.focus();
       }
@@ -639,7 +635,7 @@
   }
   root.addEventListener('pointerdown', e => {
     const tile = e.target.closest('.t-plan,.t-liste,.t-monat,.t-tag,.t-tage');
-    if (!tile || e.pointerType === 'mouse' || e.target.closest('.zt,input,.zb.sel:not(.fix)')) return;
+    if (!tile || e.pointerType === 'mouse' || e.target.closest('input,.zb.sel:not(.fix)')) return;
     const own = e.target.closest('[data-sw],.zb.item'), id = own?.dataset.sw || own?.dataset.b, x0 = e.clientX, y0 = e.clientY, t0 = Date.now();
     let mode = '', dx = 0, red = null;
     // Die rote Fläche füllt genau die Lücke, die der Eintrag freigibt
