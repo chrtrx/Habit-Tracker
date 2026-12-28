@@ -337,5 +337,5 @@ window.makeZeit = ({ S, plan, saveItem, render, repaint, todayK, pk, esc, toast 
   }
   // Verplante Minuten eines Tages, Gleichzeitiges zählt einmal
   function voll(k) { let n = 0, bis = 0; for (const x of split(k).timed.sort((a, b) => a.s - b.s)) { const e = Math.min(1440, x.s + x.d); n += Math.max(0, e - Math.max(bis, x.s)); bis = Math.max(bis, e); } return n; }
-  return { voll, len, html, after, bind, click, trainTime, tid, recenter: () => { shownDay = ''; }, busy: () => dragging };
+  return { split, lanes, setTrain, voll, len, html, after, bind, click, trainTime, tid, recenter: () => { shownDay = ''; }, busy: () => dragging };
 };

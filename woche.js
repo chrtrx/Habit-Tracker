@@ -62,6 +62,8 @@
       : toast('intervals.icu hat das nicht angenommen, nichts geändert', null));
   }
 
+  window.woche = { setzen };
+
   let zug = null;
   // Solange gezogen wird, darf die Seite nicht mitscrollen
   week.addEventListener('touchmove', e => { if (zug?.an) e.preventDefault(); }, { passive: false });
