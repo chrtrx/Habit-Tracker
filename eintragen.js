@@ -1,4 +1,4 @@
-// Trägt eigene Blöcke in den Apple-Kalender ein. Eine Richtung: Planer → Apple. Jeder Eintrag kann einen eigenen Kalender haben (kal), sonst gilt der aus den Einstellungen.
+// Trägt eigene Blöcke in den Apple-Kalender ein. Planer → Apple, dazu übernimmt abgleich() Änderungen, die in Apple gemacht wurden. Jeder Eintrag kann einen eigenen Kalender haben (kal), sonst gilt der aus den Einstellungen.
 // Merkt sich, was schon drüben ist, und schickt nur Unterschiede. Lädt nach kalender.js.
 (() => {
   const STATE = 'planer:eintragen'; // { map: {uid: {h, d, c: Kalender}}, gone: {uid: Zeit} }, bleibt aus dem Backup
@@ -16,14 +16,26 @@
   const today = () => iso(new Date());
   let busy = false, again = false, timer = 0, status = '';
 
+  function block(uid, t, day, time, min, c, n) {
+    const [y, m, d] = day.split('-').map(Number), s = +new Date(y, m - 1, d, +time.slice(0, 2), +time.slice(3, 5));
+    return { uid, t: title(t), s, e: s + Math.max(5, Math.min(1440, min)) * 6e4, d: day, c, ...(n ? { n } : {}) };
+  }
+  const kennung = it => 'planer-' + String(it.id).toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 30).padStart(4, '0');
+  const istTodo = it => it.todo ?? !it.time;
+  // So soll ein Eintrag in Apple stehen, null heißt gar nicht
+  function soll(it, std) {
+    const c = it.kal || std; // eigener Kalender des Eintrags, '-' heißt nicht übertragen
+    if (!it.date || !c || c === '-') return null;
+    // Apple kennt hier nur Termine: To-dos tragen dort einen Kreis vor dem Titel, erledigt einen Haken
+    const uid = kennung(it), todo = istTodo(it), text = (todo ? it.done ? '✓ ' : '○ ' : '') + it.text;
+    if (it.time) return block(uid, text, it.date, it.time, todo ? 30 : it.dur || 30, c, it.notiz);
+    return { uid, t: title(text), a: it.date, d: it.date, c, ...(it.notiz ? { n: it.notiz } : {}) }; // ohne Uhrzeit: ganztägig
+  }
+
   // Soll-Zustand direkt aus dem Speicher, damit ein halb geladener Planer nie wie „alles gelöscht“ aussieht
   function wanted(from, known, std) {
     const out = {}, weg = new Set();
-    const put = (uid, t, day, time, min, c, n) => {
-      const [y, m, d] = day.split('-').map(Number), s = +new Date(y, m - 1, d, +time.slice(0, 2), +time.slice(3, 5));
-      const e = s + Math.max(5, Math.min(1440, min)) * 6e4;
-      out[uid] = { uid, t: title(t), s, e, d: day, c, ...(n ? { n } : {}) };
-    };
+    const put = (...a) => { const o = block(...a); out[o.uid] = o; };
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i);
       if (!k.startsWith(ITEMS)) continue;
@@ -31,11 +43,8 @@
       if (!it?.date || it.date < from) continue;
       // Apple kennt hier nur Termine: To-dos tragen dort einen Kreis vor dem Titel, erledigt einen Haken
       const todo = it.todo ?? !it.time, text = (todo ? it.done ? '✓ ' : '○ ' : '') + it.text;
-      const c = it.kal || std; // eigener Kalender des Eintrags, '-' heißt nicht übertragen
-      if (!c || c === '-') continue;
-      const uid = 'planer-' + String(it.id).toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 30).padStart(4, '0');
-      if (it.time) put(uid, text, it.date, it.time, todo ? 30 : it.dur || 30, c, it.notiz);
-      else out[uid] = { uid, t: title(text), a: it.date, d: it.date, c, ...(it.notiz ? { n: it.notiz } : {}) }; // ohne Uhrzeit: ganztägig
+      const o = soll(it, std);
+      if (o) out[o.uid] = o;
     }
     if (std) for (const [id, time] of Object.entries(json(TRAIN, {}))) {
       const day = id.slice(0, 10), name = id.slice(11), uid = 'planer-t' + hash(id);
@@ -90,7 +99,7 @@
         for (const uid of r.done) {
           const o = part.find(x => x.uid === uid);
           if (o.del) { delete st.map[uid]; st.gone[uid] = Date.now(); }
-          else { st.map[uid] = { h: sig(o), d: want[uid].d, c: cal }; delete st.gone[uid]; }
+          else { st.map[uid] = { h: sig(o), d: want[uid].d, c: cal, w: Date.now() }; delete st.gone[uid]; }
         }
         for (const uid in st.gone) if (Date.now() - st.gone[uid] > 30 * 864e5) delete st.gone[uid];
         write(st);
@@ -100,10 +109,40 @@
     busy = false;
     if (again) { again = false; soon(); }
   }
+  // Jemand hat einen übertragenen Eintrag in Apple geändert, zum Beispiel im geteilten Kalender: hier übernehmen.
+  // Nur wenn hier selbst nichts Neueres wartet und die Antwort sicher nach dem letzten Schreiben kam
+  function abgleich(events, at) {
+    if (busy || document.querySelector('.wz,.zb.drag,.zb.neu,#eintrag[open]')) return;
+    const { S, render, toast } = window.planer, st = read(), std = conf().write, je = {}, namen = [];
+    for (const e of events) if (e.u && st.map[e.u]) (je[e.u] ||= []).push(e);
+    for (const i of S.items) {
+      const uid = kennung(i), m = st.map[uid], e = je[uid]?.length === 1 && je[uid][0], o = m && e && soll(i, std);
+      if (!o || e.c !== m.c || o.c !== m.c || m.h !== sig(o) || at < (m.w || 0) + 10e3) continue;
+      const todo = istTodo(i), text = String(e.t).trim(), kern = todo ? text.replace(/^[○✓]\s*/, '') : text, neu = {};
+      if (kern && kern !== title(i.text)) neu.text = kern;
+      if (todo && /^✓/.test(text) && !i.done) neu.done = true;
+      if (e.a) { if (o.a !== e.s) Object.assign(neu, { date: e.s, time: '', todo }); }
+      else {
+        const s = new Date(e.s), min = Math.round((new Date(e.e) - s) / 6e4), dur = Math.max(5, Math.min(1440, min));
+        if (+s !== o.s) Object.assign(neu, { date: iso(s), time: String(s.getHours()).padStart(2, '0') + ':' + String(s.getMinutes()).padStart(2, '0'), todo });
+        if (!todo && dur !== (o.a ? 0 : (o.e - o.s) / 6e4)) neu.dur = dur;
+      }
+      if (!Object.keys(neu).length) continue;
+      window.eintrag.setze(i, neu);
+      const n = soll(i, std);
+      st.map[uid] = { ...m, h: sig(n), d: n.d };
+      namen.push(i.text);
+    }
+    if (!namen.length) return;
+    write(st);
+    render();
+    toast(namen.length === 1 ? `In Apple geändert: ${namen[0].slice(0, 40)}` : `${namen.length} Einträge in Apple geändert`, null);
+  }
   const soon = () => { if (!conf().user) return; clearTimeout(timer); timer = setTimeout(run, 2500); };
 
   window.eintragen = {
     status: () => status,
+    abgleich,
     // Kalender zur Auswahl am einzelnen Eintrag: null, solange Apple nicht verbunden ist
     ziele() {
       const c = conf(), l = window.kalender.schreibbar().map(x => ({ id: x.id, name: x.name }));
