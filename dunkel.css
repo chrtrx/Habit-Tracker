@@ -77,3 +77,30 @@ header .ib,header .pill{background:#17151a;box-shadow:inset 0 0 0 1px #ffffff1a}
 :is(#eintrag,#neu,#termin),.bk{background:#1b181f}:is(#eintrag,#neu,#termin) .gr{background:#28242e}.gr.tun .weg{color:#ff8d78}
 .conn :is(#ivOff,#calOff,#clOff,#erOff,#wgOff){color:#ff8d78}#calList:not(:empty),.wr{background:#28242e}#calList input[type=checkbox]:checked{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14' fill='none' stroke='%2317131c' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2.5 7.5 3 3 6-7'/%3E%3C/svg%3E")}
 #neu{background:#1b181f}
+
+/* ---- Kalender im selben Leuchten: Karten mit eigener Farbe, Termine glühen in ihrer Kalenderfarbe ---- */
+#cWeek,.t-plan,.t-monat,#cKal,#cYear{--card:#08070a;--mute:#bdb6c6;--soft:#d9d3e0;--line:#ffffff17;position:relative;isolation:isolate;background:#08070a;box-shadow:none!important}
+#heute .t-plan{position:relative}@media(min-width:700px) and (min-height:600px){#heute>.t-plan{position:sticky}}@media(min-width:1060px) and (min-height:600px){#heute.mitplan.mitmonat>.t-monat{position:sticky}}
+#cWeek{--glut:#1f62b8}.t-plan{--glut:#6a48cf}.t-monat{--glut:#8b8497}#cKal{--glut:#b23a5e}#cYear{--glut:#c9592a}
+/* Der Rand liegt über dem Inhalt, so läuft beim Scrollen alles ins Licht hinein */
+:is(#cWeek,.t-plan,.t-monat,#cKal,#cYear)::after{content:"";position:absolute;inset:0;z-index:6;border-radius:inherit;pointer-events:none;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--glut) 58%,#ffffff80),inset 0 0 9px color-mix(in srgb,var(--glut) 70%,#fff8),inset 0 0 26px color-mix(in srgb,var(--glut) 80%,#0000),inset 0 0 64px color-mix(in srgb,var(--glut) 40%,#0000)}
+:is(#cWeek,.t-plan,.t-monat,#cKal,#cYear)::before{content:"";position:absolute;inset:0;z-index:6;border-radius:inherit;pointer-events:none;background:var(--korn) 0 0/48px;-webkit-mask:var(--saum);mask:var(--saum)}
+:is(.wras .rc>div:not(.todo),.wras .rg [data-x]:not(.todo),.zb:not(.todo),.zd>*){background:color-mix(in srgb,var(--c,#8f6cf0) 15%,#08070a);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c,#8f6cf0) 55%,#ffffff59),inset 0 0 7px color-mix(in srgb,var(--c,#8f6cf0) 60%,#fff6),inset 0 0 20px color-mix(in srgb,var(--c,#8f6cf0) 72%,#0000);color:#fff}
+.zb.train{--c:var(--train)}.zb:not(.todo)::before{display:none}.zb:not(.todo){border-radius:16px;padding-left:12px}.zb.low:not(.todo){border-radius:12px}.zb b{font-weight:500}.wras .rc>div{border-radius:12px;padding:4px 6px 3px 8px}.wras .rc b{font-weight:500}.wras .rg [data-x]{border-radius:11px;padding-inline:8px}.zd>*{border-radius:999px;padding-inline:12px}
+.zb:not(.todo).sel{box-shadow:0 0 0 2px #fff,inset 0 0 22px color-mix(in srgb,var(--c,#8f6cf0) 80%,#0000)}
+.wras .todo,.zb.todo{border-radius:999px!important}.wras .rc>.todo{align-items:center;min-height:22px;padding-block:0}
+.wras .done:not(.todo),.zb.done:not(.todo){opacity:.6}
+.rtag{height:62px;font-size:13px}.rh>.re{height:62px}.rtag b{font-size:25px;font-weight:400;letter-spacing:-.04em;min-width:38px;height:36px;border-radius:18px}.rtag.now b{box-shadow:inset 0 0 0 1.5px var(--acc),inset 0 0 12px #ff6a2b80}
+.rc u,.zn{filter:drop-shadow(0 0 6px #ff6a2b)}
+#wTitle,.t-monat h2{font-weight:400;letter-spacing:-.03em}#wTitle{font-size:22px}.t-monat h2{font-size:30px}.t-monat h2 [data-jahr]{font-weight:400;font-size:inherit;color:var(--mute)}.t-monat h2 button{font-weight:400}
+#cKal h2{font-size:46px;font-weight:400;letter-spacing:-.05em;line-height:1}.jm b{font-weight:500}.jm .t{box-shadow:0 0 0 1.2px var(--acc),0 0 8px #ff6a2b99}
+.mg b{font-weight:400;font-size:16px}.mg .now b{background:none;color:#fff;box-shadow:inset 0 0 0 1.5px var(--acc),inset 0 0 9px #ff6a2b99}.mg .sel{background:#ffffff14;border-radius:14px}
+.mg i:not(.todo){border-radius:8px;padding:0 5px;color:#fff;background:color-mix(in srgb,var(--c,#8f6cf0) 34%,#08070a);box-shadow:inset 0 0 5px color-mix(in srgb,var(--c,#8f6cf0) 75%,#0000)}.mg .train{--c:var(--train)}.mg i.todo{border-radius:8px}
+/* Blätter: derselbe Lichtrand, Zeilen aus Glas */
+:is(#eintrag,#neu,#termin){background:#0d0b11;box-shadow:inset 0 0 0 1px #b79df066,inset 0 0 30px #6a48cf73}:is(#eintrag,#neu,#termin) .gr{background:#ffffff14}
+:is(#cKal,#cYear,.t-monat):is(::before,::after){z-index:-1}
+#cWeek #wTitle{font-size:clamp(16px,4.7vw,22px);min-width:0;text-wrap:balance}
+@media(max-width:374px){#cWeek .hd{flex-wrap:wrap}}
+:is(#eintrag,#neu,#termin) .bk{background:#0d0b11}
+#week .ev.tr{--c:var(--train)}#week .ev:is(.cal,.tr){border:0;background:color-mix(in srgb,var(--c) 15%,#08070a);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 55%,#ffffff59),inset 0 0 7px color-mix(in srgb,var(--c) 60%,#fff6),inset 0 0 20px color-mix(in srgb,var(--c) 72%,#0000);color:#fff}
+.t-plan .zc .zb.sel:not(.todo){box-shadow:0 0 0 2px #fff,inset 0 0 22px color-mix(in srgb,var(--c,#8f6cf0) 80%,#0000)}
