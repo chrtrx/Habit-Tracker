@@ -34,6 +34,7 @@
   // Erste Zeile der Notiz, solange der Eintrag zugeklappt ist
   const vor = x => x.notiz && x.id !== openId ? `<small class="vor">${esc(x.notiz.split('\n')[0])}</small>` : '';
   const bisUhr = id => { const i = S.items.find(x => x.id === id), d = pk(i.date); d.setHours(0, +i.time.slice(0, 2) * 60 + +i.time.slice(3, 5) + (i.dur || 30)); return d.toTimeString().slice(0, 5); };
+  const tablet = () => innerWidth >= 700 && innerHeight >= 600, quer = () => innerWidth >= 1060 && tablet();
   function plan(k) {
     const cal = (window.kalender?.onDay(k) || []).map(e => ({ kind: 'cal', time: e.time, sort: e.time ? (e.time.startsWith('bis') ? '00:01' : e.time) : '00:00', text: e.t, sub: e.l || (e.time ? '' : 'Ganztägig'), color: e.color, c: e.c, s: e.s, e: e.e, ev: e }));
     const train = iv.itemsOn(k).map(t => ({ ...t, time: t.time || (t.done && !t.hand ? '' : zeit.trainTime(k, t.name)) })).map(t => ({ kind: 'train', id: zeit.tid(k, t.name), time: t.time, sort: t.time || '98', text: t.name, sub: [t.art !== t.name && t.art, iv.dur(t.secs)].filter(Boolean).join(', '), done: t.done, secs: t.secs, art: t.art, hand: t.hand, pid: t.done && !t.hand ? '' : t.id }));
@@ -255,7 +256,7 @@
         window.kalender?.ensureMonth(key(from), end);
         iv.ensureMonth(key(from), key(addD(from, rows * 7 - 1)));
         // Auf dem Telefon füllt der Monat den Bildschirm, dann passen mehr Einträge in einen Tag
-        const cs = getComputedStyle(document.documentElement), fit = innerWidth < 900 ? Math.max(3, Math.floor(((innerHeight - parseFloat(cs.scrollPaddingTop) - parseFloat(cs.scrollPaddingBottom) - 98) / rows - 30) / 17) || 3) : 3;
+        const cs = getComputedStyle(document.documentElement), fit = quer() ? Math.max(3, Math.floor(((innerHeight - 200) / rows - 30) / 17)) : innerWidth < 900 && !tablet() ? Math.max(3, Math.floor(((innerHeight - parseFloat(cs.scrollPaddingTop) - parseFloat(cs.scrollPaddingBottom) - 98) / rows - 30) / 17) || 3) : 3;
         const cells = [...Array(rows * 7)].map((_, i) => {
           const d = addD(from, i), k = key(d), l = plan(k), max = l.length > fit ? fit - 1 : fit;
           const chip = x => { const c = x.kind === 'cal' ? x.color : ''; return `<i class="${x.kind}${x.todo ? ' todo' : ''}${x.done ? ' done' : ''}"${c ? ` style="--c:${c};--i:${window.kalender.inkOn(c)}"` : ''}>${esc(x.text)}</i>`; };
@@ -356,7 +357,7 @@
 
   /* ---- Einrasten: immer so viele Kacheln je Bildschirm, wie ganz hineinpassen ---- */
   function pages() {
-    const doc = document.documentElement, phone = innerWidth < 900 && app.tab() === 'heute' && !document.body.classList.contains('editing');
+    const doc = document.documentElement, phone = innerWidth < 900 && !tablet() && app.tab() === 'heute' && !document.body.classList.contains('editing');
     doc.classList.toggle('rasten', phone);
     if (!phone) return;
     if (document.activeElement?.matches('input,textarea')) return; // Tastatur offen: nichts verschieben
@@ -418,6 +419,7 @@
     if (zeit.busy()) return;
     iv.ensureWeek(monday(S.view));
     const { order, off } = lay('heute');
+    for (const id of ['plan', 'monat']) root.classList.toggle('mit' + id, !off.includes(id)); // auf dem Tablet bekommen sie eigene Spalten
     const shown = order.filter(id => {
       if (off.includes(id)) return false;
       const e = els[id], h = TILES[id].once && e.innerHTML ? e.last : TILES[id].html();
