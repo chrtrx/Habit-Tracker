@@ -116,8 +116,8 @@ window.eintrag = (() => {
   function anlegen({ text, date, time, dur, reg, kal, notiz, todo }) {
     const undo = merke(), i = { id: uid(), text, date: reg ? erster(reg, date) : date, time: time || '', done: false, created: Date.now() };
     if (dur) i.dur = dur;
-    i.todo = todo ?? (!i.time && !kal);
-    if (kal && i.date && !i.todo) i.kal = kal;
+    i.todo = todo ?? !i.time;
+    if (kal && i.date) i.kal = kal;
     if (notiz?.trim()) i.notiz = notiz.trim();
     S.items.push(i);
     saveItem(i);
