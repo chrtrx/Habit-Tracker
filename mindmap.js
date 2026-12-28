@@ -1,5 +1,5 @@
 // Gedankenraum: Übersicht als Karte im Tab „Ziele“, dazu ein großes Schmierblatt: runde Blasen, die ineinanderfließen, Punkte an feinen Linien, freie Blasen und Stift.
-// Baum: { t Text, c Unterpunkte, d erledigt }. Fürs Blatt: x y Platz, k Farbe, f Schriftgröße freier Blasen, s Striche, i feste Kennung für den Abgleich. An der Wurzel: z freie Blasen.
+// Baum: { t Text, c Unterpunkte, d erledigt }. Fürs Blatt: x y Platz, k Farbe, f Schriftgröße freier Blasen, s Striche, i feste Kennung für den Abgleich. An der Wurzel: z freie Blasen, b Zettel, Formen, Pfeile und Fotos (brett.js).
 // Inhalte liegen auf dem Gerät und, wenn eingeschaltet, verschlüsselt im Abgleich (abgleich.js). Das Repo ist öffentlich, hier gehören keine privaten Punkte hinein.
 (() => {
   const KEY = 'np:mindmap'; // „np:“, damit die Karte mit ins Backup kommt
@@ -14,9 +14,17 @@
     if (!n || typeof n.t !== 'string' || !Array.isArray(n.c) || !n.c.every(valid)) return false;
     for (const k of ['x', 'y', 'k', 'f']) num(n, k);
     if ('s' in n) { n.s = Array.isArray(n.s) ? n.s.filter(s => s && s.w > 0 && Array.isArray(s.p) && s.p.length > 1 && s.p.every(Number.isFinite)) : []; if (!n.s.length) delete n.s; }
+    if ('b' in n) n.b = Array.isArray(n.b) ? n.b.filter(b => brett.gut(b)) : [];
     if ('z' in n) n.z = Array.isArray(n.z) ? n.z.filter(z => valid(z) && Number.isFinite(z.x) && Number.isFinite(z.y) && z.f > 0) : [];
     return true;
   };
+  // Zettel, Formen, Pfeile und Fotos. Bekommt alles Gemeinsame von hier, die Pfeilfunktionen lesen immer den aktuellen Stand
+  const area = Object.assign(document.createElement('div'), { className: 'mf', innerHTML: '<div class="mz"><button data-a="undo" aria-label="Zurück"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5 4 9l4 4M4 9h10a5 5 0 0 1 0 10h-3"/></svg></button><button data-a="redo" aria-label="Wiederherstellen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m16 5 4 4-4 4M20 9H10a5 5 0 0 0 0 10h3"/></svg></button></div><canvas aria-label="Blatt mit deinen Themen. Als Liste bekommst du sie über „Als Text kopieren“."></canvas>' }), cv = area.lastChild, zv = area.firstChild, g = cv.getContext('2d');
+  const I = p => `<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
+  const brett = window.brett({
+    g, area, toast, tag, I, root: () => root, cam: () => cam, size: () => [W, H], sheet: () => sheet, where: () => where, offen: () => !all.hidden, tw: t => tw(t), wrap: (t, m) => wrap(t, m), words: (...a) => words(...a), circ: o => circ(o), box: o => box(o), klar: o => cam.k * o.card.cd.s > .7, zurBlase: (b, t) => zurBlase(b, t), hin: b => fly(keep(() => frame([b], 30, brett.box))),
+    redraw: () => redraw(), note: f => note(f), snap: () => snap(), done: () => done(), bars: () => bars(), build: () => build(), hit: p => hit(p), world: p => world(p), local: e => local(e), listOf: n => listOf(n), ohne: () => { sel = null; pal = false; }, schreib: (b, frisch) => schreib(b, frisch),
+  });
   let root = (() => { try { const r = JSON.parse(localStorage.getItem(KEY)); return valid(r) ? r : null; } catch { return null; } })();
   let paste = false;
   // Jeder Punkt braucht eine eigene Kennung, sonst lassen sich zwei Geräte nicht zusammenführen
@@ -49,7 +57,7 @@
     }
     return top.c.length === 1 && top.c[0].c.length ? top.c[0] : top.c.length ? top : null;
   }
-  const print = (n, d = 0) => '  '.repeat(d) + (d > 2 ? '- ' : '') + (n.d ? '[x] ' : '') + n.t + '\n' + n.c.map(x => print(x, d + 1)).join('') + (n.z?.length ? print({ t: 'Freie Blasen', c: n.z }, d + 1) : '');
+  const print = (n, d = 0) => '  '.repeat(d) + (d > 2 ? '- ' : '') + (n.d ? '[x] ' : '') + n.t + '\n' + n.c.map(x => print(x, d + 1)).join('') + (n.z?.length ? print({ t: 'Freie Blasen', c: n.z }, d + 1) : '') + (n.b?.some(b => b.t) ? print({ t: 'Zettel', c: n.b.filter(b => b.t).map(b => ({ t: b.t.replace(/\s+/g, ' '), c: [] })) }, d + 1) : '');
 
   /* ---- Anzeige ---- */
   const el = document.createElement('section');
@@ -88,9 +96,8 @@
   }
 
   /* ---- Große Fläche. Je näher man herangeht, desto mehr steht da ---- */
-  const I = p => `<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
   const ACT = {
-    neu: ['Blase', '<path d="M12 5v14M5 12h14"/>'], pen: ['Zeichnen', '<path d="M4 20c4 0 3-4 6-4s2 3 5 3 5-2 5-2M8 12l8-8 3 3-8 8-4 1z"/>'], undo: ['Zurück', '<path d="M8 5 4 9l4 4M4 9h10a5 5 0 0 1 0 10h-3"/>'], tidy: ['Ordnen', '<path d="M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z"/>'],
+    neu: ['Blase', '<circle cx="12" cy="12" r="8.500"/><path d="M12 8.500v7M8.500 12h7"/>'], ding: ['Einfügen', '<path d="M12 5v14M5 12h14"/>'], wahl: ['Auswahl', '<path stroke-dasharray="3 3.500" d="M12 4c5 0 8 2.500 8 6s-3 6-8 6-8-2.500-8-6 3-6 8-6z"/><path d="M8 16c-1 2 0 4 2 4"/>'], pfeil: ['Pfeil', '<path d="M5 19 19 5M10 5h9v9"/>'], pen: ['Zeichnen', '<path d="M4 20c4 0 3-4 6-4s2 3 5 3 5-2 5-2M8 12l8-8 3 3-8 8-4 1z"/>'], tidy: ['Ordnen', '<path d="M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z"/>'],
     kid: ['Darunter', '<path d="M5 4v7a3 3 0 0 0 3 3h4M17 10v8M13 14h8"/>'], tick: ['Erledigt', '<path d="m5 12.5 4.5 4.5L19 7.5"/>'], ren: ['Name', '<path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/>'],
     col: ['Farbe', '<path d="M12 4s6 6.500 6 10.500a6 6 0 0 1-12 0C6 10.500 12 4 12 4z"/>'], todo: ['Heute', '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>'], del: ['Löschen', '<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>'],
   };
@@ -100,16 +107,17 @@
   all.setAttribute('role', 'dialog');
   all.setAttribute('aria-modal', 'true');
   all.setAttribute('aria-label', 'Gedankenraum');
-  all.innerHTML = `<div class="mb"><button data-a="zu">Fertig</button><input type="search" autocomplete="off" enterkeyhint="search" placeholder="Suchen" aria-label="Im Gedankenraum suchen"><button data-a="fit" aria-label="Alles zeigen">${I('<path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/>')}</button></div>
-    <form class="mb me" hidden><input maxlength="${LEN}" autocomplete="off" enterkeyhint="done"><button type="submit" class="add">OK</button><button type="button" data-a="ende">Fertig</button></form>
-    <div class="mf"><canvas aria-label="Blatt mit deinen Themen. Als Liste bekommst du sie über „Als Text kopieren“."></canvas></div><div class="mh" hidden></div><div class="mt" role="toolbar" aria-label="Aktionen"></div>`;
+  all.innerHTML = `<div class="mb"><button data-a="zu">Fertig</button><input type="search" autocomplete="off" enterkeyhint="search" placeholder="Suchen" aria-label="Im Gedankenraum suchen"><button data-a="fit" aria-label="Alles zeigen">${I('<path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/>')}</button><button data-a="bild" aria-label="Als Bild teilen">${I('<path d="M12 15V4M8 7.500 12 4l4 3.500M6 11H5v9h14v-9h-1"/>')}</button></div>
+    <form class="mb me" hidden><input maxlength="${LEN}" autocomplete="off" enterkeyhint="done"><textarea hidden rows="3" maxlength="1000" aria-label="Text"></textarea><button type="submit" class="add">OK</button><button type="button" data-a="ende">Fertig</button></form>
+    <div class="mh" hidden></div><div class="mt" role="toolbar" aria-label="Aktionen"></div>`;
   document.body.append(all);
-  const [bar, form, area, found, tools] = ['.mb', '.me', '.mf', '.mh', '.mt'].map(q => all.querySelector(q)), cv = area.querySelector('canvas'), g = cv.getContext('2d'), seek = bar.querySelector('input'), field = form.querySelector('input');
+  all.querySelector('.mh').before(area);
+  const [bar, form, found, tools, block] = ['.mb', '.me', '.mh', '.mt', 'textarea'].map(q => all.querySelector(q)), seek = bar.querySelector('input'), field = form.querySelector('input');
   const calm = matchMedia('(prefers-reduced-motion:reduce)'), FONT = '"Instrument Sans",system-ui,sans-serif';
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), KMIN = .04, KMAX = 40;
   const INK = ['', '#ff6a2b', '#2c8fe0', '#d8449a', '#2f9d5c']; // leer: Weiß
   const INAME = ['Weiß', 'Orange', 'Blau', 'Pink', 'Grün'];
-  let sel = null, edit = null, cam = { x: 0, y: 0, k: 1 }, run = 0, W = 1, H = 1, pend = 0, pen = false, pc = 0, rub = false, line = null, past = [], drag = null;
+  let sel = null, edit = null, cam = { x: 0, y: 0, k: 1 }, run = 0, W = 1, H = 1, pend = 0, pen = false, pc = 0, rub = false, line = null, past = [], vor = [], drag = null, pal = false, dick = 0, still = false;
 
   /* ---- Maße: Mitte, Bereiche und Themen sind Kreise. Die Punkte eines Themas fächern sich auf seiner Außenseite auf ---- */
   const RM = 64, RA = 46, RT = 30, TF = 8.2, RF = [5.2, 4.5, 4, 3.6], LW = 104;
@@ -221,6 +229,12 @@
       if (!items.some(t => lapX(t, me, 5) > 0 && lapY(t, me, 5) > 0)) { items.push(me); continue; }
       const q = {}, o = seekSpot(q, n.x, n.y, Math.atan2(n.y, n.x), 13, () => e, items); n.x = o.x; n.y = o.y; items.push(o);
     }
+    // Zettel, Text und Fotos rücken aus dem Weg, Gesperrtes bleibt liegen
+    for (const b of brett.list()) if ('ztp'.includes(b.a) && !b.l) {
+      const e = { l: -b.w / 2, t: -b.h / 2, r: b.w / 2, b: b.h / 2 }, me = { x: b.x, y: b.y, e };
+      if (items.some(t => lapX(t, me, 5) > 0 && lapY(t, me, 5) > 0)) { const o = seekSpot({}, b.x, b.y, Math.atan2(b.y, b.x), 13, () => e, items); b.x = me.x = o.x; b.y = me.y = o.y; }
+      items.push(me);
+    }
     for (const o of items) if (o.n) { o.n.x = +(o.x - (o.up?.x || 0)).toFixed(1); o.n.y = +(o.y - (o.up?.y || 0)).toFixed(1); }
   }
   // Nächster freier Platz um einen Punkt, zuerst in Richtung dir
@@ -282,7 +296,7 @@
   const seen = f => clamp((f * cam.k - 5) / 3, 0, 1); // wie gut diese Schrift gerade lesbar ist
   const round = (l, t, w, h, r) => { g.beginPath(); g.roundRect(l, t, w, h, r); };
   const words = (ls, x, y, f, c, align, b = 600, lh = 1.2) => { g.fillStyle = c; g.font = `${b} ${f}px ${FONT}`; g.textAlign = align; g.textBaseline = 'middle'; ls.forEach((s, i) => g.fillText(s, x, y + i * f * lh)); };
-  function trace(s) { const p = s.p; g.beginPath(); g.moveTo(p[0], p[1]); for (let i = 2; i < p.length - 2; i += 2) g.quadraticCurveTo(p[i], p[i + 1], (p[i] + p[i + 2]) / 2, (p[i + 1] + p[i + 3]) / 2); g.lineTo(p.at(-2) + .001, p.at(-1)); g.strokeStyle = INK[s.c] || '#f6f3f9'; g.lineWidth = s.w; g.stroke(); }
+  function trace(s) { const p = s.p; g.beginPath(); g.moveTo(p[0], p[1]); for (let i = 2; i < p.length - 2; i += 2) g.quadraticCurveTo(p[i], p[i + 1], (p[i] + p[i + 2]) / 2, (p[i + 1] + p[i + 3]) / 2); g.lineTo(p.at(-2) + .001, p.at(-1)); g.strokeStyle = INK[s.c] || '#f6f3f9'; g.lineWidth = s.w; if (s.m) g.globalAlpha = .38; g.stroke(); g.globalAlpha = 1; }
   function hook(x, y, f) { g.strokeStyle = '#7ed492'; g.lineWidth = f * .17; g.beginPath(); g.moveTo(x - f * .38, y); g.lineTo(x - f * .08, y + f * .3); g.lineTo(x + f * .5, y - f * .38); g.stroke(); }
 
   /* ---- Leuchtende Blasen: heller Rand, dunkler Kern, dazwischen körnige Farbwolken ---- */
@@ -409,6 +423,8 @@
     backdrop(q, bg);
     const X0 = -cam.x / k, Y0 = -cam.y / k, X1 = X0 + W / k, Y1 = Y0 + H / k;
     const out = (l, t, r, b) => l > X1 || r < X0 || t > Y1 || b < Y0, dot = (x, y, r, c) => { g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = c; g.fill(); };
+    const view = { l: X0, t: Y0, r: X1, b: Y1 };
+    brett.male('unten', view);
     // Punkte: feine Linien, kleine Kugeln, daneben der Text. Sie erscheinen erst beim Hineinzoomen
     for (const o of sheet) if (o.cd?.rows.length) {
       const cd = o.cd, near = clamp((k * cd.s - .58) / .28, 0, 1), b = box(o), c = mix(viv(o), '#ffffff', .86);
@@ -437,8 +453,11 @@
       if (a) { g.globalAlpha = a; words(c.ls, c.x, c.y - (c.ls.length - 1) * c.f * .56, c.f, '#fff', 'center', 600, 1.12); g.globalAlpha = 1; }
       if (o.n.d) { dot(c.x + c.R * .7, c.y - c.R * .7, c.R * .24, bg); hook(c.x + c.R * .7, c.y - c.R * .7, c.R * .3); }
     }
+    brett.male('oben', view);
     for (const o of sheet) if (o.n.s) { if (o.kind !== 'mid') g.translate(o.x, o.y); o.n.s.forEach(trace); if (o.kind !== 'mid') g.translate(-o.x, -o.y); }
     if (line) trace(line);
+    if (still) return;
+    brett.marken();
     const ring = (o, c) => { const m = 3.5 / k; if (o.kind !== 'row') { const q = circ(o); g.beginPath(); g.arc(q.x, q.y, q.R + m, 0, 7); g.strokeStyle = c; g.lineWidth = 2.5 / k; return g.stroke(); } const b = box(o); round(b.l - m, b.t - m, b.w + 2 * m, b.h + 2 * m, Math.min(b.h / 2 + m, 12 / k)); g.strokeStyle = c; g.lineWidth = 2.5 / k; g.stroke(); };
     const so = sel && where.get(sel);
     if (so) ring(so, ink);
@@ -473,7 +492,8 @@
     return c;
   }
   const keep = f => { const c = cam, r = f(); cam = c; return r; }; // rechnen, ohne den Blick zu verändern
-  const fit = () => keep(() => frame(sheet, 1.8, round_));
+  const rim = o => o.a ? brett.box(o) : round_(o), ganz = () => [...sheet, ...brett.list()];
+  const fit = () => keep(() => frame(ganz(), 1.8, rim));
   const high = () => edit && visualViewport ? clamp(visualViewport.height - area.getBoundingClientRect().top + visualViewport.offsetTop, 120, H) : H;
   // Hinein: Bereich mit allen Themen, Thema in voller Breite, Punkt gut lesbar
   function into(n) {
@@ -495,42 +515,49 @@
   }
   const inside = n => { const o = where.get(n); if (!o) return true; const b = o.kind === 'row' ? box(o) : round_(o), f = fontOf(o), l = b.l * cam.k + cam.x, t = b.t * cam.k + cam.y; return f * cam.k > 9 && l > -2 && t > -2 && l + Math.min(b.w, f * 6) * cam.k < W + 2 && t + Math.min(b.h, f * 2) * cam.k < high() + 2; };
   const reveal = n => { if (!inside(n)) fly(aim(n), 300); };
-  const hold = () => { const s = span(sheet), x = cam.x, y = cam.y; cam.x = clamp(x, 70 - s.r * cam.k, W - 70 - s.l * cam.k); cam.y = clamp(y, 70 - s.b * cam.k, H - 70 - s.t * cam.k); };
+  const hold = () => { const s = span(ganz(), o => o.a ? brett.box(o) : box(o)), x = cam.x, y = cam.y; cam.x = clamp(x, 70 - s.r * cam.k, W - 70 - s.l * cam.k); cam.y = clamp(y, 70 - s.b * cam.k, H - 70 - s.t * cam.k); };
   const zoom = (k, x, y) => { k = clamp(k, KMIN, KMAX); cam.x = x - (x - cam.x) * k / cam.k; cam.y = y - (y - cam.y) * k / cam.k; cam.k = k; };
 
   /* ---- Leisten ---- */
   function bars() {
+    zv.children[0].disabled = !past.length; zv.children[1].disabled = !vor.length; zv.hidden = !!edit || !(past.length || vor.length);
     bar.hidden = !!edit; form.hidden = !edit;
     const o = sel && where.get(sel), leaf = o && !sel.c.length, b = (a, more = '') => `<button data-a="${a}"${more}>${I(ACT[a][1])}${ACT[a][0]}</button>`;
-    tools.classList.toggle('stift', pen);
-    tools.innerHTML = pen ? INK.map((c, i) => `<button class="tup" data-ink="${i}" style="--c:${c || 'var(--ink)'}" aria-label="Stift ${INAME[i]}" aria-pressed="${!rub && i === pc}"></button>`).join('') + `<button data-a="rub" aria-pressed="${rub}">${I('<path d="m4 15 9-10 7 6-8 9H8zM9 10l7 6M8 20h12"/>')}Radierer</button>${b('undo', past.length ? '' : ' disabled')}<button data-a="pen" aria-pressed="true">${I(ACT.tick[1])}Fertig</button>`
-      : !o ? b('neu') + b('pen') + b('tidy') + b('undo', past.length ? '' : ' disabled')
-        : ['kid', ...(leaf && o.kind !== 'mid' ? ['tick'] : []), 'ren', ...(o.kind === 'row' || o.kind === 'mid' ? [] : ['col']), ...(leaf && o.kind !== 'mid' ? ['todo'] : [])].map(a => a === 'todo' && window.karte?.eintrag(sel) ? b(a).replace('>Heute<', '>Im Planer<') : b(a, a === 'tick' ? ` aria-pressed="${!!sel.d}"` : '')).join('') + (o.kind === 'mid' ? '' : b('del'));
+    const eigen = !pen && brett.leiste();
+    tools.classList.toggle('stift', pen || pal);
+    tools.classList.toggle('gitter', !!eigen && brett.offen());
+    if (eigen) { tools.innerHTML = eigen; return; }
+    if (pal && o) { tools.innerHTML = COLORS.map((c, i) => `<button class="tup" data-pal="${i}" style="--c:${VIV[c]}" aria-label="Farbe ${i + 1}" aria-pressed="${o.c === c}"></button>`).join('') + `<button data-a="palzu">${I(ACT.tick[1])}Fertig</button>`; return; }
+    tools.innerHTML = pen ? INK.map((c, i) => `<button class="tup" data-ink="${i}" style="--c:${c || 'var(--ink)'}" aria-label="Stift ${INAME[i]}" aria-pressed="${!rub && i === pc}"></button>`).join('') + `<button data-a="dick" aria-label="Stift: ${['fein', 'dick', 'Marker'][dick]}">${I(['<path d="M4 17c4-8 8 4 16-8"/>', '<path stroke-width="4" d="M4 17c4-8 8 4 16-8"/>', '<path stroke-width="8" stroke-opacity=".45" d="M5 16c4-7 8 3 14-7"/>'][dick])}${['Fein', 'Dick', 'Marker'][dick]}</button><button data-a="rub" aria-pressed="${rub}">${I('<path d="m4 15 9-10 7 6-8 9H8zM9 10l7 6M8 20h12"/>')}Radierer</button><button data-a="pen" aria-pressed="true">${I(ACT.tick[1])}Fertig</button>`
+      : !o ? b('neu') + b('ding') + b('pen') + b('wahl') + b('tidy')
+        : ['kid', ...(leaf && o.kind !== 'mid' ? ['tick'] : []), 'ren', ...(o.kind === 'row' || o.kind === 'mid' ? [] : ['col']), ...(o.kind === 'row' ? [] : ['pfeil']), ...(leaf && o.kind !== 'mid' ? ['todo'] : [])].map(a => a === 'todo' && window.karte?.eintrag(sel) ? b(a).replace('>Heute<', '>Im Planer<') : b(a, a === 'tick' ? ` aria-pressed="${!!sel.d}"` : '')).join('') + (o.kind === 'mid' ? '' : b('del'));
   }
-  const pickOut = n => { sel = n; bars(); redraw(); };
+  const pickOut = n => { sel = n; pal = false; brett.leer(); bars(); redraw(); };
 
   const parentOf = n => { let r = null; (function f(p) { for (const c of [...p.c, ...(p.z || [])]) { if (c === n) r = p; else if (!r) f(c); } })(root); return r; };
   const listOf = n => { const p = parentOf(n); return p.c.includes(n) ? p.c : p.z; };
   const has = (n, x) => n === x || n.c.some(c => has(c, x));
   let era = 0; // zählt hoch, wenn etwas vom anderen Gerät kam: ältere Schritte würden das sonst mit zurücknehmen
-  const note = g => { const mine = era, f = () => { if (mine === era) g(); }; past.push(f); if (past.length > 60) past.shift(); return () => { const i = past.lastIndexOf(f); if (i >= 0) { past.splice(i, 1); f(); } }; };
+  const note = g => { const mine = era, f = () => { if (mine === era) g(); }; past.push(f); vor = []; if (past.length > 60) past.shift(); return () => { const i = past.lastIndexOf(f); if (i >= 0) { past.splice(i, 1); vor = []; f(); } }; };
+  // Einen Schritt zurück oder wieder vor: Der jetzige Stand kommt auf den anderen Stapel
+  function schritt(her, hin) { const f = her.pop(); if (!f) return; const mine = era, s = snap(); hin.push(() => { if (mine === era) s(); }); f(); bars(); }
   // Zustand merken, damit jede Änderung zurückgenommen werden kann
   function snap() {
-    const l = [], r = root, keepSel = sel;
+    const l = [], r = root, keepSel = sel, dinge = root.b && structuredClone(root.b);
     (function f(n) { l.push([n, { ...n, c: [...n.c], ...(n.z ? { z: [...n.z] } : {}) }]); n.c.forEach(f); n.z?.forEach(f); })(root);
-    return () => { root = r; for (const [n, o] of l) { for (const k in n) delete n[k]; Object.assign(n, o); } sel = keepSel; edit = null; done(); };
+    return () => { root = r; for (const [n, o] of l) { for (const k in n) delete n[k]; Object.assign(n, o); } if (dinge) root.b = structuredClone(dinge); sel = keepSel; edit = null; done(); };
   }
   let later = 0;
   const soon = () => { clearTimeout(later); later = setTimeout(() => { later = 0; save(); }, 400); };
   const flush = () => { if (later) { clearTimeout(later); later = 0; save(); } };
   addEventListener('pagehide', flush);
   document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
-  const done = () => { cards = new WeakMap(); if (!all.hidden) { place(); bars(); redraw(); } save(); draw(); };
+  const done = () => { brett.putzen(); cards = new WeakMap(); if (!all.hidden) { place(); bars(); redraw(); } save(); draw(); };
 
   let back = null;
   function enter(n) {
     back = document.activeElement;
-    sel = n && n !== root ? n : null; edit = null; pen = rub = false; past = []; seek.value = ''; found.hidden = true;
+    sel = n && n !== root ? n : null; edit = null; pen = rub = pal = false; brett.ende(); past = []; vor = []; seek.value = ''; found.hidden = true;
     all.hidden = false;
     // Das iPhone meldet als Web-App eine zu kleine Höhe, die Leiste unten sitzt richtig
     const tabs = document.getElementById('tabs').getBoundingClientRect(), low = parseFloat(getComputedStyle(document.getElementById('tabs')).bottom);
@@ -544,9 +571,11 @@
     cam = fit();
     if (sel) cam = into(sel);
     save(); redraw();
+    if (indexedDB && brett.list().length) setTimeout(brett.aufraeumen, 3000);
   }
   function leave() {
-    flush(); cancelAnimationFrame(run); cancelAnimationFrame(slide);
+    if (edit?.kind === 'brett') quit();
+    brett.ende(); flush(); cancelAnimationFrame(run); cancelAnimationFrame(slide);
     all.hidden = true; sel = edit = drag = line = null; fingers.clear();
     document.documentElement.classList.remove('voll');
     for (const x of document.body.children) x.inert = false;
@@ -555,6 +584,7 @@
   }
   function write(kind, n, at) {
     edit = { kind, n, at };
+    block.hidden = true; field.hidden = false; form.querySelector('[data-a=ende]').hidden = false;
     bars();
     field.value = kind === 'ren' ? n.t : '';
     field.placeholder = kind === 'ren' ? 'Name' : kind === 'frei' ? 'Neue Blase' : `Neu bei „${split(n.t)[1]}“`;
@@ -563,7 +593,30 @@
     if (kind === 'ren') field.select();
     redraw();
   }
-  const quit = () => { edit = null; field.blur(); bars(); redraw(); };
+  // Aus einem Zettel wird eine Blase: erste Zeile der Name, die übrigen Zeilen Punkte darunter
+  function zurBlase(b, t) {
+    const [name, ...rest] = t.split('\n').map(l => l.trim()).filter(Boolean);
+    if (!name || count(root) + rest.length >= MAX) return null;
+    const n = Object.assign(node(name), { c: rest.map(node), x: b.x, y: b.y, f: Math.min(b.w, b.h) / 2 * TF / RT });
+    if (b.a === 'z') n.k = [5, 1, 2, 3, 4, 0, 0][b.k] ?? 0; // die ähnlichste Blasenfarbe
+    free().push(n);
+    return n;
+  }
+  const quit = () => { const e = edit; edit = null; field.blur(); block.blur(); if (e?.kind === 'brett') { if (e.undo && block.value.trimEnd() !== e.alt) note(e.undo); brett.textEnde(e.id, block.value, e.alt); } bars(); redraw(); };
+  // Zettel, Formen und Textfelder: mehrere Zeilen, man sieht den Text beim Tippen schon auf dem Blatt
+  function schreib(b, frisch) {
+    edit = { kind: 'brett', id: b.i, alt: b.t || '', undo: frisch ? null : snap() };
+    block.hidden = false; field.hidden = true;
+    bars();
+    form.querySelector('[data-a=ende]').hidden = true;
+    block.value = b.t || '';
+    block.placeholder = b.a === 'z' ? 'Zettel' : 'Text';
+    block.focus({ preventScroll: true });
+    const r = brett.box(b), V = high(), z = cam.k, oben = r.t * z + cam.y, unten = oben + r.h * z;
+    if (oben < 0 || unten > V * .9 || r.l * z + cam.x < 0 || (r.l + r.w) * z + cam.x > W || r.w * z < 70) { const q = clamp(Math.max(z, 130 / r.w), KMIN, Math.min(KMAX, (W - 40) / r.w, V * .8 / r.h)); fly({ k: q, x: W / 2 - (r.l + r.w / 2) * q, y: V * .45 - (r.t + r.h / 2) * q }, 260); }
+    redraw();
+  }
+  block.addEventListener('input', () => { if (edit?.kind === 'brett') brett.vorschau(edit.id, block.value); });
   // Eine freie Blase ist so groß, wie es zur Zoomstufe passt
   const bubble = (x, y) => { sel = null; write('frei', null, { x: (x - cam.x) / cam.k, y: (y - cam.y) / cam.k, f: 15 / cam.k }); };
 
@@ -576,12 +629,14 @@
     hits = [];
     const look = (c, way) => { if (c.t.toLowerCase().includes(q)) hits.push([c, way]); c.c.forEach(x => look(x, [...way, c])); };
     root.c.forEach(c => look(c, [])); root.z?.forEach(c => look(c, []));
-    found.innerHTML = hits.length ? hits.slice(0, 30).map(([c, way], i) => { const a = way[0] || c, j = root.c.indexOf(a); return `<button data-hit="${i}" style="--c:${tint(a, j)}"><b${c.d ? ' class="done"' : ''}>${esc(bare(c.t))}</b><small>${esc(way.map(x => split(x.t)[1]).join(' › ') || (j < 0 ? 'Freie Blase' : 'Bereich'))}</small></button>`; }).join('') : '<p class="mute">Nichts gefunden.</p>';
+    for (const b of brett.list()) if (b.t?.toLowerCase().includes(q)) hits.push([b, []]);
+    found.innerHTML = hits.length ? hits.slice(0, 30).map(([c, way], i) => { if (c.a) return `<button data-hit="${i}" style="--c:${brett.farbeVon(c)}"><b>${esc(c.t.slice(0, 90))}</b><small>${brett.art(c)}</small></button>`; const a = way[0] || c, j = root.c.indexOf(a); return `<button data-hit="${i}" style="--c:${tint(a, j)}"><b${c.d ? ' class="done"' : ''}>${esc(bare(c.t))}</b><small>${esc(way.map(x => split(x.t)[1]).join(' › ') || (j < 0 ? 'Freie Blase' : 'Bereich'))}</small></button>`; }).join('') : '<p class="mute">Nichts gefunden.</p>';
   }
   seek.addEventListener('input', search);
 
   form.addEventListener('submit', e => {
     e.preventDefault();
+    if (edit?.kind === 'brett') return quit();
     const v = field.value.trim().slice(0, LEN), { kind, n, at } = edit;
     if (!v) return quit();
     if (kind !== 'ren' && count(root) >= MAX) return toast(`Mehr als ${MAX} Einträge gehen nicht`);
@@ -604,17 +659,24 @@
     const n = sel;
     if (a === 'zu') leave();
     else if (a === 'fit') { pickOut(null); fly(fit()); }
-    else if (a === 'ende') { if (field.value.trim()) form.requestSubmit(); quit(); }
+    else if (a === 'ende') { if (edit?.kind !== 'brett' && field.value.trim()) form.requestSubmit(); quit(); }
     else if (a === 'neu') bubble(W / 2, H * .4);
+    else if (a === 'ding') brett.zeige('neu');
+    else if (a === 'wahl') brett.zeige('lasso');
+    else if (a === 'bild') teilen();
+    else if (a === 'palzu') { pal = false; bars(); }
+    else if (a === 'dick') { dick = (dick + 1) % 3; rub = false; bars(); }
     else if (a === 'pen') { pen = !pen; rub = false; pickOut(null); }
     else if (a === 'rub') { rub = !rub; bars(); }
-    else if (a === 'undo') { past.pop()?.(); bars(); }
+    else if (a === 'undo') schritt(past, vor);
+    else if (a === 'redo') schritt(vor, past);
     else if (a === 'tidy') { const undo = note(snap()); place(true); done(); fly(fit()); toast('Neu geordnet', undo); }
     else if (!n) return;
     else if (a === 'kid') { write('neu', n); reveal(n); }
     else if (a === 'ren') { write('ren', n); reveal(n); }
     else if (a === 'tick') { note(snap()); if (n.d) delete n.d; else n.d = 1; done(); }
-    else if (a === 'col') { note(snap()); const o = where.get(n); n.k = (COLORS.indexOf(o.c) + 1) % COLORS.length; done(); }
+    else if (a === 'col') { pal = true; bars(); }
+    else if (a === 'pfeil') brett.pfeil(n === root ? '*' : n.i);
     else if (a === 'del') { const undo = note(snap()), l = listOf(n); l.splice(l.indexOf(n), 1); sel = null; done(); toast('Gelöscht: ' + n.t.slice(0, 40), undo); }
     else if (a === 'todo' && window.karte?.eintrag(n)) { const i = window.karte.eintrag(n); leave(); window.eintrag.oeffne(i.id); }
     else if (a === 'todo') {
@@ -628,12 +690,18 @@
   all.addEventListener('click', e => {
     const b = e.target.closest('button');
     if (!b) return;
-    if (b.dataset.hit != null) { const [n] = hits[+b.dataset.hit]; seek.value = ''; seek.blur(); found.hidden = true; pickOut(n); return fly(into(n)); }
+    if (b.dataset.hit != null) { const [n] = hits[+b.dataset.hit]; seek.value = ''; seek.blur(); found.hidden = true; if (n.a) { brett.waehle([n.i]); return fly(keep(() => frame([n], 3, brett.box))); } pickOut(n); return fly(into(n)); }
     if (b.dataset.ink != null) { pc = +b.dataset.ink; rub = false; return bars(); }
+    if (b.dataset.pal != null) { note(snap()); sel.k = +b.dataset.pal; return done(); }
+    if (b.dataset.ton != null) return brett.ton(+b.dataset.ton);
+    if (b.dataset.b) return brett.tun(b.dataset.b);
     act(b.dataset.a);
   });
   document.addEventListener('keydown', e => {
-    if (e.key !== 'Escape' || all.hidden) return;
+    if (all.hidden) return;
+    if (!edit && brett.taste(e)) return e.preventDefault();
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && !edit && e.target !== seek) { e.preventDefault(); return act(e.shiftKey ? 'redo' : 'undo'); }
+    if (e.key !== 'Escape') return;
     if (edit) quit(); else if (!found.hidden) { seek.value = ''; search(); } else if (pen) act('pen'); else leave();
   });
 
@@ -732,16 +800,16 @@
     if (s.rub) { if (s.gone) { note(() => { for (const [n, l] of s.gone) n.s = l; save(); redraw(); }); soon(); bars(); } return; }
     const xs = s.p.filter((_, i) => !(i % 2)), ys = s.p.filter((_, i) => i % 2), cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
     const o = [...sheet].reverse().find(o => o.cd && within(box(o), cx, cy)) || sheet[0], own = o.kind !== 'mid', dig = clamp(Math.ceil(Math.log10(cam.k * 10)), 1, 4), n = o.n, prev = n.s;
-    n.s = [...(prev || []), { c: s.c, w: +s.w.toFixed(dig + 1), p: s.p.map((v, i) => +(v - (own ? (i % 2 ? o.y : o.x) : 0)).toFixed(dig)) }];
+    n.s = [...(prev || []), { c: s.c, ...(s.m ? { m: 1 } : {}), w: +s.w.toFixed(dig + 1), p: s.p.map((v, i) => +(v - (own ? (i % 2 ? o.y : o.x) : 0)).toFixed(dig)) }];
     note(() => { if (prev) n.s = prev; else delete n.s; save(); redraw(); });
-    if (past.length < 3) bars();
+    bars();
     soon(); redraw();
   }
-  const inkOn = p => { const [x, y] = world(p); mode = 'ink'; line = rub ? { rub: 1, p: [x, y], c: 0, w: 0 } : { c: pc, w: 3 / cam.k, p: [x, y] }; if (rub) wipe(p); redraw(); };
+  const inkOn = p => { const [x, y] = world(p); mode = 'ink'; line = rub ? { rub: 1, p: [x, y], c: 0, w: 0 } : { c: pc, w: [3, 7, 20][dick] / cam.k, p: [x, y], ...(dick === 2 ? { m: 1 } : {}) }; if (rub) wipe(p); redraw(); };
   const inkGo = p => { if (line.rub) return wipe(p); const [x, y] = world(p), q = line.p; if (Math.hypot(x - q.at(-2), y - q.at(-1)) * cam.k > 1.2) { q.push(x, y); redraw(); } };
 
   area.addEventListener('pointerdown', e => {
-    if (e.button) return;
+    if (e.button || e.target.closest('.mz')) return;
     if (e.pointerType === 'touch' && (mode === 'ink' && start?.pen || performance.now() - penAt < 400)) return; // Handballen
     cancelAnimationFrame(slide); cancelAnimationFrame(run); clearTimeout(press);
     if (!fingers.size) { moved = false; mode = ''; }
@@ -749,11 +817,15 @@
     fingers.set(e.pointerId, p);
     try { area.setPointerCapture(e.pointerId); } catch { /* egal */ }
     last = [[performance.now(), ...p]];
-    if (fingers.size === 2) { if (mode === 'drag') drop(false); if (mode === 'ink') { if (line?.gone) for (const [n, l] of line.gone) n.s = l; line = null; } mode = 'two'; two = spread(); moved = true; return redraw(); }
+    if (fingers.size === 2) { if (mode === 'drag') drop(false); if (mode === 'brett') brett.abbruch(); if (mode === 'ink') { if (line?.gone) for (const [n, l] of line.gone) n.s = l; line = null; } mode = 'two'; two = spread(); moved = true; return redraw(); }
     if (fingers.size > 2) return;
     start = { p, pen: e.pointerType === 'pen', o: hit(p), t: performance.now() };
     if (edit) return;
-    if (pen || start.pen) return inkOn(p);
+    if (pen || (start.pen && !brett.lasso() && !brett.bindet() && !brett.wahl().length)) return inkOn(p);
+    if (brett.runter(p)) { mode = 'brett'; return; }
+    if (brett.bindet()) return;
+    const b = start.b = brett.greifbar(p) || brett.treffer(p, start.o);
+    if (b) { start.o = null; if (!b.l) press = setTimeout(() => { if (!moved && fingers.size === 1) { brett.waehle([b.i]); if (brett.greife(p)) { mode = 'brett'; moved = true; navigator.vibrate?.(8); } } }, 300); return; }
     const { o } = start;
     if (o && o.kind !== 'mid') press = setTimeout(() => { if (!moved && fingers.size === 1) lift(o, p); }, 380);
   });
@@ -763,8 +835,9 @@
     const now = local(e);
     if (mode === 'ink') { const l = e.getCoalescedEvents?.() || []; for (const q of l.length ? l : [e]) inkGo(local(q)); fingers.set(e.pointerId, now); if (Math.hypot(now[0] - start.p[0], now[1] - start.p[1]) > 5) moved = true; return; }
     if (mode === 'drag') { fingers.set(e.pointerId, now); return carry(now); }
+    if (mode === 'brett') { fingers.set(e.pointerId, now); if (Math.hypot(now[0] - start.p[0], now[1] - start.p[1]) > 6) moved = true; if (moved) brett.zieh(now); return; }
     if (!moved && Math.hypot(now[0] - old[0], now[1] - old[1]) < 7) return;
-    if (!moved) { moved = true; clearTimeout(press); fingers.set(e.pointerId, now); const { o } = start; if (o && o.n === sel && o.kind !== 'mid' && !edit) { lift(o, start.p); carry(now); } return; }
+    if (!moved) { moved = true; clearTimeout(press); fingers.set(e.pointerId, now); const { o, b } = start; if (b && !edit && brett.hat(b.i) && brett.greife(start.p)) { mode = 'brett'; return brett.zieh(now); } if (o && o.n === sel && o.kind !== 'mid' && !edit) { lift(o, start.p); carry(now); } return; }
     fingers.set(e.pointerId, now);
     if (mode === 'two') { if (fingers.size < 2) return; const s = spread(); cam.x += s[1] - two[1]; cam.y += s[2] - two[2]; zoom(cam.k * s[0] / (two[0] || 1), s[1], s[2]); two = s; }
     else { cam.x += now[0] - old[0]; cam.y += now[1] - old[1]; last.push([performance.now(), ...now]); if (last.length > 5) last.shift(); }
@@ -774,6 +847,7 @@
     if (!fingers.delete(e.pointerId)) return;
     clearTimeout(press);
     if (mode === 'drag') return drop(e.type === 'pointerup');
+    if (mode === 'brett') { mode = ''; return brett.hoch(e.type === 'pointerup'); }
     if (mode === 'ink') {
       mode = ''; if (start.pen) penAt = performance.now();
       // Kurz mit dem Stift getippt heißt auswählen, nicht zeichnen
@@ -791,11 +865,13 @@
   area.addEventListener('pointercancel', up);
   // Tippen: auswählen. Ist etwas noch zu klein zum Lesen, geht es hinein. Doppelt auf freie Fläche: neue Blase
   area.addEventListener('click', e => {
+    if (e.target.closest('.mz')) return;
     if (moved) { moved = false; return; }
-    if (edit) { if (field.value.trim()) form.requestSubmit(); return quit(); }
+    if (edit) { if (edit.kind !== 'brett' && field.value.trim()) form.requestSubmit(); return quit(); }
     if (pen) return;
     const p = local(e), now = performance.now(), twice = now - tap.t < 330 && Math.hypot(p[0] - tap.p[0], p[1] - tap.p[1]) < 28, o = twice ? tap.o : hit(p);
     tap = twice ? { t: -1e9 } : { t: now, p, o };
+    if (brett.tipp(p, twice, o)) return;
     if (twice) { if (!o) return bubble(...p); pickOut(o.n); return fly(into(o.n)); }
     if (!o) return pickOut(null);
     if (o.kind === 'row' && !o.n.c.length && o.r.f * cam.k > 10 && Math.abs(world(p)[0] - o.card.x - o.r.x) < o.r.f) { note(snap()); if (o.n.d) delete o.n.d; else o.n.d = 1; return done(); }
@@ -813,6 +889,24 @@
 
   // Für die Tests: welche Themen sich überdecken
   cv.lap = () => { const l = sheet.filter(o => o.kind !== 'free').map(o => ({ t: o.n.t, x: o.x, y: o.y, e: o.cd ? { l: o.cd.l, t: o.cd.t, r: o.cd.l + o.cd.w, b: o.cd.t + o.cd.h } : ball(o.d.R) })); return l.flatMap((a, i) => l.slice(i + 1).filter(b => lapX(a, b, -.5) > 0 && lapY(a, b, -.5) > 0).map(b => a.t + ' / ' + b.t)); };
+
+  // Das ganze Blatt als Bild teilen oder sichern
+  function teilen() {
+    const alt = [cam, W, H], s = (cam = fit(), span(ganz(), rim)), q = Math.min(devicePixelRatio || 1, 3), breit = s.r - s.l + 60, hoch = s.b - s.t + 60, max = 2600 / q;
+    const z = Math.min(max / breit, max / hoch, 3), punkte = document.createElement('canvas');
+    W = Math.round(breit * z); H = Math.round(hoch * z); cam = { k: z, x: (30 - s.l) * z, y: (30 - s.t) * z };
+    still = halt = true; paint(0); still = false;
+    punkte.width = cv.width; punkte.height = cv.height; punkte.getContext('2d').drawImage(cv, 0, 0);
+    [cam, W, H] = alt; halt = true; paint(0);
+    punkte.toBlob(async b => {
+      const f = new File([b], 'Schmierblatt.png', { type: 'image/png' });
+      if (matchMedia('(pointer:coarse)').matches && navigator.canShare?.({ files: [f] })) { try { return await navigator.share({ files: [f] }); } catch (e) { if (e.name === 'AbortError') return; } }
+      const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(b), download: f.name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); toast('Als Bild gesichert', null);
+    }, 'image/png');
+  }
+
+  // Für die Tests: Platz eines Dings vom Brett auf dem Bildschirm
+  cv.ding = id => { const b = brett.list().find(b => b.i === id), r = area.getBoundingClientRect(), q = brett.box(b); return { x: r.left + q.l * cam.k + cam.x, y: r.top + q.t * cam.k + cam.y, w: q.w * cam.k, h: q.h * cam.k }; };
 
   /* ---- Übersicht bedienen ---- */
   el.addEventListener('click', async e => {
@@ -855,16 +949,16 @@
     aendere(w) {
       if (!root) return;
       (function f(n) { for (const x of [...n.c, ...(n.z || [])]) { const a = w.get(x.i); if (a) { if (a.t) x.t = a.t.slice(0, LEN); if (a.e) x.e = a.e; if ('d' in a) { if (a.d) x.d = 1; else delete x.d; } } f(x); } })(root);
-      era++; past = [];
+      era++; past = []; vor = [];
       done();
     },
-    belegt: () => fingers.size > 0 || !!drag || !!line,
+    belegt: () => fingers.size > 0 || !!drag || !!line || edit?.kind === 'brett',
     setzen(t) {
       clearTimeout(later); later = 0;
       const byId = id => { let r = null; if (id) (function f(n) { for (const x of [...n.c, ...(n.z || [])]) { if (x.i === id) r = x; if (!r) f(x); } })(t); return r; };
       const top = n => n && (n === root ? t : byId(n.i));
       const s = top(sel), en = top(edit?.n);
-      era++; past = []; tap = { t: -1e9 }; root = t; sel = s; cards = new WeakMap();
+      era++; past = []; vor = []; tap = { t: -1e9 }; root = t; sel = s; cards = new WeakMap();
       if (edit?.n) { if (en) edit.n = en; else { edit = null; field.blur(); toast('Der Eintrag wurde auf dem anderen Gerät gelöscht'); } }
       if (!all.hidden) { place(); bars(); redraw(); if (!found.hidden) search(); }
       save(); if (!paste) draw();
