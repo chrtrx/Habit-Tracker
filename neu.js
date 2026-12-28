@@ -52,6 +52,7 @@ window.neu = (() => {
         kp.hidden = !f || n.kal === '-'; kp.style.setProperty('--c', f || '');
         wdh.closest('.gr').hidden = !n.date;
         box.classList.toggle('istodo', n.todo);
+        $('#neuV').hidden = !!input.value.trim(); // Vorschläge braucht nur, wer noch nichts getippt hat
         gz.checked = !n.time;
         zeit.hidden = !n.date || !n.todo && !n.time;
         ez.hidden = !n.time;
