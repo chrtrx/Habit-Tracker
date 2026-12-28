@@ -104,3 +104,30 @@ header .ib,header .pill{background:#17151a;box-shadow:inset 0 0 0 1px #ffffff1a}
 :is(#eintrag,#neu,#termin) .bk{background:#0d0b11}
 #week .ev.tr{--c:var(--train)}#week .ev:is(.cal,.tr){border:0;background:color-mix(in srgb,var(--c) 15%,#08070a);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 55%,#ffffff59),inset 0 0 7px color-mix(in srgb,var(--c) 60%,#fff6),inset 0 0 20px color-mix(in srgb,var(--c) 72%,#0000);color:#fff}
 .t-plan .zc .zb.sel:not(.todo){box-shadow:0 0 0 2px #fff,inset 0 0 22px color-mix(in srgb,var(--c,#8f6cf0) 80%,#0000)}
+
+/* ---- Zeitachse und Einträge schlicht wie in Apples Kalender: flache Farbe, Balken links, kein Leuchten. Der Rahmen der Karten leuchtet weiter ---- */
+.t-plan,#cWeek{--rot:#ff453a}
+/* Flächen */
+:is(.wras .rc>div:not(.todo),.wras .rg [data-x]:not(.todo),.zb:not(.todo),.zd>*){background:color-mix(in srgb,var(--c,#8f6cf0) 27%,#0b0a0d);box-shadow:none;border:0;color:color-mix(in srgb,var(--c,#8f6cf0) 42%,#fff)}
+#week .ev:not(.todo){background:color-mix(in srgb,var(--c,#8f6cf0) 27%,#0b0a0d);box-shadow:none;border:0;color:color-mix(in srgb,var(--c,#8f6cf0) 42%,#fff)}
+/* Balken links */
+:is(.wras .rc>div:not(.todo),.zb:not(.todo))::after{content:"";position:absolute;left:3px;top:3px;bottom:3px;width:3px;border-radius:2px;background:var(--c,#8f6cf0)}
+#week .ev:not(.todo)::after{content:"";position:absolute;left:3px;top:3px;bottom:3px;width:3px;border-radius:2px;background:var(--c,#8f6cf0)}
+#week .ev:not(.todo){position:relative;border-radius:7px;padding-left:12px;font-weight:500}#week .ev:not(.todo) :is(time,.mute,small){color:inherit;opacity:.78}
+.zb:not(.todo),.zb.low:not(.todo){border-radius:7px;padding-left:12px}.zb:not(.todo) b{font-weight:600;color:inherit}.zb:not(.todo) :is(span,em){color:inherit;opacity:.78}
+.wras .rc>div:not(.todo){border-radius:6px;padding:3px 4px 2px 9px}.wras .rc>div:not(.todo) :is(b,small){color:inherit}.wras .rc b{font-weight:600}.wras .rc small{opacity:.78}
+.wras .rg [data-x]{border-radius:5px;padding-inline:6px}.zd>*{border-radius:6px;padding:4px 10px;font-weight:600}
+/* Ausgewählt und beim Ziehen: volle Farbe */
+.t-plan .zc .zb:is(.sel,.drag):not(.todo){background:color-mix(in srgb,var(--c,#8f6cf0) 74%,#000);color:#fff;box-shadow:none}.t-plan .zc .zb.drag:not(.todo){box-shadow:0 10px 24px #000a}.t-plan .zc .zb.sel:not(.todo)::after{background:#fff}
+/* To-dos: ruhige graue Fläche mit offenem Ring */
+.wras .todo,.zb.todo{background:#232127!important;box-shadow:none!important;border-radius:7px!important}.zb.todo.sel{box-shadow:0 0 0 1.5px #ffffffb0!important}
+#week .ev.todo{background:#232127;box-shadow:none;border-radius:7px}
+/* Achse */
+.zh span,.rz span{color:#98949f;font-weight:400}
+.zpast{background:none}
+.zn,.zn span,.rc u{background:var(--rot)}.rc u,.zn{filter:none}.zn{height:1.5px}.rz em{color:var(--rot)}
+.zn::before,.rc u::before{content:"";position:absolute;left:-3px;top:50%;width:7px;height:7px;margin-top:-3.5px;border-radius:50%;background:var(--rot)}
+.mg button i:not(.todo):not(#x){border-radius:4px;padding:0 4px;font-weight:600;background:color-mix(in srgb,var(--c,#8f6cf0) 30%,#0b0a0d);color:color-mix(in srgb,var(--c,#8f6cf0) 42%,#fff);box-shadow:none}.mg i.train{--c:var(--train)}
+.mg i.todo{border-radius:4px;background:#232127!important;box-shadow:none}
+#week .ev.done{opacity:.6}#week .ev.done .wk::before{background:none}#week .ev.done .wk::after{border-color:var(--ink)}
+.it.item:not([style])>i{background:#8f6cf0}
