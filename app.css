@@ -444,6 +444,6 @@ main #cConnect.unter{margin-top:0;padding:0 16px 20px}.conn.auf{border:0;padding
 .tk{padding:16px 0 4px;font-size:14px;font-weight:500;color:var(--mute);list-style:none}
 .it.todo{grid-template-columns:34px minmax(0,1fr) auto}.it.todo>i{display:none}.it.todo>.ck{order:-1;justify-self:start}.it.todo>time{order:1;color:var(--mute)}.it.todo>.more{order:2}
 .mg i.todo{background:none!important;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc) 60%,transparent)}#week .ev.todo{background:none;box-shadow:inset 0 0 0 1.5px var(--line)}
-.drei.art{grid-template-columns:1fr 1fr;margin-top:8px;border-radius:18px}.drei.art button{border-radius:15px}.ae>.drei.art~.gr{margin-top:18px}.istodo :is(.dau,.kal){display:none!important}
+.drei.art{grid-template-columns:1fr 1fr;margin-top:8px;border-radius:18px}.drei.art button{border-radius:15px}.ae>.drei.art~.gr{margin-top:18px}.istodo .dau{display:none!important}
 .it.todo .ck::before,.e.todo .ck::before{width:22px;height:22px;box-sizing:border-box;border-radius:50%;border-color:var(--acc)}#week .ev.todo .wk::before{border-color:var(--acc)}
 @media(max-height:640px){.zhint{display:none}}

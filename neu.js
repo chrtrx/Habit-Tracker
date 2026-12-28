@@ -40,7 +40,7 @@ window.neu = (() => {
       if (wdh.previousElementSibling.textContent !== rt) { wdh.previousElementSibling.textContent = rt; wdh.innerHTML = E.wahl(n.reg); }
       wdh.value = rw;
       const kl = E.kalender(n.kal);
-      kal.parentElement.hidden = !n.date || !kl || !!n.todo;
+      kal.parentElement.hidden = !n.date || !kl;
       if (kal.last !== kl) { kal.innerHTML = kal.last = kl; kal.previousElementSibling.textContent = n.kal || blatt ? kal.selectedOptions[0]?.textContent : 'Kalender'; }
       on(kal.parentElement, !!n.kal);
       if (blatt) {

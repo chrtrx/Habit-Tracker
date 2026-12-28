@@ -28,12 +28,14 @@
       const k = localStorage.key(i);
       if (!k.startsWith(ITEMS)) continue;
       const it = json(k, null);
-      if (!it?.date || it.date < from || it.todo) continue; // To-dos bleiben im Planer
+      if (!it?.date || it.date < from) continue;
+      // Apple kennt hier nur Termine: To-dos tragen dort einen Kreis vor dem Titel, erledigt einen Haken
+      const todo = it.todo ?? !it.time, text = (todo ? it.done ? '✓ ' : '○ ' : '') + it.text;
       const c = it.kal || std; // eigener Kalender des Eintrags, '-' heißt nicht übertragen
       if (!c || c === '-') continue;
       const uid = 'planer-' + String(it.id).toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 30).padStart(4, '0');
-      if (it.time) put(uid, it.text, it.date, it.time, it.dur || 30, c, it.notiz);
-      else out[uid] = { uid, t: title(it.text), a: it.date, d: it.date, c, ...(it.notiz ? { n: it.notiz } : {}) }; // ohne Uhrzeit: ganztägig
+      if (it.time) put(uid, text, it.date, it.time, todo ? 30 : it.dur || 30, c, it.notiz);
+      else out[uid] = { uid, t: title(text), a: it.date, d: it.date, c, ...(it.notiz ? { n: it.notiz } : {}) }; // ohne Uhrzeit: ganztägig
     }
     if (std) for (const [id, time] of Object.entries(json(TRAIN, {}))) {
       const day = id.slice(0, 10), name = id.slice(11), uid = 'planer-t' + hash(id);
