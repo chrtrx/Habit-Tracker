@@ -80,7 +80,7 @@
   const say = t => { status = t; const el = document.getElementById('wrState'); if (el) el.textContent = t; };
   async function run() {
     const c = conf();
-    if (!c.user || !navigator.onLine) return;
+    if (!c.user || !navigator.onLine || window.geraete?.neben()) return; // in Apple schreibt nur das Hauptgerät
     if (busy) { again = true; return; }
     busy = true;
     const zu = new Set(); // Kalender, die gerade nicht mitmachen, halten die anderen nicht auf
@@ -144,7 +144,7 @@
   // Jemand hat einen übertragenen Eintrag in Apple geändert, zum Beispiel im geteilten Kalender: hier übernehmen.
   // Nur wenn hier selbst nichts Neueres wartet und die Antwort sicher nach dem letzten Schreiben kam
   function abgleich(w, at, von, bis) {
-    if (busy || document.querySelector('.wz,.zb.drag,.zb.neu,#eintrag[open]')) return;
+    if (busy || window.geraete?.neben() || document.querySelector('.wz,.zb.drag,.zb.neu,#eintrag[open]')) return;
     const events = w.events;
     if (von) vermisst(w, at, von, bis);
     const { S, render, toast } = window.planer, st = read(), std = conf().write, je = {}, namen = [];
@@ -199,7 +199,13 @@
     farbe(id) { const c = id && window.kalender.calendars().find(x => x.id === id); return c ? window.kalender.colorOf(c) : ''; },
     // Eigene Blöcke kommen aus Apple zurück und sollen hier nicht doppelt stehen.
     // Blöcke von einem anderen Gerät bleiben sichtbar.
-    mine: uid => { const s = read(); return uid in s.map || uid in s.gone; },
+    // Auf dem Zweitgerät stammen sie vom Hauptgerät. Übertragenes Training steht dort nur dann schon im Plan, wenn intervals.icu verbunden ist
+    mine: uid => {
+      const s = read();
+      if (uid in s.map || uid in s.gone) return true;
+      if (!uid.startsWith('planer-')) return false;
+      return window.planer.S.items.some(i => kennung(i) === uid) || !!window.geraete?.neben() && (!uid.startsWith('planer-t') || window.intervals.connected());
+    },
     choose(id) { const c = conf(); c.write = id; if (id && !c.writeFrom) c.writeFrom = today(); setConf(c); clearTimeout(timer); run(); },
     forget: () => localStorage.removeItem(STATE)
   };

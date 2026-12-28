@@ -105,7 +105,7 @@
   const stoert = () => document.querySelector('.wz,.zb.drag,.zb.neu,.swiping,dialog[open]:not(#einst)');
   async function sync() {
     clearTimeout(timer); timer = 0;
-    if (!read() || !S.da || !navigator.onLine) return;
+    if (!read() || !S.da || !navigator.onLine || window.geraete?.neben()) return;
     if (busy) { again = true; return; }
     busy = true;
     try {
@@ -153,12 +153,14 @@
   let gezeigt = '';
   function stand() {
     const s = read(), e = document.getElementById('agState');
+    if (window.geraete?.neben()) { if (gezeigt !== 'neben') karte(); return; }
     const wie = !s ? 'aus' : [!!s.iphone, !!s.haken, !!kreise()].join();
     if (wie !== gezeigt) return karte();
     if (e) e.textContent = !s ? 'Aus' : note || (s.haken ? 'Verbunden' : s.iphone ? 'iPhone verbunden' : 'Wartet');
   }
   function karte() {
     const s = read();
+    if (window.geraete?.neben()) { gezeigt = 'neben'; el.innerHTML = '<div class="hd"><h3>Apple Erinnerungen</h3><small id="agState">Über Hauptgerät</small></div><p class="mute">Das richtest du auf deinem Hauptgerät ein. Es gleicht auch die To-dos von hier mit ab.</p>'; return; }
     gezeigt = !s ? 'aus' : [!!s.iphone, !!s.haken, !!kreise()].join();
     const zugang = s && `<ol class="steps"><li>Öffne am iPhone <b>Einstellungen → Apps → Erinnerungen → Accounts</b>.</li><li>Tippe auf <b>Account hinzufügen → Andere → CalDAV-Account hinzufügen</b>.</li><li>Trag diese drei Angaben ein und tippe auf „Weiter“, dann auf „Sichern“.</li></ol>
       <dl class="zug"><div><dt>Server</dt><dd>${SERVER}</dd><button class="pill" data-kop="server" aria-label="Server kopieren">Kopieren</button></div><div><dt>Benutzername</dt><dd>planer</dd><button class="pill" data-kop="name" aria-label="Benutzername kopieren">Kopieren</button></div><div><dt>Passwort</dt><dd>${schoen(s.token)}</dd><button class="pill" data-kop="pass" aria-label="Passwort kopieren">Kopieren</button></div></dl>`;
@@ -196,7 +198,7 @@
   karte();
 
   window.aufgaben = {
-    an: () => !!read(), sync,
+    an: () => !!read(), sync, zeig: karte,
     // To-dos, die nicht (mehr) als Termin mit ○ in den Kalender gehören
     ohne: i => localStorage.getItem(OHNE) === 'aus' || !!i && Object.entries(read()?.map || {}).some(([u, m]) => m.i === i.id && !eigen(u))
   };
