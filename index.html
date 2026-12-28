@@ -278,7 +278,7 @@ function parse(s){
 /* ---------- renders ---------- */
 const viewD=()=>pk(S.view);
 function habitsDue(k){const d=dow(pk(k));return S.habits.filter(h=>(h.days||[]).includes(d)&&!S.days[k]?.pause?.[h.id])}
-function itemsOn(k){return S.items.filter(i=>i.date===k).sort((a,b)=>(a.time||'99').localeCompare(b.time||'99'))}
+function itemsOn(k){return S.items.filter(i=>i.date===k||i.bis>=k&&i.date<k).sort((a,b)=>(a.time||'99').localeCompare(b.time||'99'))}
 function itemRow(i,showDate){return `<li class="row${i.done?' done':''}"><button class="chk" data-a="tog" data-id="${esc(i.id)}" aria-label="Erledigt"></button><span class="tx">${i.time?`<span class="tag">${esc(i.time)}</span> `:''}${esc(i.text)}</span>${showDate?`<button class="tag" data-a="today" data-id="${esc(i.id)}" style="min-height:36px">→ heute</button>`:''}<button class="x" data-a="del" data-id="${esc(i.id)}" aria-label="Löschen">×</button></li>`}
 
 function rToday(){
@@ -302,7 +302,7 @@ function rWeek(){
   $('wNote').textContent=S.trainState==='ok'?'Training aus Notion':S.trainState==='off'?'Notion nicht verbunden':S.trainState==='err'?'Notion gerade nicht erreichbar':'Training lädt …';
   $('week').innerHTML=[...Array(7)].map((_,i)=>{const d=addD(mon,i),k=key(d);
     const tr=S.train.filter(t=>t.d===k).map(t=>`<div class="ev tr${t.done?' done':''}">${esc(t.n)}${t.dur&&t.dur!=='–'?` <span class="mute">${esc(t.dur)}</span>`:''}</div>`).join('');
-    const ev=itemsOn(k).map(it=>`<button class="ev${it.done?' done':''}" data-a="tog" data-id="${esc(it.id)}">${it.time?`<time>${esc(it.time)}</time>`:''}${esc(it.text)}</button>`).join('');
+    const ev=itemsOn(k).map(it=>`<button class="ev${it.done?' done':''}" data-a="tog" data-id="${esc(it.id)}">${it.time&&it.date===k?`<time>${esc(it.time)}</time>`:''}${esc(it.text)}</button>`).join('');
     return `<div class="wd${k===tk?' now':''}" data-a="go" data-k="${k}"><h3>${WD[i]} ${d.getDate()}<small>${habitsDue(k).filter(h=>day(k).hab[h.id]).length}/${habitsDue(k).length}</small></h3>${tr}${ev}</div>`}).join('');
 }
 function streak(h){let d=new Date(),n=0;d.setHours(0,0,0,0);if(!(S.days[key(d)]?.hab||{})[h.id])d=addD(d,-1);

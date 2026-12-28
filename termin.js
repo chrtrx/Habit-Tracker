@@ -111,13 +111,15 @@ window.termin = (() => {
     return l.map(([w, n]) => `<option value="${w}"${String(w) === v ? ' selected' : ''}>${n}</option>`).join('');
   }
   // von, bis: Date. Bei ganztägig zählt nur der Tag
-  const zeiten = (p, ganz, von, bis) => `<label><span>Ganztägig</span><input id="${p}G" name="ganz" type="checkbox" role="switch"${ganz ? ' checked' : ''}></label>
-    <div class="zz"><span id="${p}Bn">Beginn</span><input id="${p}D" name="d" type="date" required aria-label="Beginn, Tag" value="${key(von)}"><input id="${p}Z" name="z" type="time" aria-label="Beginn, Uhrzeit" value="${hm(von)}"${ganz ? ' hidden' : ''}></div>
-    <div class="zz"><span>Ende</span><input id="${p}E" name="ed" type="date" required aria-label="Ende, Tag" value="${key(bis)}"><input id="${p}EZ" name="ez" type="time" aria-label="Ende, Uhrzeit" value="${hm(bis)}"${ganz ? ' hidden' : ''}></div>`;
+  // td: To-do, dann zählen nur Tag und Uhrzeit, beide dürfen leer sein
+  const zeiten = (p, ganz, von, bis, td) => `<label class="nurT"><span>Ganztägig</span><input id="${p}G" name="ganz" type="checkbox" role="switch"${ganz ? ' checked' : ''}></label>
+    <div class="zz"><span><i class="nurT">Beginn</i><i class="nurD">Tag</i></span><input id="${p}D" name="d" type="date" aria-label="Beginn, Tag" value="${td ? td.d : key(von)}"><input id="${p}Z" name="z" type="time" aria-label="Beginn, Uhrzeit" value="${td ? td.z : hm(von)}"${ganz && !td ? ' hidden' : ''}></div>
+    <div class="zz nurT"><span>Ende</span><input id="${p}E" name="ed" type="date" aria-label="Ende, Tag" value="${key(bis)}"><input id="${p}EZ" name="ez" type="time" aria-label="Ende, Uhrzeit" value="${hm(bis)}"${ganz ? ' hidden' : ''}></div>`;
   const wann = (d, z) => { const x = pk(d); if (z) x.setHours(+z.slice(0, 2), +z.slice(3, 5)); return x; };
   // Der Beginn nimmt das Ende mit, wie in Apples Kalender. Liefert null, solange das Ende vor dem Beginn liegt
   function lesen(f) {
     const e = f.elements, ganz = e.ganz.checked;
+    if (e.todo?.value === '1') return { todo: true, d: e.d.value, z: e.z.value.slice(0, 5) };
     if (!e.d.value || !e.ed.value || !ganz && (!e.z.value || !e.ez.value)) return null;
     const von = wann(e.d.value, !ganz && e.z.value), bis = wann(e.ed.value, !ganz && e.ez.value);
     return (ganz ? bis >= von : bis > von) ? { ganz, von, bis } : null;
@@ -130,6 +132,7 @@ window.termin = (() => {
       e.ed.closest('.zz').classList.toggle('falsch', falsch);
       const knopf = f.closest('dialog')?.querySelector('.fertig');
       if (knopf) knopf.disabled = falsch || !e.t.value.trim();
+      if (e.todo) e.al.closest('label').hidden = !!n?.todo && !n.z;
       if (n) alt = n;
     };
     f.addEventListener('input', pruefe);
@@ -140,8 +143,8 @@ window.termin = (() => {
         const g = e.ganz.checked;
         e.z.hidden = e.ez.hidden = g;
         if (!g && alt?.ganz) { const h = Math.min(22, new Date().getHours() + 1); e.z.value = `${two(h)}:00`; e.ez.value = `${two(h + 1)}:00`; }
-        e.al.innerHTML = vorher(std ? 'std' : null, g, std);
-      } else if ((n === 'd' || n === 'z') && alt && e.d.value && (e.ganz.checked || e.z.value)) {
+        e.al.innerHTML = vorher(std && !g ? 'std' : null, g, g ? '' : std);
+      } else if ((n === 'd' || n === 'z') && alt && !alt.todo && e.todo?.value !== '1' && e.d.value && (e.ganz.checked || e.z.value)) {
         const von = wann(e.d.value, !e.ganz.checked && e.z.value);
         if (e.ganz.checked) e.ed.value = key(addD(von, Math.round((pk(key(alt.bis)) - pk(key(alt.von))) / 864e5)));
         else { const bis = new Date(+von + (alt.bis - alt.von)); e.ed.value = key(bis); e.ez.value = hm(bis); }
@@ -150,6 +153,25 @@ window.termin = (() => {
     });
     pruefe();
   }
+
+  // Umschalten zwischen Termin und To-do: was schon eingetragen ist, bleibt
+  function wechsel(f, std) {
+    const e = f.elements, td = e.todo.value === '1';
+    if (td) { if (e.ganz.checked) e.z.value = ''; e.z.hidden = false; }
+    else {
+      if (!e.d.value) e.d.value = S.view;
+      const g = e.ganz.checked = !e.z.value;
+      e.z.hidden = e.ez.hidden = g;
+      const von = wann(e.d.value, e.z.value), bis = g ? von : new Date(+von + 36e5);
+      e.ed.value = key(bis);
+      if (!g) e.ez.value = hm(bis);
+      e.al.innerHTML = vorher(std && !g ? 'std' : null, g, g ? '' : std);
+    }
+    f.dispatchEvent(new Event('input'));
+  }
+  // Auswahl der Erinnerung: undefined wie eingestellt, null keine, sonst Minuten
+  const alWert = (v, std) => v === 'std' ? undefined : v === '' ? std ? null : undefined : +v;
+  const standard = () => { const n = window.erinnern?.an(); return n ? `Standard (${n} Min.)` : ''; };
 
   /* ---- Blatt ---- */
   const { d: blatt } = E.fenster('termin', 'Termin');
@@ -217,5 +239,5 @@ window.termin = (() => {
   }, true);
   document.addEventListener('keydown', x => { if ((x.key === 'Enter' || x.key === ' ') && x.target.matches?.('div[data-ak]')) { x.preventDefault(); x.target.click(); } });
 
-  return { kennung, grund, anwenden, aendere, oeffne, vorher, zeiten, lesen, verdrahte, adresse, karte, link };
+  return { kennung, grund, anwenden, aendere, oeffne, vorher, zeiten, lesen, verdrahte, wechsel, alWert, standard, adresse, karte, link };
 })();

@@ -46,7 +46,7 @@
     localStorage.setItem(GELERNT, '1');
     hint.hidden = true;
     if (w.i) {
-      const undo = window.eintrag.setze(w.i, { date: k });
+      const undo = window.eintrag.setze(w.i, { date: window.planer.key(window.planer.addD(pk(w.i.date), Math.round((pk(k) - pk(alt)) / 864e5))) }); // auch vom zweiten Tag aus
       render();
       return toast(`Auf ${am(k)} verschoben: ${w.text.slice(0, 40)}`, undo);
     }

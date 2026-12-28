@@ -6,7 +6,7 @@
   const { key, addD, pk, todayK } = window.planer, { anon } = window.kalender;
   const json = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
   const read = () => json(STATE, null), write = s => localStorage.setItem(STATE, JSON.stringify(s));
-  const ahead = () => +json(VOR, 10) || 10;
+  const ahead = () => +json(VOR, 15) || 15;
   const frueh = () => json(FRUEH, 7); // Uhrzeit des Briefings, 0 ist aus
   const two = n => String(n).padStart(2, '0'), uhr = d => `${two(d.getHours())}:${two(d.getMinutes())}`;
   const can = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
@@ -30,17 +30,19 @@
 
   /* ---- Was ansteht ---- */
   function plan() {
-    const now = Date.now(), vor = ahead() * 6e4, log = json(LOG, {}), out = [], k0 = todayK();
-    for (let n = 0; n < TAGE; n++) {
+    const now = Date.now(), log = json(LOG, {}), out = [], k0 = todayK();
+    const ende = now + TAGE * 864e5; // eine Woche vorher erinnern heißt: weiter vorausschauen
+    for (let n = 0; n < TAGE + 8; n++) {
       const k = key(addD(pk(k0), n)), [y, m, d] = k.split('-').map(Number);
       for (const x of window.tagesplan(k)) {
-        if (x.done || !/^\d\d:\d\d$/.test(x.time || '')) continue; // ganztägig oder „bis …“ vom Vortag
-        const at = +new Date(y, m - 1, d, +x.time.slice(0, 2), +x.time.slice(3)), t = String(x.text || '').trim().slice(0, 90) || 'Termin', id = at + '|' + t;
-        if (at <= now + 3e4 || out.some(o => o.id === id)) continue;
+        const ganz = !x.time && !x.folgt && !x.todo && Number.isInteger(x.al); // ganztägig nur, wenn am Eintrag eine Erinnerung steht
+        if (x.done || x.al === null || !ganz && !/^\d\d:\d\d$/.test(x.time || '')) continue; // „bis …“ vom Vortag
+        const vor = (x.al ?? ahead()) * 6e4, at = ganz ? +new Date(y, m - 1, d) : +new Date(y, m - 1, d, +x.time.slice(0, 2), +x.time.slice(3)), t = String(x.text || '').trim().slice(0, 90) || 'Termin', id = at + '|' + t;
+        if (at - vor > ende || at <= now + 3e4 || out.some(o => o.id === id)) continue;
         // Zu kurzfristig für den Vorlauf: dann zum Beginn, außer es wurde schon erinnert
         const late = at - vor <= now + 3e3;
-        if (late && log[id] && log[id] <= now) continue;
-        out.push({ id, t, at, w: late ? at : at - vor });
+        if (late && (ganz || log[id] && log[id] <= now)) continue;
+        out.push({ id, t, at, w: late ? at : at - vor, ...(ganz ? { ganz } : {}) });
       }
     }
     return out.sort((a, b) => a.w - b.w).slice(0, 70);
@@ -79,6 +81,11 @@
     const reg = await navigator.serviceWorker.ready;
     return await reg.pushManager.getSubscription() || reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: un64((await post({ op: 'key' })).key) });
   }
+  function wann(x) {
+    const d = new Date(x.at), min = Math.round((x.at - x.w) / 6e4), tage = Math.round((pk(key(d)) - pk(key(new Date(x.w)))) / 864e5), tag = tage === 1 ? 'Morgen' : d.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
+    if (x.ganz) return `${tag}, ganztägig`;
+    return !min ? `Beginnt jetzt, um ${uhr(d)} Uhr` : min < 60 ? `In ${min} Minuten, um ${uhr(d)} Uhr` : min === 60 ? `In einer Stunde, um ${uhr(d)} Uhr` : tage ? `${tag} um ${uhr(d)} Uhr` : `In ${Math.round(min / 60)} Stunden, um ${uhr(d)} Uhr`;
+  }
   let timer = 0, busy = false, again = false, note = '';
   async function send(test) { // test: 'timer' oder 'brief'
     clearTimeout(timer); timer = 0;
@@ -88,11 +95,11 @@
     busy = true;
     try {
       if (Notification.permission !== 'granted') throw new Error('erlaubnis');
-      const sub = await subscribe(), list = plan(), morgens = briefe(), vor = ahead(), sig = JSON.stringify([vor, sub.endpoint, list.map(x => [x.id, x.w]), morgens]);
+      const sub = await subscribe(), list = plan(), morgens = briefe(), sig = JSON.stringify([sub.endpoint, list.map(x => [x.id, x.w]), morgens]);
       await merken();
       // Unverändert: höchstens zweimal am Tag erneuern
       if (test || sig !== s.sent || Date.now() - s.at > 12 * 36e5) {
-        const queue = await Promise.all(list.map(async x => ({ a: x.w, u: x.at + 6e4, b: await seal(sub, letter(x.t, x.w === x.at ? `Beginnt jetzt, um ${uhr(new Date(x.at))} Uhr` : `In ${vor} Minuten, um ${uhr(new Date(x.at))} Uhr`, x.at)) })));
+        const queue = await Promise.all(list.map(async x => ({ a: x.w, u: x.at + 6e4, b: await seal(sub, letter(x.t, wann(x), x.at)) })));
         for (const x of morgens) queue.push({ a: x.w, u: x.w + 3 * 36e5, b: await seal(sub, x.text) });
         if (test === 'brief') queue.push({ a: Date.now() - 1000, u: Date.now() + 6e5, b: await seal(sub, brief(todayK())) });
         if (test === 'timer') { const at = Date.now() + 10 * 6e4; queue.push({ a: Date.now() - 1000, u: at, b: await seal(sub, letter('Test: So erinnert dich der Planer', `In 10 Minuten, um ${uhr(new Date(at))} Uhr`, at)) }); }
@@ -110,6 +117,7 @@
     } catch (e) { note = e.message === 'erlaubnis' ? 'Mitteilungen sind im iPhone ausgeschaltet' : 'Keine Verbindung, wird nachgeholt'; }
     finally { busy = false; state(); if (again) { again = false; soon(); } }
   }
+  window.erinnern = { an: () => can && read() ? ahead() : 0 };
   const soon = () => { if (can && read()) { clearTimeout(timer); timer = setTimeout(send, 1500); } };
 
   /* ---- Karte unter „Verbindungen“ ---- */
@@ -124,7 +132,7 @@
   function card() {
     const on = can && read();
     el.innerHTML = `<div class="hd"><h3>Erinnerungen</h3><small id="erState" role="status"></small></div>` + (on
-      ? `<p class="mute" id="erVorT">Minuten vor jedem Eintrag mit Uhrzeit</p><div class="seg" role="group" aria-labelledby="erVorT" style="grid-template-columns:repeat(4,1fr)">${[5, 10, 15, 30].map(v => `<button data-vor="${v}" aria-pressed="${v === ahead()}">${v}</button>`).join('')}</div>
+      ? `<p class="mute" id="erVorT">Minuten vor jedem Eintrag, am Eintrag änderbar</p><div class="seg" role="group" aria-labelledby="erVorT" style="grid-template-columns:repeat(4,1fr)">${[5, 10, 15, 30].map(v => `<button data-vor="${v}" aria-pressed="${v === ahead()}">${v}</button>`).join('')}</div>
         <p class="mute" id="erFrT">Briefing am Morgen, Uhrzeit</p><div class="seg" role="group" aria-labelledby="erFrT" style="grid-template-columns:repeat(5,1fr)">${[0, 6, 7, 8, 9].map(v => `<button data-frueh="${v}" aria-pressed="${v === frueh()}">${v || 'Aus'}</button>`).join('')}</div>
         <p class="mute sm">Training, Termine, Schlaf, Ruhepuls und Form in einer Mitteilung. Schlaf und Form holt dieses Gerät dafür selbst bei intervals.icu, sie gehen nicht über den Server.</p>
         <p class="mute sm">Tippst du auf eine Mitteilung, läuft im Planer der Timer. Termine, die du nur im Apple-Kalender änderst, kennt der Planer nach dem nächsten Öffnen.</p>

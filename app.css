@@ -453,3 +453,5 @@ main #cConnect.unter{margin-top:0;padding:0 16px 20px}.conn.auf{border:0;padding
 .ev[data-ak]{cursor:pointer;min-height:36px}@media(max-width:374px){.zz{padding:0 10px;gap:5px;font-size:15px}:is(#eintrag,#neu,#termin) .zz input{padding:0 6px!important;font-size:15px!important}}
 .les .nz{padding:0;margin:0;max-height:none}
 .zz>span{flex:1 0 auto}:is(#eintrag,#neu,#termin) .zz input{flex:0 1 auto;min-width:0}.zz ::-webkit-calendar-picker-indicator{display:none}:is(#eintrag,#neu,#termin) .gr>*+input:not([type=checkbox]):not([name=t]){border-top:1px solid var(--line)}
+.zz i{font-style:normal}.istodo .nurT,form:not(.istodo) .nurD{display:none!important}#neu:not(.istodo) .nurD{display:none!important}#neu.istodo .nurD{display:inline!important}.gr label[hidden],.zz input[hidden]{display:none!important}
+#neu .nr label.gtg input{position:relative;opacity:1;inset:auto;width:51px;height:31px;min-height:0}.nr label.gtg>span{font-weight:400}
