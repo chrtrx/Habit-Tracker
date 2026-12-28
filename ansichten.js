@@ -34,7 +34,7 @@
     for (const b of l) { let r = 0; while (reihen[r] > b.i) r++; reihen[r] = b.i + b.n; b.r = r; }
     return l;
   }
-  const farbe = x => x.kind === 'train' ? 'var(--train)' : x.color || x.farbe || '#a98be8';
+  const farbe = x => x.kind === 'train' ? 'var(--train)' : x.color || x.farbe || '#8f6cf0';
   const ring = x => `<button class="rr" data-a="tog" data-id="${esc(x.id)}" aria-label="${esc(x.text)} erledigt" aria-pressed="${!!x.done}"></button>`;
   const was = (x, k) => `class="${x.kind}${x.todo ? ' todo' : ''}${x.done ? ' done' : ''}${x.fixed ? ' fix' : ''}" data-x="${esc(x.kind === 'cal' ? x.ev.ak : x.id)}" data-kind="${x.kind}" data-k="${k}"${x.kind === 'train' ? ` data-name="${esc(x.text)}"` : ''} role="button" tabindex="0"`;
   function tag(k) {
@@ -154,7 +154,7 @@
       box.classList.add('zieht');
       bild = document.createElement('div');
       bild.className = `${d ? d.kind : 'item'} neu`;
-      bild.style.setProperty('--c', d ? farbe(d) : '#a98be8');
+      bild.style.setProperty('--c', d ? farbe(d) : '#8f6cf0');
       bild.innerHTML = `<b>${d ? esc(d.text) : 'Neu'}</b><small></small>`;
       el?.classList.add('weg');
       navigator.vibrate?.(10);
