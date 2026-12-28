@@ -9,6 +9,7 @@ Tages-, Wochen- und Jahresplaner als Homescreen-App (PWA), gehostet über GitHub
 - `wetter.js`: Wetter als Laufschrift, Daten vom DWD über Bright Sky, Ortssuche über Open-Meteo, Schrift Doto (`doto.woff2`, Lizenz in `doto-LICENSE.txt`)
 - `fitness.js`: Diagramm Fitness, Ermüdung und Form
 - `eintrag.js`: ein einzelner Eintrag: ändern (Tag, Uhrzeit, Dauer, Wiederholung, Notiz), Wiederholungen (Regeln in `np:serien`, die Einträge selbst stehen einige Wochen voraus als gewöhnliche Einträge im Plan), Suche, dazu Gewohnheiten und Ziele bearbeiten und Gewohnheiten aussetzen (`pause` am Tag)
+- `termin.js`: Termine aus dem Apple-Kalender ansehen, ändern und löschen. Zeigt Änderungen sofort, schickt sie dann an Apple und nimmt sie zurück, wenn Apple ablehnt oder jemand schneller war
 - `neu.js`: Eintragen von jeder Seite (+ neben der Leiste) mit Vorschlägen für Tag und Uhrzeit
 - `heute.js`: Kacheln der Seite „Heute“ mit Einrasten beim Scrollen, Bearbeitungsmodus, liegen gebliebene Aufgaben, Abhaken nach Ablauf, Erholung, Training und Strecke unter „Körper“
 - `woche.js`: Einträge und geplantes Training in der Woche auf einen anderen Tag ziehen (Training wird in intervals.icu verschoben)
@@ -18,7 +19,7 @@ Tages-, Wochen- und Jahresplaner als Homescreen-App (PWA), gehostet über GitHub
 - `mindmap.js`: Gedankenraum als Schmierblatt (Canvas): leuchtende Blasen, die ineinanderfließen (immer dunkel, Emojis werden ausgeblendet), Punkte an Linien, freie Blasen, Stift, Suche. Je weiter man hineinzoomt, desto mehr steht da. Inhalte liegen auf dem Gerät und, wenn eingeschaltet, verschlüsselt im Abgleich
 - `intervals.js`: Training und Form aus intervals.icu, geplante Einheiten lassen sich von Hand abhaken oder ausblenden (nur im Planer), der Schlüssel bleibt auf dem Gerät
 - `kalender.js`: Termine und Farben aus Apple-Kalender und Abo-Links, geholt über die Supabase-Funktion `supabase/functions/planer-kalender` (speichert nichts)
-- **Abgleich:** Bei offener App alle 90 Sekunden und beim Herunterziehen. Ändert jemand einen übertragenen Eintrag in Apple, übernimmt ihn der Planer (`abgleich()`). Gelöschtes wird nicht übernommen.
+- **Abgleich:** Bei offener App alle 90 Sekunden und beim Herunterziehen. Ändert jemand einen übertragenen Eintrag in Apple, übernimmt ihn der Planer (`abgleich()`). Wird er dort gelöscht, verschwindet er auch hier, mit Rückgängig.
 - **To-dos** (`todo`) haben einen Ring zum Abhaken, brauchen keinen Tag und stehen in Apple mit ○ vor dem Titel, erledigt mit ✓. Im Zeitstrahl legt Gedrückthalten einen Termin an.
 - `eintragen.js`: schreibt eigene Blöcke samt Notiz in den Apple-Kalender, auf Wunsch je Eintrag in einen anderen (`kal`), nur Einträge mit der Kennung `planer-…`
 - `erinnern.js`: Push-Mitteilungen vor jedem Eintrag mit Uhrzeit und ein Briefing am Morgen (Schlaf, Ruhepuls und Form ergänzt `sw.js` beim Eintreffen direkt von intervals.icu). Verschlüsselt den Text für das Gerät, `supabase/functions/planer-push` stellt ihn zur rechten Minute zu (`supabase/migrations/planer_push.sql`)

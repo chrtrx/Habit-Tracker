@@ -2,7 +2,7 @@ import ICAL from 'npm:ical.js@2.2.1';
 import { XMLParser } from 'npm:fast-xml-parser@5.12.1';
 
 const MAX = 15e6;
-// Nur Einträge mit dieser Kennung darf der Planer anlegen, ändern oder löschen
+// Einträge des Planers tragen diese Kennung. Alles andere ändert nur aendern(), einzeln und mit Gegenprobe
 const OWN = /^planer-[a-z0-9]{4,40}$/;
 const xml = new XMLParser({ removeNSPrefix: true, ignoreAttributes: true, parseTagValue: false });
 const list = x => x == null ? [] : Array.isArray(x) ? x : [x];
@@ -49,8 +49,23 @@ function read(ics) {
   }
 }
 
+// Notiz, Link, Erinnerung und ob der Termin zu einer Serie gehört oder Gäste hat
+function mehr(c, h, rid) {
+  const voll = String(c.getFirstPropertyValue('description') || ''), n = voll.slice(0, 4000), url = String(c.getFirstPropertyValue('url') || '').slice(0, 500), al = vorher(c);
+  return { h, ...(rid != null ? { rid } : {}), ...(n ? { n } : {}), ...(voll.length > 4000 ? { nl: 1 } : {}), ...(url ? { url } : {}), ...(al != null ? { al } : {}), ...(c.hasProperty('attendee') ? { g: 1 } : {}) };
+}
+// Erste Erinnerung in Minuten vor Beginn
+function vorher(c) {
+  for (const a of c.getAllSubcomponents('valarm')) {
+    const t = a.getFirstProperty('trigger'), v = t?.getFirstValue();
+    if (v?.icaltype === 'duration' && t.getParameter('related') !== 'END' && v.toSeconds() <= 0) return Math.round(-v.toSeconds() / 60);
+  }
+  return null;
+}
+
 // Alle Termine im Zeitraum, Serien werden ausgerollt
-export function expand(ics, range, calId) {
+// file: Dateiname bei Apple. Nur damit gibt es die Angaben, die zum Ändern nötig sind
+export function expand(ics, range, calId, file) {
   const root = new ICAL.Component(read(ics)), out = [];
   const groups = new Map();
   for (const c of root.getAllSubcomponents('vevent')) {
@@ -58,7 +73,7 @@ export function expand(ics, range, calId) {
     const g = groups.get(uid) || groups.set(uid, { masters: [], changed: [] }).get(uid);
     (c.hasProperty('recurrence-id') ? g.changed : g.masters).push(c);
   }
-  const add = (c, start, end) => {
+  const add = (c, start, end, rid) => {
     const uid = String(c.getFirstPropertyValue('uid') || '');
     if (String(c.getFirstPropertyValue('status')).toUpperCase() === 'CANCELLED') return;
     const day = start.isDate, floating = !day && start.zone === ICAL.Timezone.localTimezone;
@@ -66,7 +81,7 @@ export function expand(ics, range, calId) {
     const s = day || floating ? start.toString() : stamp(start), e = day || floating ? end.toString() : stamp(end);
     const from = day || floating ? range.from : range.start, to = day || floating ? range.to : range.end;
     if (!(s < to && (e > from || (s === e && s >= from)))) return;
-    out.push({ c: calId, t: String(c.getFirstPropertyValue('summary') || 'Termin').slice(0, 200), l: String(c.getFirstPropertyValue('location') || '').slice(0, 200), a: day, s, e, ...(OWN.test(uid) ? { u: uid } : {}) });
+    out.push({ c: calId, t: String(c.getFirstPropertyValue('summary') || 'Termin').slice(0, 200), l: String(c.getFirstPropertyValue('location') || '').slice(0, 200), a: day, s, e, ...(OWN.test(uid) ? { u: uid } : {}), ...(file ? mehr(c, file, rid) : {}) });
   };
   for (const { masters, changed } of groups.values()) {
     try { // ein kaputter Termin soll nicht den ganzen Kalender verhindern
@@ -80,12 +95,12 @@ export function expand(ics, range, calId) {
           if ((n.isDate ? n.toString() : n.toUnixTime() * 1000 - 864e5) >= (n.isDate ? range.to : range.end)) break;
           if (moved.has(stamp(n))) continue;
           const o = ev.getOccurrenceDetails(n);
-          add(c, o.startDate, o.endDate);
+          add(c, o.startDate, o.endDate, stamp(n));
         }
       }
       for (const c of changed) {
         const ev = new ICAL.Event(c, { exceptions: [] });
-        if (ev.startDate) add(c, ev.startDate, ev.endDate);
+        if (ev.startDate) add(c, ev.startDate, ev.endDate, stamp(c.getFirstPropertyValue('recurrence-id')));
       }
     } catch { continue; }
   }
@@ -167,6 +182,7 @@ async function write(account, { calendar, ops }) {
     ev.addPropertyWithValue('dtstamp', stampNow);
     if (o.a) { // ganztägig: reines Datum, Ende ist der Folgetag, belegt keine Zeit
       const from = ICAL.Time.fromDateString(o.a), to = from.clone();
+      if (o.b) to.fromData(ICAL.Time.fromDateString(o.b)); // letzter Tag
       to.adjust(1, 0, 0, 0);
       ev.addPropertyWithValue('dtstart', from);
       ev.addPropertyWithValue('dtend', to);
@@ -177,6 +193,9 @@ async function write(account, { calendar, ops }) {
     }
     ev.addPropertyWithValue('summary', o.t);
     if (o.n) ev.addPropertyWithValue('description', o.n);
+    if (o.l) ev.addPropertyWithValue('location', o.l);
+    if (o.url) ev.addPropertyWithValue('url', o.url);
+    if (o.al != null) wecker(ev, o.al, o.t);
     cal.addSubcomponent(ev);
     return await send('PUT', url, 'text/calendar', cal.toString() + '\r\n') < 300;
   };
@@ -187,13 +206,157 @@ async function write(account, { calendar, ops }) {
   return { done, failed };
 }
 
+function wecker(ev, min, titel) {
+  const a = new ICAL.Component('valarm');
+  a.addPropertyWithValue('action', 'DISPLAY');
+  a.addPropertyWithValue('description', titel || 'Termin');
+  a.addPropertyWithValue('trigger', ICAL.Duration.fromSeconds(-min * 60));
+  ev.addSubcomponent(a);
+}
+const datei = (href, base) => appleUrl(href, base).pathname.split('/').pop();
+const DATEI = /^(?!\.)[\w.~%@+=!$&'(),:;-]{1,300}$/;
+
+// Zugriff auf eine einzelne Termindatei in einem Kalender, der dem Konto gehört oder für es freigegeben ist
+async function akte(account, calendar) {
+  const { auth, base, cals, info } = await discover(account);
+  const ordner = (id, schreiben) => {
+    const r = cals.find(r => info(r).id === id);
+    if (!r) throw fail('gone');
+    if (schreiben && info(r).ro) throw fail('readonly');
+    return appleUrl(r.href.replace(/\/?$/, '/'), base);
+  };
+  const http = async (method, url, { body, ...extra } = {}) => {
+    const r = await fetch(url, { method, body, redirect: 'manual', signal: AbortSignal.timeout(20000), headers: { Authorization: auth, ...(body ? { 'Content-Type': 'text/calendar; charset=utf-8' } : {}), ...extra } });
+    if (r.status === 401) throw fail('login');
+    const text = method === 'GET' && r.ok ? await r.text() : (await r.body?.cancel(), '');
+    return { status: r.status, text, tag: r.headers.get('etag') || '' };
+  };
+  return { dir: ordner(calendar), ordner, http };
+}
+const weit = { from: '1900-01-01', to: '2200-01-01', start: -2.2e12, end: 7.2e12 };
+
+// Was ist aus diesen eigenen Einträgen geworden? Gelöscht, verschoben oder nur gerade nicht im Fenster
+async function nachsehen(account, { calendar, uids }) {
+  const { dir, http } = await akte(account, calendar), fehlt = [], events = [];
+  await Promise.all(uids.map(async uid => {
+    const r = await http('GET', appleUrl(uid + '.ics', dir));
+    if (r.status === 404 || r.status === 410) fehlt.push(uid);
+    else if (r.status < 300 && !/^RRULE/m.test(r.text.replace(/^BEGIN:VTIMEZONE[\s\S]*?^END:VTIMEZONE/gm, ''))) try { events.push(...expand(r.text, weit, calendar, uid + '.ics')); } catch { /* unlesbar: nichts ändern */ }
+  }));
+  return { fehlt, events };
+}
+
+// In einen anderen Kalender: erst dort hinlegen, dann hier löschen. Nimmt Apple denselben Termin nicht doppelt an,
+// geht es andersherum. Klappt etwas nicht, liegt am Ende das Original wieder am alten Platz
+async function umzug(http, von, dort, body, original, tag) {
+  const weg = async () => { const d = await http('DELETE', von, tag ? { 'If-Match': tag } : {}); if (d.status >= 300) throw fail(d.status === 412 ? 'changed' : 'apple'); };
+  const hin = () => http('PUT', dort, { body, 'If-None-Match': '*' });
+  let p = await hin();
+  if (p.status < 300) {
+    try { await weg(); } catch (e) { await http('DELETE', dort).catch(() => {}); throw e; }
+    return;
+  }
+  if (![403, 409, 412].includes(p.status)) throw fail('apple');
+  await weg();
+  p = await hin().catch(() => ({ status: 599 }));
+  if (p.status < 300) return;
+  for (let i = 0; i < 3; i++) if ((await http('PUT', von, { body: original }).catch(() => ({ status: 599 }))).status < 300) break;
+  throw fail(p.status === 403 ? 'readonly' : 'apple');
+}
+
+// Ändert oder löscht einen vorhandenen Termin. Alles, was nicht genannt ist, bleibt im Original erhalten.
+// war: so hat ihn der Planer zuletzt gesehen. Sieht er inzwischen anders aus, passiert nichts
+async function aendern(account, { calendar, file, art, rid, war, neu, nach, ics }) {
+  const { dir, ordner, http } = await akte(account, calendar), url = appleUrl(file, dir);
+  ordner(calendar, true);
+  if (art === 'zurueck') { // frühere Fassung wieder hinlegen
+    const jetzt = await http('GET', url), da = jetzt.status < 300;
+    if (nach) {
+      const dort = appleUrl(file, ordner(nach, true)), a = await http('GET', dort);
+      if (a.status >= 300 || da) throw fail('changed');
+      await umzug(http, dort, url, ics, a.text, a.tag);
+      return { ok: true };
+    }
+    const p = await http('PUT', url, { body: ics, ...(da ? { 'If-Match': jetzt.tag } : { 'If-None-Match': '*' }) });
+    if (p.status >= 300) throw fail(p.status === 412 ? 'changed' : 'apple');
+    return { ok: true };
+  }
+  const alt = await http('GET', url);
+  if (alt.status === 404 || alt.status === 410) throw fail('changed');
+  if (alt.status >= 300 || alt.text.length > 5e5) throw fail('apple');
+  const w0 = typeof war.s === 'string' ? Date.parse(war.s.slice(0, 10)) : war.s, w1 = typeof war.e === 'string' ? Date.parse(war.e.slice(0, 10)) : war.e, tag = ms => new Date(ms).toISOString().slice(0, 10);
+  const nah = { start: w0 - 2 * 864e5, end: w1 + 2 * 864e5, from: tag(w0 - 2 * 864e5), to: tag(w1 + 2 * 864e5) };
+  const jetzt = expand(alt.text, nah, calendar, file).find(e => (e.rid ?? null) === (rid ?? null) && e.t === war.t && e.s === war.s && e.e === war.e);
+  if (!jetzt) throw fail('changed');
+  const root = new ICAL.Component(ICAL.parse(alt.text)), alle = root.getAllSubcomponents('vevent');
+  if (alle.some(c => c.hasProperty('attendee'))) throw fail('guests');
+  const match = alt.tag ? { 'If-Match': alt.tag } : {}, weg = async () => {
+    const d = await http('DELETE', url, match);
+    if (d.status >= 300) throw fail(d.status === 412 ? 'changed' : d.status === 403 ? 'readonly' : 'apple');
+  };
+  const haupt = alle.find(c => !c.hasProperty('recurrence-id')), serie = rid != null;
+  if (!serie && alle.length !== 1) throw fail('apple');
+  if (art === 'weg' && !serie) { await weg(); return { ok: true, alt: alt.text }; }
+  let ev = alle[0];
+  if (serie) {
+    ev = alle.find(c => c.hasProperty('recurrence-id') && stamp(c.getFirstPropertyValue('recurrence-id')) === rid);
+    let n = null;
+    if (haupt) { const it = new ICAL.Event(haupt, { exceptions: [] }).iterator(); for (let i = 0; i < 20000 && (n = it.next()); i++) if (stamp(n) === rid) break; }
+    const zeit = (name, t) => { const p = new ICAL.Property(name), z = haupt.getFirstProperty('dtstart').getParameter('tzid'); if (z && !t.isDate) p.setParameter('tzid', z); p.setValue(t); return p; };
+    if (art === 'weg') {
+      if (ev) root.removeSubcomponent(ev);
+      if (haupt && n) haupt.addProperty(zeit('exdate', n));
+      else if (!ev) throw fail('apple');
+      ev = haupt;
+      if (!ev) { if (alle.length > 1) ev = root.getFirstSubcomponent('vevent'); else { await weg(); return { ok: true, alt: alt.text }; } }
+    } else if (!ev) {
+      if (!haupt || !n) throw fail('apple');
+      const dauer = new ICAL.Event(haupt, { exceptions: [] }).duration, ende = n.clone();
+      ev = new ICAL.Component(JSON.parse(JSON.stringify(haupt.toJSON())));
+      for (const p of ['rrule', 'rdate', 'exdate', 'exrule', 'duration', 'dtend']) ev.removeAllProperties(p);
+      root.addSubcomponent(ev);
+      ende.addDuration(dauer);
+      ev.removeAllProperties('dtstart');
+      ev.addProperty(zeit('recurrence-id', n)); ev.addProperty(zeit('dtstart', n)); ev.addProperty(zeit('dtend', ende));
+    }
+  }
+  if (art === 'setze') {
+    const text = (name, v) => { if (v) ev.updatePropertyWithValue(name, v); else ev.removeAllProperties(name); };
+    if (neu.t != null) text('summary', neu.t);
+    if (neu.n != null) { text('description', neu.n); ev.removeAllProperties('x-alt-desc'); }
+    if (neu.url != null) text('url', neu.url);
+    if (neu.l != null) { text('location', neu.l); ev.removeAllProperties('x-apple-structured-location'); }
+    if ('al' in neu) { ev.removeAllSubcomponents('valarm'); if (neu.al != null) wecker(ev, neu.al, neu.t || war.t); }
+    if (neu.a || neu.s != null) {
+      const zone = ev.getFirstPropertyValue('dtstart')?.zone, e = new ICAL.Event(ev, { exceptions: [] });
+      const ort = ms => { const t = ICAL.Time.fromJSDate(new Date(ms), true); return zone && zone !== ICAL.Timezone.localTimezone && zone !== ICAL.Timezone.utcTimezone ? t.convertToZone(zone) : t; };
+      const von = neu.a ? ICAL.Time.fromDateString(neu.a) : ort(neu.s), bis = neu.a ? ICAL.Time.fromDateString(neu.b) : ort(neu.e);
+      if (neu.a) bis.adjust(1, 0, 0, 0);
+      ev.removeAllProperties('duration');
+      e.startDate = von; e.endDate = bis;
+      if (neu.a) for (const p of ['x-apple-travel-duration', 'x-apple-travel-start']) ev.removeAllProperties(p);
+    }
+  }
+  const nun = ICAL.Time.fromJSDate(new Date(), true);
+  for (const p of ['dtstamp', 'last-modified']) ev.updatePropertyWithValue(p, nun);
+  ev.updatePropertyWithValue('sequence', (+ev.getFirstPropertyValue('sequence') || 0) + 1);
+  const body = root.toString() + '\r\n';
+  if (nach && nach !== calendar && !serie) {
+    await umzug(http, url, appleUrl(file, ordner(nach, true)), body, alt.text, alt.tag);
+    return { ok: true, alt: alt.text };
+  }
+  const p = await http('PUT', url, { body, ...match });
+  if (p.status >= 300) throw fail(p.status === 412 ? 'changed' : p.status === 403 ? 'readonly' : 'apple');
+  return { ok: true, alt: alt.text };
+}
+
 async function fromAccount(account, range) {
   const { dav, parse, NS, base, cals, subs, info } = await discover(account);
   const utc = ms => new Date(ms).toISOString().replace(/[-:]|\.\d+/g, '');
   const parts = await Promise.all(cals.map(async r => {
     const url = appleUrl(r.href, base), { id } = info(r);
     const res = await dav('REPORT', url, '1', `<c:calendar-query ${NS}><d:prop><c:calendar-data/></d:prop><c:filter><c:comp-filter name="VCALENDAR"><c:comp-filter name="VEVENT"><c:time-range start="${utc(range.start - 864e5)}" end="${utc(range.end + 864e5)}"/></c:comp-filter></c:comp-filter></c:filter></c:calendar-query>`);
-    const events = parse(res.text).flatMap(x => { try { return x.prop['calendar-data'] ? expand(String(x.prop['calendar-data']), range, id) : []; } catch { return []; } });
+    const events = parse(res.text).flatMap(x => { try { return x.prop['calendar-data'] ? expand(String(x.prop['calendar-data']), range, id, datei(x.href, url)) : []; } catch { return []; } });
     return { calendars: [info(r)], events };
   }));
   const extra = await Promise.all(subs.map(async r => {
@@ -210,8 +373,27 @@ const merge = parts => ({ calendars: parts.flatMap(p => p.calendars), events: pa
 export async function handle(q) {
   const day = /^\d{4}-\d\d-\d\d$/;
   const realDay = d => typeof d === 'string' && day.test(d) && new Date(d + 'T00:00Z').toJSON()?.slice(0, 10) === d;
+  const kurz = (v, n) => v == null || (typeof v === 'string' && v.length <= n);
+  const zeitraum = o => Number.isFinite(o.s) && Number.isFinite(o.e) && o.e > o.s && o.e - o.s <= 31 * 864e5;
+  const zusatz = o => kurz(o.l, 500) && kurz(o.url, 1000) && (!o.url || /^https?:\/\/\S+$/i.test(o.url)) && (o.al == null || (Number.isInteger(o.al) && o.al >= 0 && o.al <= 40320));
+  const konto = q?.user && q?.pass ? { user: String(q.user), pass: String(q.pass) } : null;
+  const lauf = async f => { try { return { status: 200, body: await f() }; } catch (e) { return { status: e.code === 'login' ? 401 : e.code === 'changed' ? 409 : 502, body: { error: e.code || 'apple' } }; } };
+  if (q?.schau) {
+    const { calendar, uids } = q.schau;
+    if (!konto || typeof calendar !== 'string' || !Array.isArray(uids) || !uids.length || uids.length > 20 || !uids.every(u => OWN.test(u))) return { status: 400, body: { error: 'input' } };
+    return lauf(() => nachsehen(konto, { calendar, uids }));
+  }
+  if (q?.termin) {
+    const t = q.termin, n = t.neu, punkt = v => Number.isFinite(v) || (typeof v === 'string' && day.test(v.slice(0, 10)) && v.length < 30);
+    const gut = konto && typeof t.calendar === 'string' && DATEI.test(t.file) && !/%2f|%5c|\.\./i.test(t.file) && kurz(t.nach, 200)
+      && (t.art === 'zurueck' ? typeof t.ics === 'string' && t.ics.length <= 5e5 && /^\s*BEGIN:VCALENDAR/.test(t.ics)
+        : ['setze', 'weg'].includes(t.art) && t.war && typeof t.war.t === 'string' && punkt(t.war.s) && punkt(t.war.e) && (t.rid == null || punkt(t.rid))
+          && (t.art === 'weg' || (n && typeof n === 'object' && (n.t == null || (kurz(n.t, 300) && n.t.trim())) && kurz(n.n, 4000) && zusatz(n) && (n.a != null ? realDay(n.a) && realDay(n.b) && n.b >= n.a : n.s == null && n.e == null || zeitraum(n)))));
+    if (!gut) return { status: 400, body: { error: 'input' } };
+    return lauf(() => aendern(konto, t));
+  }
   if (q?.write) {
-    const { calendar, ops } = q.write, ok = o => o && OWN.test(o.uid) && (o.del || (typeof o.t === 'string' && o.t.trim() && o.t.length <= 300 && (o.n == null || (typeof o.n === 'string' && o.n.length <= 4000)) && (o.a != null ? realDay(o.a) : Number.isFinite(o.s) && o.e > o.s && o.e - o.s <= 864e5)));
+    const { calendar, ops } = q.write, ok = o => o && OWN.test(o.uid) && (o.del || (typeof o.t === 'string' && o.t.trim() && o.t.length <= 300 && (o.n == null || (typeof o.n === 'string' && o.n.length <= 4000)) && (o.a != null ? realDay(o.a) && (o.b == null || (realDay(o.b) && o.b >= o.a)) : zeitraum(o)) && zusatz(o)));
     if (!q.user || !q.pass || typeof calendar !== 'string' || !Array.isArray(ops) || !ops.length || ops.length > 50 || !ops.every(ok)) return { status: 400, body: { error: 'input' } };
     try { return { status: 200, body: await write({ user: String(q.user), pass: String(q.pass) }, { calendar, ops }) }; } catch (e) { return { status: e.code === 'login' ? 401 : 502, body: { error: e.code || 'apple' } }; }
   }

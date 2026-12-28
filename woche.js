@@ -31,10 +31,11 @@
     else if (ev && !e.target.closest('.wk')) { e.stopPropagation(); window.eintrag.oeffne(ev.dataset.id); }
   });
 
-  // Was lässt sich verschieben? Eigene Einträge und geplantes Training, keine Kalendertermine
+  // Was lässt sich verschieben? Eigene Einträge, Termine aus eigenen Apple-Kalendern und geplantes Training
   function was(ev) {
     const k = ev.closest('.wd').dataset.k;
     if (ev.dataset.id) { const i = S.items.find(x => x.id === ev.dataset.id); return i && { k, text: i.text, i }; }
+    if (ev.dataset.ak) { const t = window.kalender.onDay(k).find(x => x.ak === ev.dataset.ak); return t && !window.termin.grund(t) && { k, text: t.t, t }; }
     if (!ev.matches('.tr:not(.done)')) return null;
     const n = [...ev.parentElement.querySelectorAll('.tr')].indexOf(ev), t = S.train.filter(x => x.d === k)[n], x = t && iv.itemsOn(k).find(y => !y.done && y.name === t.n && y.id);
     return x && { k, text: x.name, x };
@@ -48,6 +49,12 @@
       const undo = window.eintrag.setze(w.i, { date: k });
       render();
       return toast(`Auf ${am(k)} verschoben: ${w.text.slice(0, 40)}`, undo);
+    }
+    if (w.t) { // Termin aus Apple: Uhrzeit und Länge bleiben
+      const n = Math.round((pk(k) - pk(alt)) / 864e5), um = ms => { const d = new Date(ms); d.setDate(d.getDate() + n); return +d; }, tag = s => { const d = pk(s); d.setDate(d.getDate() + n); return window.planer.key(d); };
+      const bis = w.t.a && pk(w.t.e);
+      if (bis) bis.setDate(bis.getDate() - 1);
+      return window.termin.aendere(w.t, w.t.a ? { a: tag(w.t.s), b: tag(window.planer.key(bis)) } : { s: um(w.t.s), e: um(w.t.e) }, { sagt: `Auf ${am(k)} verschoben: ${w.text.slice(0, 40)}` });
     }
     const los = (von, nach) => iv.move(w.x.id, von, nach, w.x.time).then(() => { loadTrain(); return true; }, () => false);
     toast('Verschiebe in intervals.icu …', null);

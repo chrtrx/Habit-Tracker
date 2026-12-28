@@ -261,11 +261,11 @@ window.eintrag = (() => {
   }
   function treffer() {
     const q = $('suIn').value.trim(), r = finde(q);
-    $('suE').innerHTML = !q ? '<p class="mute">Findet Einträge an allen Tagen und Termine der nächsten Wochen.</p>' : !r.length ? `<p class="mute">Nichts gefunden zu „${esc(q)}“.</p>` : r.map(([n, l]) => `<h3>${n}</h3><ul>${l.slice(0, 20).map(x => `<li><button ${x.id ? `data-i="${esc(x.id)}"` : `data-k="${x.k}"`}${x.done ? ' class="done"' : ''}><b>${esc(x.t)}</b><small>${x.k ? wann(x.k, x.z) : 'Ohne Datum'}${x.id ? '' : ', Kalender'}${x.serie ? ', wiederholt sich' : ''}</small></button></li>`).join('')}</ul>${l.length > 20 ? `<p class="mute">und ${l.length - 20} weitere, such genauer</p>` : ''}`).join('');
+    $('suE').innerHTML = !q ? '<p class="mute">Findet Einträge an allen Tagen und Termine der nächsten Wochen.</p>' : !r.length ? `<p class="mute">Nichts gefunden zu „${esc(q)}“.</p>` : r.map(([n, l]) => `<h3>${n}</h3><ul>${l.slice(0, 20).map(x => `<li><button ${x.id ? `data-i="${esc(x.id)}"` : `data-k="${x.k}" data-term="${esc(x.ak)}"`}${x.done ? ' class="done"' : ''}><b>${esc(x.t)}</b><small>${x.k ? wann(x.k, x.z) : 'Ohne Datum'}${x.id ? '' : ', Kalender'}${x.serie ? ', wiederholt sich' : ''}</small></button></li>`).join('')}</ul>${l.length > 20 ? `<p class="mute">und ${l.length - 20} weitere, such genauer</p>` : ''}`).join('');
   }
   function suchen() {
     termine = [];
-    if (window.kalender.calendars().length) for (let n = -31, t = todayK(); n <= 62; n++) { const k = plus(t, n); for (const e of window.kalender.onDay(k)) if (!e.time.startsWith('bis') && (!e.a || k === e.s || !n)) termine.push({ t: e.t, k, z: e.time }); }
+    if (window.kalender.calendars().length) for (let n = -31, t = todayK(); n <= 62; n++) { const k = plus(t, n); for (const e of window.kalender.onDay(k)) if (!e.time.startsWith('bis') && (!e.a || k === e.s || !n)) termine.push({ t: e.t, k, z: e.time, ak: e.ak }); }
     suche.zeige('<input id="suIn" type="search" autocomplete="off" enterkeyhint="search" placeholder="z. B. Zahnarzt" aria-label="Suchen"><div id="suE" aria-live="polite"></div>');
     treffer();
     $('suIn').focus();
@@ -276,7 +276,7 @@ window.eintrag = (() => {
     const b = e.target.closest('[data-i],[data-k]');
     if (!b) return;
     suche.d.close();
-    b.dataset.i ? oeffne(b.dataset.i) : zumTag(b.dataset.k);
+    b.dataset.i ? oeffne(b.dataset.i) : b.dataset.term ? window.termin.oeffne(b.dataset.k, b.dataset.term) : zumTag(b.dataset.k);
   });
   const LUPE = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>';
   const knopf = document.createElement('button');
@@ -356,5 +356,5 @@ window.eintrag = (() => {
 
   if (fuellen()) render();
   addEventListener('zurueck', () => { if (fuellen()) render(); });
-  return { istTodo, art, DAUER, lang, notiz, kalender, setze, form, speichern, serieWeg, oeffne, suchen, anlegen, regel, wahlVon, sagt, wahl, doppelt, gleichzeitig, marke, merke, fuellen, serie: i => lade()[i.serie] || null, lupe: LUPE };
+  return { fenster, weg: wegMit, istTodo, art, DAUER, lang, notiz, kalender, setze, form, speichern, serieWeg, oeffne, suchen, anlegen, regel, wahlVon, sagt, wahl, doppelt, gleichzeitig, marke, merke, fuellen, serie: i => lade()[i.serie] || null, lupe: LUPE };
 })();
