@@ -410,7 +410,7 @@ async function initDict(){if(!window.claude?.use)return;dict=await window.claude
 /* ---------- boot ---------- */
 async function load(){
   const [it,dy,hb,gl,cf]=await Promise.all([dlist(P.items()),dlist(P.days()),dlist(P.habits()),dlist(P.goals()),dget(P.cfg())]);
-  S.items=it;S.days={};dy.forEach(d=>{d.hab=d.hab||{};S.days[d.id]=Object.assign({water:0,sleep:0,move:0,mood:0,energy:0},d)});S.habits=hb;S.goals=gl;S.wheel=(cf&&cf.wheel)||{};
+  S.items=it;S.da=true;S.days={};dy.forEach(d=>{d.hab=d.hab||{};S.days[d.id]=Object.assign({water:0,sleep:0,move:0,mood:0,energy:0},d)});S.habits=hb;S.goals=gl;S.wheel=(cf&&cf.wheel)||{};
 }
 async function start(hot){
   if(hot&&hot.draft)$('qIn').value=hot.draft;
@@ -446,6 +446,7 @@ hot?.ready?hot.ready(start):start(hot?.data??{});
 <script src="ansichten.js"></script>
 <script src="einheit.js"></script>
 <script src="mindmap.js"></script>
+<script src="karte.js"></script>
 <script src="erinnern.js"></script>
 <script src="geheim.js"></script>
 <script src="widget.js"></script>
