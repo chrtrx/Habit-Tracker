@@ -131,3 +131,5 @@ header .ib,header .pill{background:#17151a;box-shadow:inset 0 0 0 1px #ffffff1a}
 .mg i.todo{border-radius:4px;background:#232127!important;box-shadow:none}
 #week .ev.done{opacity:.6}#week .ev.done .wk::before{background:none}#week .ev.done .wk::after{border-color:var(--ink)}
 .it.item:not([style])>i{background:#8f6cf0}
+/* Heute im Kalender: roter Ring, passend zur Uhrzeit-Linie */
+:is(.mg .now,.rtag.now) b{box-shadow:inset 0 0 0 1.5px #ff453a,inset 0 0 10px #ff453a80}.rtag.now{color:#ff6961}.jm .t{box-shadow:0 0 0 1.2px #ff453a,0 0 8px #ff453a99;color:#ff6961}.jm .now b{color:#ff6961}
