@@ -90,6 +90,7 @@
     try {
       const w = await load(from, conf(), to);
       if (at !== askedV) return;
+      window.eintragen?.abgleich(w.events, at);
       next = { ...keep(w, next), from, to, at };
       write(VORAUS, next);
       paint();
@@ -103,6 +104,7 @@
       const m = await load(from, conf(), to);
       // Eine langsame ältere Antwort darf eine neuere nicht überschreiben
       if ((months.find(x => x.from === from)?.at || 0) > at) return;
+      window.eintragen?.abgleich(m.events, at);
       months = [{ ...keep(m, months.find(x => x.from === from)), from, to, at }, ...months.filter(x => x.from !== from)].slice(0, 4);
       write(MONTHS, months);
       paint();
@@ -155,6 +157,7 @@
     try {
       const w = await load(k);
       if ((weeks[k]?.at || 0) > at) return;
+      window.eintragen?.abgleich(w.events, at);
       weeks[k] = { ...keep(w, weeks[k]), at };
       const c = read(CACHE);
       c[k] = weeks[k];
@@ -283,4 +286,45 @@
     reload();
     again = setTimeout(reload, 20e3);
   });
+  // Bleibt die App offen, regelmäßig nachsehen, ob jemand im geteilten Kalender etwas geändert hat
+  setInterval(() => { if (document.visibilityState === 'visible' && navigator.onLine) reload(); }, 90e3);
+  addEventListener('online', reload);
+
+  /* ---- Ganz oben nach unten ziehen holt alles neu ---- */
+  const zieh = document.createElement('div');
+  zieh.id = 'zieh';
+  zieh.hidden = true;
+  zieh.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.5-5.8M20 4v4.5h-4.5"/></svg>';
+  document.body.append(zieh);
+  const WEIT = 90;
+  let z0 = null, laeuft = false;
+  const zeig = d => { zieh.hidden = d <= 0; zieh.style.setProperty('--z', Math.min(1, d / WEIT)); zieh.classList.toggle('reif', d >= WEIT); };
+  const innen = n => { for (; n && n !== document.body; n = n.parentElement) if (n.scrollTop > 0) return true; return false; };
+  document.addEventListener('touchstart', e => {
+    z0 = null;
+    if (laeuft || e.touches.length > 1 || scrollY > 0 || document.querySelector('dialog[open]') || e.target.closest('#mmAll,canvas,input,textarea,select,.zb.sel') || innen(e.target)) return;
+    z0 = { x: e.touches[0].clientX, y: e.touches[0].clientY, d: 0 };
+  }, { passive: true });
+  document.addEventListener('touchmove', e => {
+    if (!z0) return;
+    const t = e.touches[0], d = t.clientY - z0.y;
+    if (e.touches.length > 1 || scrollY > 0 || d < -8 || Math.abs(t.clientX - z0.x) > Math.max(30, d) || document.querySelector('.wz,.zb.neu,.zb.drag')) { z0 = null; return zeig(0); }
+    z0.d = d;
+    zeig(d - 24);
+  }, { passive: true });
+  const los = async e => {
+    const reif = e.type === 'touchend' && z0 && z0.d - 24 >= WEIT;
+    z0 = null;
+    if (!reif) { if (!laeuft) zeig(0); return; }
+    laeuft = true;
+    zieh.classList.add('dreht');
+    dispatchEvent(new Event('auffrischen'));
+    const ok = await reload();
+    laeuft = false;
+    zieh.classList.remove('dreht');
+    zeig(0);
+    window.planer.toast(ok ? 'Alles auf dem neuesten Stand' : 'Aktualisieren hat nicht geklappt, du siehst den letzten Stand', null);
+  };
+  document.addEventListener('touchend', los, { passive: true });
+  document.addEventListener('touchcancel', los, { passive: true });
 })();
