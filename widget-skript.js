@@ -353,7 +353,7 @@ async function brief(family) {
   w.setPadding(14, 16, 14, 16);
   const s = w.addStack();
   s.centerAlignContent();
-  label(s, h < 11 ? 'Guten Morgen' : h < 18 ? 'Dein Tag' : 'Guten Abend', small ? 12 : 14, true, WARM);
+  label(s, h < 5 ? 'Gute Nacht' : h < 11 ? 'Guten Morgen' : h < 18 ? 'Dein Tag' : 'Guten Abend', small ? 12 : 14, true, WARM);
   s.addSpacer();
   if (!small) label(s, `${WD[DAY.getDay()].slice(0, 2)} ${DAY.getDate()}. ${MON[DAY.getMonth()]}`, 13, false, new Color(hell ? '#211a2b' : '#f6f3f9', .7));
   w.addSpacer(small ? 6 : 8);

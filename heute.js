@@ -130,15 +130,21 @@
   }
   // Der Satz oben links: der ganze Tag in Kürze, das Nächste steht in der Karte darunter
   function gruss() {
-    const k = S.view, d = pk(k), diff = Math.round((d - pk(todayK())) / 864e5), h = new Date().getHours(), ms = Date.now(), list = plan(k), { fest, trip } = theme(list, k), rest = list.filter(x => x !== fest && x !== trip);
-    const a = diff ? { 1: 'Morgen', '-1': 'Gestern' }[diff] || WD[d.getDay()] : h < 11 ? 'Guten Morgen' : h < 18 ? 'Guten Tag' : 'Guten Abend';
-    const l = diff < 0 ? rest.filter(x => x.done || x.kind === 'cal') : rest.filter(x => x.kind === 'cal' ? diff > 0 || typeof x.e !== 'number' || x.e > ms : !x.done);
+    const k = S.view, d = pk(k), diff = Math.round((d - pk(todayK())) / 864e5), h = new Date().getHours(), nacht = !diff && h < 5, ms = Date.now(), list = plan(k), { fest, trip } = theme(list, k), rest = list.filter(x => x !== fest && x !== trip);
+    const a = diff ? { 1: 'Morgen', '-1': 'Gestern' }[diff] || WD[d.getDay()] : nacht ? 'Gute Nacht' : h < 11 ? 'Guten Morgen' : h < 18 ? 'Guten Tag' : 'Guten Abend';
+    // Was noch zählt: heute nur, was nicht vorbei ist
+    const zaehlt = (rest, diff) => diff < 0 ? rest.filter(x => x.done || x.kind === 'cal') : rest.filter(x => x.kind === 'cal' ? diff > 0 || typeof x.e !== 'number' || x.e > ms : !x.done), l = zaehlt(rest, diff);
     // Beim Namen nennen: Training als Sportart, der genaue Titel steht in der Karte. Aufgaben zuletzt, sie fallen bei vollen Tagen zuerst weg
     const sport = t => ({ Rad: 'Radtraining', Rolle: 'Rollentraining', Gravel: 'Gravel fahren', MTB: 'Mountainbiken', Laufen: 'Lauftraining', Trailrun: 'Trailrunning', Kraft: 'Krafttraining', Freiwasser: 'Schwimmen', Gehen: 'Spaziergang' })[t] || (['Schwimmen', 'Wandern', 'Yoga', 'Rudern', 'Langlauf'].includes(t) ? t : 'Sport');
     const kurz = t => { t = t.trim().replace(/[.!,;:]+$/, ''); if (t.length <= 28) return t; const c = t.slice(0, 27), i = c.lastIndexOf(' '); return (i > 12 ? c.slice(0, i) : c).replace(/[\s,;:–-]+$/, '') + ' …'; };
-    const alle = [...new Set([...l.filter(x => x.kind !== 'item'), ...l.filter(x => x.kind === 'item')].map(x => x.kind === 'train' ? sport(x.art || '') : kurz(x.text)))];
-    const w = alle.length > 3 ? [...alle.slice(0, 2), `${alle.length - 2} weitere`] : alle, satz = t => t.endsWith('…') ? t : t + '.';
-    if (w.length) return [a, satz(diff < 0 ? `Das war ${join(w)}` : diff ? `Geplant: ${join(w)}` : `Heute ${l.length < rest.length ? 'noch ' : ''}${join(w)}`)];
+    const nenne = l => { const alle = [...new Set([...l.filter(x => x.kind !== 'item'), ...l.filter(x => x.kind === 'item')].map(x => x.kind === 'train' ? sport(x.art || '') : kurz(x.text)))];
+    return alle.length > 3 ? [...alle.slice(0, 2), `${alle.length - 2} weitere`] : alle; };
+    const w = nenne(l), satz = t => t.endsWith('…') ? t : t + '.';
+    if (w.length) return [a, satz(diff < 0 ? `Das war ${join(w)}` : diff ? `Geplant: ${join(w)}` : nacht && l.length === rest.length ? `Der neue Tag bringt ${join(w)}` : `Heute ${l.length < rest.length ? 'noch ' : ''}${join(w)}`)];
+    // Abends ist heute durch: dann zählt, was morgen kommt
+    const mk = key(addD(d, 1)), ml = !diff && h >= 18 ? plan(mk) : [], mt = theme(ml, mk), m = nenne(zaehlt(ml.filter(x => x !== mt.fest && x !== mt.trip), 1));
+    if (m.length) return [a, `${rest.length ? 'Alles geschafft. ' : ''}${satz(`Morgen: ${join(m)}`)}`];
+    if (nacht && !rest.length) return [a, 'Der neue Tag ist noch frei.'];
     return [a, diff < 0 ? 'Hier ist nichts eingetragen.' : diff ? 'Noch ist alles frei.' : rest.length ? 'Für heute ist alles geschafft.' : `Der ${h < 18 ? 'Tag' : 'Abend'} gehört dir.`];
   }
   // Zahlen in Punktschrift, der Doppelpunkt wird gezeichnet
