@@ -55,10 +55,19 @@
       const p = out.get(id);
       for (const x of list) { const n = out.get(x); if (l === 'z' && id === ROOT && Number.isFinite(n.x) && Number.isFinite(n.y) && n.f > 0) (p.z ||= []).push(n); else p.c.push(n); }
     }
-    return out.get(ROOT);
+    // Zettel, Formen, Pfeile und Fotos: jedes als Ganzes. Kennt die andere Seite b gar nicht (ältere Version), gilt der eigene Stand
+    const [bb, bm, bt] = [base, mine, theirs].map(t => t?.b), rt = out.get(ROOT);
+    if (bm && bt) {
+      const L = l => new Map((l || []).map(b => [b.i, b])), [xb, xm, xt] = [bb, bm, bt].map(L), g = (a, b) => ding(a) === ding(b), hier = bb && bm.map(b => b.i).filter(i => xb.has(i)).join() !== bb.map(b => b.i).filter(i => xm.has(i)).join();
+      const wahl = i => { const b = xb.get(i), m = xm.get(i), t = xt.get(i); if (m && t) return b && g(m, b) ? t : m; const x = m || t; return b && g(x, b) ? null : x; };
+      const erst = hier ? bm : bt, dann = hier ? bt : bm, reihe = [...new Set([...erst, ...dann].map(b => b.i))];
+      rt.b = reihe.map(wahl).filter(Boolean);
+    } else if (bm || bt) rt.b = bm || bt;
+    return rt;
   }
+  const ding = b => JSON.stringify(Object.fromEntries(Object.entries(b).sort(([a], [c]) => a < c ? -1 : 1)));
   // Einheitliche Schreibweise, damit gleiche Stände als gleich erkannt werden
-  const plain = (n, top = true) => { const o = {}; for (const k of [...(top ? [] : ['i']), ...FIELDS, 'x', 'y', 'f', 's']) if (n[k] !== undefined) o[k] = n[k]; o.c = n.c.map(x => plain(x, false)); if (n.z?.length) o.z = n.z.map(x => plain(x, false)); return o; };
+  const plain = (n, top = true) => { const o = {}; for (const k of [...(top ? [] : ['i']), ...FIELDS, 'x', 'y', 'f', 's']) if (n[k] !== undefined) o[k] = n[k]; o.c = n.c.map(x => plain(x, false)); if (n.z?.length) o.z = n.z.map(x => plain(x, false)); if (top && n.b) o.b = n.b.map(b => JSON.parse(ding(b))); return o; };
   const sig = n => n ? JSON.stringify(plain(n)) : '';
 
   /* ---- Code und Verschlüsselung ---- */
