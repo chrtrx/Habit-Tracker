@@ -28,7 +28,7 @@
   // So soll ein Eintrag in Apple stehen, null heißt gar nicht
   function soll(it, std) {
     const c = it.kal || std; // eigener Kalender des Eintrags, '-' heißt nicht übertragen
-    if (!it.date || !c || c === '-') return null;
+    if (!it.date || !c || c === '-' || istTodo(it) && window.aufgaben?.ohne(it)) return null; // To-dos stehen dann in Erinnerungen
     // Apple kennt hier nur Termine: To-dos tragen dort einen Kreis vor dem Titel, erledigt einen Haken
     const uid = kennung(it), todo = istTodo(it), text = (todo ? it.done ? '✓ ' : '○ ' : '') + it.text;
     if (it.time) return { ...block(uid, text, it.date, it.time, todo ? 30 : it.dur || 30, c, it.notiz), ...extra(it) };
@@ -187,6 +187,7 @@
 
   window.eintragen = {
     status: () => status,
+    kennung,
     abgleich,
     // Kalender zur Auswahl am einzelnen Eintrag: null, solange Apple nicht verbunden ist
     ziele() {
