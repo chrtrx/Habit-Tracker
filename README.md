@@ -14,7 +14,7 @@ Tages-, Wochen- und Jahresplaner als Homescreen-App (PWA), gehostet über GitHub
 - `heute.js`: Kacheln der Seite „Heute“ mit Einrasten beim Scrollen, Bearbeitungsmodus, liegen gebliebene Aufgaben, Abhaken nach Ablauf, Erholung, Training und Strecke unter „Körper“
 - `woche.js`: Einträge und geplantes Training in der Woche auf einen anderen Tag ziehen (Training wird in intervals.icu verschoben)
 - `einheit.js`: ein Trainingstag im Detail nach Tippen auf einen Balken oder eine Einheit, Werte aus intervals.icu
-- `zeitstrahl.js`: Tag planen im Tagesplan, mit Bausteinen und Uhrzeit-Linie
+- `zeitstrahl.js`: Tag planen im Tagesplan, mit Uhrzeit-Linie; die Bausteine stehen im Blatt „Neu“ (`neu.js`)
 - `koerper.js`: Verlauf von Schlaf, Schlafphasen, HRV und Ruhepuls
 - `mindmap.js`: Gedankenraum als Schmierblatt (Canvas): leuchtende Blasen, die ineinanderfließen (immer dunkel, Emojis werden ausgeblendet), Punkte an Linien, freie Blasen, Stift, Suche. Je weiter man hineinzoomt, desto mehr steht da. Inhalte liegen auf dem Gerät und, wenn eingeschaltet, verschlüsselt im Abgleich
 - `intervals.js`: Training und Form aus intervals.icu, geplante Einheiten lassen sich von Hand abhaken oder ausblenden (nur im Planer), der Schlüssel bleibt auf dem Gerät

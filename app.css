@@ -186,8 +186,6 @@ body:not([data-tab=heute]) #heute,.editing #heute,.editing main{display:none}
 
 /* Zeitstrahl */
 .seg{display:grid;grid-template-columns:1fr 1fr;background:var(--card2);border-radius:14px;padding:3px;margin:12px 0 4px}.seg button{min-height:42px;border-radius:11px;font-weight:500}.seg [aria-pressed=true]{background:var(--ink);color:var(--on);font-weight:600;box-shadow:0 1px 4px #33244f26}
-.zt{display:flex;gap:8px;overflow-x:auto;margin:10px -18px 0;padding:0 18px 4px;scrollbar-width:none}.zt::-webkit-scrollbar{display:none}
-.zt button{flex:none;min-height:44px;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 14px;border-radius:14px;background:var(--lila);color:var(--lila-ink);font-weight:500;font-size:15px}.zt small{opacity:.75;font-weight:400}.zt .train{background:color-mix(in srgb,var(--train) 24%,var(--card));color:var(--ink)}
 .zd{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.zd span{font-size:14px;font-weight:500;padding:5px 10px;border-radius:9px;background:color-mix(in srgb,var(--c) 22%,var(--card))}
 .zs{height:min(480px,58vh);overflow-y:auto;padding:10px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);outline:0}
 .zs{position:relative}
@@ -274,7 +272,7 @@ body:not([data-tab=heute]) #heute,.editing #heute,.editing main{display:none}
 .drei{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--card2);border-radius:14px;padding:3px}.drei button{padding:0;font-size:15px;min-height:44px;border-radius:11px;font-weight:500}.drei [aria-pressed=true]{background:var(--ink);color:var(--on);font-weight:600}
 
 /* Noch ohne Uhrzeit: gestrichelt, Bausteine: gefüllt */
-.zt .offen{background:none;border:1.5px dashed var(--plum2);color:var(--ink)}.zt .offen.train{background:none;border-color:var(--train)}.zt .zed{background:none;color:var(--acc2);padding:0 8px}
+
 .pg .back{display:block;margin:-4px auto -10px;padding:4px 12px 10px;min-height:0;font-size:14px;line-height:20px;font-weight:500;color:var(--acc2);text-align:center;text-decoration:none;border:0;white-space:nowrap}
 main .card.show.tile:empty:not(.off){display:none!important}.card .h{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 
@@ -358,7 +356,7 @@ header #todayBtn{padding-inline:12px;flex:none}
 .zk{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:2px;margin:8px -8px 0}.zk button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:52px;padding:4px 0;border-radius:14px;background:none;font-size:12px;font-weight:500;white-space:nowrap}.zk svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}.zk .weg{color:#c0301c}
 @media(max-width:350px){.zr{gap:6px}.zr>div{padding:2px}.zr button{width:35px;height:44px;background:none}.zr b{font-size:15px}.zk button{font-size:11px}}
 /* Kleine Bildschirme: die Bausteine machen den Uhrzeiten Platz, solange ein Eintrag gewählt ist */
-@media(max-height:640px){.t-plan:has(.zr) .zt{display:none}}
+
 
 /* Einstellungen: Verbindungen einzeln aufklappen */
 #cErh .lk{display:none}
@@ -439,16 +437,16 @@ main #cConnect.unter{margin-top:0;padding:0 16px 20px}.conn.auf{border:0;padding
 .ztd li{display:flex;align-items:center;min-height:42px}.ztd .tt{flex:1;min-width:0;min-height:42px;padding:0;background:none;font-size:16px;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ztd .done .tt,.zb.todo.done b{color:var(--mute);text-decoration:line-through}.ztd svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;vertical-align:-4px}.ztd .tt svg{width:14px;height:14px;margin-left:6px;vertical-align:-2px;color:var(--mute)}.ztd .tp{flex:none;width:44px;min-height:42px;padding:0;background:none;color:var(--mute)}
 button.tr{flex:none;position:relative;width:44px;height:42px;padding:0;background:none}button.tr::before{content:"";position:absolute;left:50%;top:50%;width:18px;height:18px;border:2px solid var(--acc);border-radius:50%;transform:translate(-50%,-50%)}button.tr[aria-pressed=true]::before{border-color:var(--mute)}button.tr[aria-pressed=true]::after{content:"";position:absolute;left:50%;top:50%;width:5px;height:9px;border:solid var(--mute);border-width:0 2px 2px 0;transform:translate(-50%,-62%) rotate(42deg)}
 .zb.todo{display:flex;align-items:center;gap:0;padding:0 8px 0 0;background:var(--card);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--acc) 55%,transparent)}.zb.todo::before{display:none}.zb.todo button.tr{height:100%;width:36px}.zb.todo button.tr::before{width:13px;height:13px}.zb.todo b{flex:1;min-width:0}.zb.todo.sel{box-shadow:0 0 0 2px var(--ink)}
-.zt .plusdo{display:inline-flex;align-items:center;gap:8px;background:none;box-shadow:inset 0 0 0 1.5px var(--line);color:var(--ink)}.plusdo i{width:13px;height:13px;border:2px solid var(--acc);border-radius:50%}
+
 .zd button{font-size:14px;font-weight:500;padding:5px 10px;border-radius:9px;color:var(--ink);background:color-mix(in srgb,var(--c) 22%,var(--card))}.zd .done{text-decoration:line-through;color:var(--mute)}.t-plan .zd button{flex:none}
-.zg{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.zhint{margin:10px 0 0;text-align:center;font-size:14px}
+.zg{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .zb.neu{left:0;width:100%;z-index:7;background:color-mix(in srgb,var(--plum2) 45%,var(--card));box-shadow:0 0 0 2px var(--ink),0 12px 26px #0006;cursor:grabbing;overflow:visible}.zb.neu time{position:absolute;left:-54px;top:-10px;padding:2px 6px;border-radius:8px;background:var(--ink);color:var(--on);font-size:12px;font-weight:600;line-height:17px}
 .tk{padding:16px 0 4px;font-size:14px;font-weight:500;color:var(--mute);list-style:none}
 .it.todo{grid-template-columns:34px minmax(0,1fr) auto}.it.todo>i{display:none}.it.todo>.ck{order:-1;justify-self:start}.it.todo>time{order:1;color:var(--mute)}.it.todo>.more{order:2}
 .mg i.todo{background:none!important;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc) 60%,transparent)}#week .ev.todo{background:none;box-shadow:inset 0 0 0 1.5px var(--line)}
 .drei.art{grid-template-columns:1fr 1fr;margin-top:8px;border-radius:18px}.drei.art button{border-radius:15px}.ae>.drei.art~.gr{margin-top:18px}.istodo .dau{display:none!important}
 .it.todo .ck::before,.e.todo .ck::before{width:22px;height:22px;box-sizing:border-box;border-radius:50%;border-color:var(--acc)}#week .ev.todo .wk::before{border-color:var(--acc)}
-@media(max-height:640px){.zhint{display:none}}
+
 #zieh{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 8px);z-index:60;width:42px;height:42px;margin-left:-21px;display:grid;place-items:center;border-radius:50%;background:var(--card2);box-shadow:0 6px 20px #0005;opacity:var(--z);transform:translateY(calc((var(--z) - 1)*40px)) rotate(calc(var(--z)*270deg));pointer-events:none}#zieh[hidden]{display:none}#zieh svg{width:20px;height:20px;fill:none;stroke:var(--mute);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}#zieh.reif svg{stroke:var(--acc)}#zieh.dreht{animation:dreht .9s linear infinite}@keyframes dreht{from{transform:rotate(270deg)}to{transform:rotate(630deg)}}
 .zz{display:flex;align-items:center;gap:8px;min-height:52px;padding:0 14px 0 16px;font-size:16px}.zz>span{flex:1}.zz.falsch{color:#c0301c}.zz.falsch input{text-decoration:line-through}:is(#eintrag,#neu,#termin) .zz input[hidden]{display:none}:is(#eintrag,#neu,#termin) .gr>input:not([type=checkbox]):not([name=t]){display:block;width:100%;min-height:52px;padding:0 16px;border-radius:0;background:none;text-align:left}
 .gr.tun a{display:block;padding:15px 16px;font-size:16px;font-weight:500;text-align:center;color:var(--ink);text-decoration:none}.gd{margin:14px 4px 0;font-size:14px}.les p,.les>div{margin:0;padding:13px 16px;overflow-wrap:anywhere}.les p b{display:block;font-size:20px}.les p span{color:var(--mute)}.les small{display:block;color:var(--mute);font-size:13px}.les .kn{display:flex;align-items:center;gap:8px;color:inherit}
@@ -505,3 +503,9 @@ button.tr{flex:none;position:relative;width:44px;height:42px;padding:0;backgroun
 .zug{margin:0 0 14px}.zug>div{display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}.zug dt{grid-column:1;font-size:13px;color:var(--mute)}.zug dd{grid-column:1;margin:0;font-size:15px;overflow-wrap:anywhere;-webkit-user-select:all;user-select:all}.zug .pill{grid-column:2;grid-row:1/3;margin:0;min-height:44px}
 #ag .add+.mute{margin-top:16px}
 #gv form{margin-top:4px}#gv form input{min-width:0}#gv .acts{display:flex;gap:8px;flex-wrap:wrap}#gv .acts+p,#gv .add+p,#gv .pill+p{margin-top:16px}#gv .mitn{display:flex;align-items:center;gap:12px;min-height:44px;margin:4px 0 10px;cursor:pointer}#gv .mitn input{width:20px;height:20px;flex:none;accent-color:var(--acc)}#gv>.pill,#gv>.add{margin-top:8px}#gv>p b{font-weight:600}
+/* Kurzwahl im Blatt „Neu“ */
+.vk{display:flex;align-items:center;justify-content:space-between;margin:14px 0 0;min-height:32px;padding:0 4px 0 16px;font-size:14px;color:var(--mute)}.vk button{min-height:44px;margin:-6px 0;padding:0 12px;background:none;font-size:14px;color:var(--acc2)}
+.vl{display:flex;gap:8px;overflow-x:auto;margin:2px -16px 14px;padding:0 16px;scrollbar-width:none}.vl::-webkit-scrollbar{display:none}.vl button{flex:none;max-width:240px;min-height:44px;padding:0 16px;border-radius:999px;background:none;box-shadow:inset 0 0 0 1px var(--rim);color:var(--ink);font-size:15px;font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.vl small{font-size:14px;color:var(--mute)}
+/* Umschalter im Kalender: nur ein feiner Rand */
+:is(.t-plan,#cWeek) .seg{background:none;padding:0;gap:6px;width:max-content;margin:8px auto 8px!important}:is(.t-plan,#cWeek) .seg button{min-height:44px;padding:0 20px;border:0;background:none;box-shadow:none;font-size:15px;font-weight:400;color:var(--mute);position:relative}:is(.t-plan,#cWeek) .seg [aria-pressed=true]{background:none;color:var(--ink);font-weight:400;box-shadow:none}:is(.t-plan,#cWeek) .seg [aria-pressed=true]::before{content:"";position:absolute;inset:5px 0;border-radius:999px;box-shadow:inset 0 0 0 1px currentColor}
+.zd svg{width:15px;height:15px;margin-left:6px;vertical-align:-3px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round}

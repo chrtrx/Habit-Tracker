@@ -52,6 +52,7 @@ window.neu = (() => {
         kp.hidden = !f || n.kal === '-'; kp.style.setProperty('--c', f || '');
         wdh.closest('.gr').hidden = !n.date;
         box.classList.toggle('istodo', n.todo);
+        $('#neuV').hidden = !!input.value.trim(); // Vorschläge braucht nur, wer noch nichts getippt hat
         gz.checked = !n.time;
         zeit.hidden = !n.date || !n.todo && !n.time;
         ez.hidden = !n.time;
@@ -118,7 +119,8 @@ window.neu = (() => {
     // iPad und Rechner öffnen die Auswahl nur auf Zuruf
     for (const i of [tag, zeit, ed, ez]) i?.addEventListener('click', () => { try { i.showPicker?.(); } catch { /* geht dann von selbst */ } });
     return {
-      auf, leer, malen,
+      auf, leer, malen, jetzt,
+      vorlage(t, l, z) { input.value = t; w.l = l; w.z = z; w.todo = false; if (w.d === null) delete w.d; malen(); },
       // Legt den Eintrag an und sagt, wo er gelandet ist
       rein() {
         if (!input.value.trim() || w.falsch && !w.todo) return null;
@@ -135,15 +137,37 @@ window.neu = (() => {
   const box = document.createElement('dialog');
   box.id = 'neu';
   box.setAttribute('aria-labelledby', 'neuT');
-  box.innerHTML = `<div class="bk"><button type="button" data-zu>Abbrechen</button><h2 id="neuT">Neu</h2><button class="fertig" form="neuF">Hinzufügen</button></div><form id="neuF" class="ae">${E.art(false)}<div class="gr"><input id="neuIn" name="t" maxlength="300" autocomplete="off" enterkeyhint="done" placeholder="Titel, z. B. Friseur morgen 16 Uhr" aria-label="Was steht an?"><input name="ort" class="nurT" maxlength="200" autocomplete="off" enterkeyhint="done" placeholder="Ort" aria-label="Ort"></div>${zeilen()}</form>`;
+  box.innerHTML = `<div class="bk"><button type="button" data-zu>Abbrechen</button><h2 id="neuT">Neu</h2><button class="fertig" form="neuF">Hinzufügen</button></div><form id="neuF" class="ae">${E.art(false)}<div class="gr"><input id="neuIn" name="t" maxlength="300" autocomplete="off" enterkeyhint="done" placeholder="Titel, z. B. Friseur morgen 16 Uhr" aria-label="Was steht an?"><input name="ort" class="nurT" maxlength="200" autocomplete="off" enterkeyhint="done" placeholder="Ort" aria-label="Ort"></div><div id="neuV"></div>${zeilen()}</form>`;
   document.body.append(box);
   let vor = null;
   const start = () => vor || (window.app.tab() === 'heute' && S.view > todayK() ? S.view : todayK()), e1 = wire(box, start);
+  // Bausteine füllen das Blatt aus, Punkte der Liste bekommen gleich Tag und Uhrzeit. Ohne gewählte Uhrzeit zählt die nächste freie Stelle
+  const V = box.querySelector('#neuV'), esc = t => String(t).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
+  const liste = () => S.items.filter(i => !i.date && !i.done).sort((a, b) => (b.created || 0) - (a.created || 0));
+  function kurzwahl(edit) {
+    const Z = window.strahl, b = Z.blocks(), l = edit ? [] : liste();
+    V.innerHTML = `<div class="nurT"><p class="vk"><span>Bausteine</span>${b.length ? `<button type="button" data-ved aria-pressed="${edit}">${edit ? 'Fertig' : 'Bearbeiten'}</button>` : ''}</p><div class="vl">${b.map(([t, d], i) => `<button type="button" data-v${edit ? 'weg' : ''}="${i}"${edit ? ` aria-label="Baustein ${esc(t)} entfernen"` : ''}>${esc(t)} <small>${edit ? '×' : Z.len(d)}</small></button>`).join('') || '<small>Einen Eintrag im Tagesplan antippen und „Merken“ wählen</small>'}</div></div>`
+      + (l.length ? `<p class="vk"><span>Von deiner Liste einplanen</span></p><div class="vl">${l.map(i => `<button type="button" data-vi="${esc(i.id)}">${esc(i.text)}</button>`).join('')}</div>` : '');
+  }
+  V.addEventListener('click', e => {
+    const b = e.target.closest('button'), d = b?.dataset, Z = window.strahl;
+    if (!b) return;
+    const n = e1.jetzt(), k = n.date || start(), um = m => n.time || Z.hm(Z.free(k, m));
+    if (d.ved != null) kurzwahl(b.getAttribute('aria-pressed') !== 'true');
+    else if (d.v != null) { const [t, m] = Z.blocks()[+d.v]; e1.vorlage(t, m, um(m)); }
+    else if (d.vweg != null) { const l = Z.blocks(), [x] = l.splice(+d.vweg, 1); Z.merken(l); kurzwahl(l.length > 0); toast(`Baustein entfernt: ${x[0]}`, () => { l.splice(+d.vweg, 0, x); Z.merken(l); kurzwahl(false); }); }
+    else if (d.vi != null) {
+      const i = S.items.find(x => x.id === d.vi), time = um(i.dur || 30), undo = E.setze(i, { date: k, time, todo: E.istTodo(i) });
+      box.close(); render();
+      toast(`${tagName(k).replace(/^./, x => x.toUpperCase())} um ${time}: ${i.text.slice(0, 40)}`, undo);
+    }
+  });
   // v: Vorschlag aus dem Zeitstrahl, { vz: Uhrzeit, vl: Dauer, todo }. Getipptes geht vor
   function open(k, v) {
     vor = k || null;
     e1.leer({ ...v });
     e1.auf(true);
+    kurzwahl(false);
     box.showModal();
     box.scrollTop = 0;
     box.querySelector('#neuIn').focus();
