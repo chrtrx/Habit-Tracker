@@ -19,10 +19,10 @@
     return true;
   };
   // Zettel, Formen, Pfeile und Fotos. Bekommt alles Gemeinsame von hier, die Pfeilfunktionen lesen immer den aktuellen Stand
-  const area = Object.assign(document.createElement('div'), { className: 'mf', innerHTML: '<canvas aria-label="Blatt mit deinen Themen. Als Liste bekommst du sie über „Als Text kopieren“."></canvas>' }), cv = area.firstChild, g = cv.getContext('2d');
+  const area = Object.assign(document.createElement('div'), { className: 'mf', innerHTML: '<div class="mz"><button data-a="undo" aria-label="Zurück"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5 4 9l4 4M4 9h10a5 5 0 0 1 0 10h-3"/></svg></button><button data-a="redo" aria-label="Wiederherstellen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m16 5 4 4-4 4M20 9H10a5 5 0 0 0 0 10h3"/></svg></button></div><canvas aria-label="Blatt mit deinen Themen. Als Liste bekommst du sie über „Als Text kopieren“."></canvas>' }), cv = area.lastChild, zv = area.firstChild, g = cv.getContext('2d');
   const I = p => `<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
   const brett = window.brett({
-    g, area, toast, tag, I, root: () => root, cam: () => cam, size: () => [W, H], sheet: () => sheet, where: () => where, offen: () => !all.hidden, tw: t => tw(t), wrap: (t, m) => wrap(t, m), words: (...a) => words(...a), circ: o => circ(o), box: o => box(o),
+    g, area, toast, tag, I, root: () => root, cam: () => cam, size: () => [W, H], sheet: () => sheet, where: () => where, offen: () => !all.hidden, tw: t => tw(t), wrap: (t, m) => wrap(t, m), words: (...a) => words(...a), circ: o => circ(o), box: o => box(o), klar: o => cam.k * o.card.cd.s > .7, zurBlase: (b, t) => zurBlase(b, t), hin: b => fly(keep(() => frame([b], 30, brett.box))),
     redraw: () => redraw(), note: f => note(f), snap: () => snap(), done: () => done(), bars: () => bars(), build: () => build(), hit: p => hit(p), world: p => world(p), local: e => local(e), listOf: n => listOf(n), ohne: () => { sel = null; pal = false; }, schreib: (b, frisch) => schreib(b, frisch),
   });
   let root = (() => { try { const r = JSON.parse(localStorage.getItem(KEY)); return valid(r) ? r : null; } catch { return null; } })();
@@ -97,7 +97,7 @@
 
   /* ---- Große Fläche. Je näher man herangeht, desto mehr steht da ---- */
   const ACT = {
-    neu: ['Blase', '<circle cx="12" cy="12" r="8.500"/><path d="M12 8.500v7M8.500 12h7"/>'], ding: ['Einfügen', '<path d="M12 5v14M5 12h14"/>'], wahl: ['Auswahl', '<path stroke-dasharray="3 3.500" d="M12 4c5 0 8 2.500 8 6s-3 6-8 6-8-2.500-8-6 3-6 8-6z"/><path d="M8 16c-1 2 0 4 2 4"/>'], pfeil: ['Pfeil', '<path d="M5 19 19 5M10 5h9v9"/>'], pen: ['Zeichnen', '<path d="M4 20c4 0 3-4 6-4s2 3 5 3 5-2 5-2M8 12l8-8 3 3-8 8-4 1z"/>'], undo: ['Zurück', '<path d="M8 5 4 9l4 4M4 9h10a5 5 0 0 1 0 10h-3"/>'], tidy: ['Ordnen', '<path d="M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z"/>'],
+    neu: ['Blase', '<circle cx="12" cy="12" r="8.500"/><path d="M12 8.500v7M8.500 12h7"/>'], ding: ['Einfügen', '<path d="M12 5v14M5 12h14"/>'], wahl: ['Auswahl', '<path stroke-dasharray="3 3.500" d="M12 4c5 0 8 2.500 8 6s-3 6-8 6-8-2.500-8-6 3-6 8-6z"/><path d="M8 16c-1 2 0 4 2 4"/>'], pfeil: ['Pfeil', '<path d="M5 19 19 5M10 5h9v9"/>'], pen: ['Zeichnen', '<path d="M4 20c4 0 3-4 6-4s2 3 5 3 5-2 5-2M8 12l8-8 3 3-8 8-4 1z"/>'], tidy: ['Ordnen', '<path d="M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z"/>'],
     kid: ['Darunter', '<path d="M5 4v7a3 3 0 0 0 3 3h4M17 10v8M13 14h8"/>'], tick: ['Erledigt', '<path d="m5 12.5 4.5 4.5L19 7.5"/>'], ren: ['Name', '<path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/>'],
     col: ['Farbe', '<path d="M12 4s6 6.500 6 10.500a6 6 0 0 1-12 0C6 10.500 12 4 12 4z"/>'], todo: ['Heute', '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>'], del: ['Löschen', '<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>'],
   };
@@ -117,7 +117,7 @@
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), KMIN = .04, KMAX = 40;
   const INK = ['', '#ff6a2b', '#2c8fe0', '#d8449a', '#2f9d5c']; // leer: Weiß
   const INAME = ['Weiß', 'Orange', 'Blau', 'Pink', 'Grün'];
-  let sel = null, edit = null, cam = { x: 0, y: 0, k: 1 }, run = 0, W = 1, H = 1, pend = 0, pen = false, pc = 0, rub = false, line = null, past = [], drag = null, pal = false, dick = 0, still = false;
+  let sel = null, edit = null, cam = { x: 0, y: 0, k: 1 }, run = 0, W = 1, H = 1, pend = 0, pen = false, pc = 0, rub = false, line = null, past = [], vor = [], drag = null, pal = false, dick = 0, still = false;
 
   /* ---- Maße: Mitte, Bereiche und Themen sind Kreise. Die Punkte eines Themas fächern sich auf seiner Außenseite auf ---- */
   const RM = 64, RA = 46, RT = 30, TF = 8.2, RF = [5.2, 4.5, 4, 3.6], LW = 104;
@@ -520,6 +520,7 @@
 
   /* ---- Leisten ---- */
   function bars() {
+    zv.children[0].disabled = !past.length; zv.children[1].disabled = !vor.length; zv.hidden = !!edit || !(past.length || vor.length);
     bar.hidden = !!edit; form.hidden = !edit;
     const o = sel && where.get(sel), leaf = o && !sel.c.length, b = (a, more = '') => `<button data-a="${a}"${more}>${I(ACT[a][1])}${ACT[a][0]}</button>`;
     const eigen = !pen && brett.leiste();
@@ -527,8 +528,8 @@
     tools.classList.toggle('gitter', !!eigen && brett.offen());
     if (eigen) { tools.innerHTML = eigen; return; }
     if (pal && o) { tools.innerHTML = COLORS.map((c, i) => `<button class="tup" data-pal="${i}" style="--c:${VIV[c]}" aria-label="Farbe ${i + 1}" aria-pressed="${o.c === c}"></button>`).join('') + `<button data-a="palzu">${I(ACT.tick[1])}Fertig</button>`; return; }
-    tools.innerHTML = pen ? INK.map((c, i) => `<button class="tup" data-ink="${i}" style="--c:${c || 'var(--ink)'}" aria-label="Stift ${INAME[i]}" aria-pressed="${!rub && i === pc}"></button>`).join('') + `<button data-a="dick" aria-label="Stift: ${['fein', 'dick', 'Marker'][dick]}">${I(['<path d="M4 17c4-8 8 4 16-8"/>', '<path stroke-width="4" d="M4 17c4-8 8 4 16-8"/>', '<path stroke-width="8" stroke-opacity=".45" d="M5 16c4-7 8 3 14-7"/>'][dick])}${['Fein', 'Dick', 'Marker'][dick]}</button><button data-a="rub" aria-pressed="${rub}">${I('<path d="m4 15 9-10 7 6-8 9H8zM9 10l7 6M8 20h12"/>')}Radierer</button>${b('undo', past.length ? '' : ' disabled')}<button data-a="pen" aria-pressed="true">${I(ACT.tick[1])}Fertig</button>`
-      : !o ? b('neu') + b('ding') + b('pen') + b('wahl') + b('tidy') + b('undo', past.length ? '' : ' disabled')
+    tools.innerHTML = pen ? INK.map((c, i) => `<button class="tup" data-ink="${i}" style="--c:${c || 'var(--ink)'}" aria-label="Stift ${INAME[i]}" aria-pressed="${!rub && i === pc}"></button>`).join('') + `<button data-a="dick" aria-label="Stift: ${['fein', 'dick', 'Marker'][dick]}">${I(['<path d="M4 17c4-8 8 4 16-8"/>', '<path stroke-width="4" d="M4 17c4-8 8 4 16-8"/>', '<path stroke-width="8" stroke-opacity=".45" d="M5 16c4-7 8 3 14-7"/>'][dick])}${['Fein', 'Dick', 'Marker'][dick]}</button><button data-a="rub" aria-pressed="${rub}">${I('<path d="m4 15 9-10 7 6-8 9H8zM9 10l7 6M8 20h12"/>')}Radierer</button><button data-a="pen" aria-pressed="true">${I(ACT.tick[1])}Fertig</button>`
+      : !o ? b('neu') + b('ding') + b('pen') + b('wahl') + b('tidy')
         : ['kid', ...(leaf && o.kind !== 'mid' ? ['tick'] : []), 'ren', ...(o.kind === 'row' || o.kind === 'mid' ? [] : ['col']), ...(o.kind === 'row' ? [] : ['pfeil']), ...(leaf && o.kind !== 'mid' ? ['todo'] : [])].map(a => a === 'todo' && window.karte?.eintrag(sel) ? b(a).replace('>Heute<', '>Im Planer<') : b(a, a === 'tick' ? ` aria-pressed="${!!sel.d}"` : '')).join('') + (o.kind === 'mid' ? '' : b('del'));
   }
   const pickOut = n => { sel = n; pal = false; brett.leer(); bars(); redraw(); };
@@ -537,7 +538,9 @@
   const listOf = n => { const p = parentOf(n); return p.c.includes(n) ? p.c : p.z; };
   const has = (n, x) => n === x || n.c.some(c => has(c, x));
   let era = 0; // zählt hoch, wenn etwas vom anderen Gerät kam: ältere Schritte würden das sonst mit zurücknehmen
-  const note = g => { const mine = era, f = () => { if (mine === era) g(); }; past.push(f); if (past.length > 60) past.shift(); return () => { const i = past.lastIndexOf(f); if (i >= 0) { past.splice(i, 1); f(); } }; };
+  const note = g => { const mine = era, f = () => { if (mine === era) g(); }; past.push(f); vor = []; if (past.length > 60) past.shift(); return () => { const i = past.lastIndexOf(f); if (i >= 0) { past.splice(i, 1); vor = []; f(); } }; };
+  // Einen Schritt zurück oder wieder vor: Der jetzige Stand kommt auf den anderen Stapel
+  function schritt(her, hin) { const f = her.pop(); if (!f) return; const mine = era, s = snap(); hin.push(() => { if (mine === era) s(); }); f(); bars(); }
   // Zustand merken, damit jede Änderung zurückgenommen werden kann
   function snap() {
     const l = [], r = root, keepSel = sel, dinge = root.b && structuredClone(root.b);
@@ -554,7 +557,7 @@
   let back = null;
   function enter(n) {
     back = document.activeElement;
-    sel = n && n !== root ? n : null; edit = null; pen = rub = pal = false; brett.ende(); past = []; seek.value = ''; found.hidden = true;
+    sel = n && n !== root ? n : null; edit = null; pen = rub = pal = false; brett.ende(); past = []; vor = []; seek.value = ''; found.hidden = true;
     all.hidden = false;
     // Das iPhone meldet als Web-App eine zu kleine Höhe, die Leiste unten sitzt richtig
     const tabs = document.getElementById('tabs').getBoundingClientRect(), low = parseFloat(getComputedStyle(document.getElementById('tabs')).bottom);
@@ -568,6 +571,7 @@
     cam = fit();
     if (sel) cam = into(sel);
     save(); redraw();
+    if (indexedDB && brett.list().length) setTimeout(brett.aufraeumen, 3000);
   }
   function leave() {
     if (edit?.kind === 'brett') quit();
@@ -588,6 +592,15 @@
     field.focus({ preventScroll: true });
     if (kind === 'ren') field.select();
     redraw();
+  }
+  // Aus einem Zettel wird eine Blase: erste Zeile der Name, die übrigen Zeilen Punkte darunter
+  function zurBlase(b, t) {
+    const [name, ...rest] = t.split('\n').map(l => l.trim()).filter(Boolean);
+    if (!name || count(root) + rest.length >= MAX) return null;
+    const n = Object.assign(node(name), { c: rest.map(node), x: b.x, y: b.y, f: Math.min(b.w, b.h) / 2 * TF / RT });
+    if (b.a === 'z') n.k = [5, 1, 2, 3, 4, 0, 0][b.k] ?? 0; // die ähnlichste Blasenfarbe
+    free().push(n);
+    return n;
   }
   const quit = () => { const e = edit; edit = null; field.blur(); block.blur(); if (e?.kind === 'brett') { if (e.undo && block.value.trimEnd() !== e.alt) note(e.undo); brett.textEnde(e.id, block.value, e.alt); } bars(); redraw(); };
   // Zettel, Formen und Textfelder: mehrere Zeilen, man sieht den Text beim Tippen schon auf dem Blatt
@@ -655,7 +668,8 @@
     else if (a === 'dick') { dick = (dick + 1) % 3; rub = false; bars(); }
     else if (a === 'pen') { pen = !pen; rub = false; pickOut(null); }
     else if (a === 'rub') { rub = !rub; bars(); }
-    else if (a === 'undo') { past.pop()?.(); bars(); }
+    else if (a === 'undo') schritt(past, vor);
+    else if (a === 'redo') schritt(vor, past);
     else if (a === 'tidy') { const undo = note(snap()); place(true); done(); fly(fit()); toast('Neu geordnet', undo); }
     else if (!n) return;
     else if (a === 'kid') { write('neu', n); reveal(n); }
@@ -686,7 +700,7 @@
   document.addEventListener('keydown', e => {
     if (all.hidden) return;
     if (!edit && brett.taste(e)) return e.preventDefault();
-    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && !edit && e.target !== seek) { e.preventDefault(); return act('undo'); }
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && !edit && e.target !== seek) { e.preventDefault(); return act(e.shiftKey ? 'redo' : 'undo'); }
     if (e.key !== 'Escape') return;
     if (edit) quit(); else if (!found.hidden) { seek.value = ''; search(); } else if (pen) act('pen'); else leave();
   });
@@ -788,14 +802,14 @@
     const o = [...sheet].reverse().find(o => o.cd && within(box(o), cx, cy)) || sheet[0], own = o.kind !== 'mid', dig = clamp(Math.ceil(Math.log10(cam.k * 10)), 1, 4), n = o.n, prev = n.s;
     n.s = [...(prev || []), { c: s.c, ...(s.m ? { m: 1 } : {}), w: +s.w.toFixed(dig + 1), p: s.p.map((v, i) => +(v - (own ? (i % 2 ? o.y : o.x) : 0)).toFixed(dig)) }];
     note(() => { if (prev) n.s = prev; else delete n.s; save(); redraw(); });
-    if (past.length < 3) bars();
+    bars();
     soon(); redraw();
   }
   const inkOn = p => { const [x, y] = world(p); mode = 'ink'; line = rub ? { rub: 1, p: [x, y], c: 0, w: 0 } : { c: pc, w: [3, 7, 20][dick] / cam.k, p: [x, y], ...(dick === 2 ? { m: 1 } : {}) }; if (rub) wipe(p); redraw(); };
   const inkGo = p => { if (line.rub) return wipe(p); const [x, y] = world(p), q = line.p; if (Math.hypot(x - q.at(-2), y - q.at(-1)) * cam.k > 1.2) { q.push(x, y); redraw(); } };
 
   area.addEventListener('pointerdown', e => {
-    if (e.button) return;
+    if (e.button || e.target.closest('.mz')) return;
     if (e.pointerType === 'touch' && (mode === 'ink' && start?.pen || performance.now() - penAt < 400)) return; // Handballen
     cancelAnimationFrame(slide); cancelAnimationFrame(run); clearTimeout(press);
     if (!fingers.size) { moved = false; mode = ''; }
@@ -851,6 +865,7 @@
   area.addEventListener('pointercancel', up);
   // Tippen: auswählen. Ist etwas noch zu klein zum Lesen, geht es hinein. Doppelt auf freie Fläche: neue Blase
   area.addEventListener('click', e => {
+    if (e.target.closest('.mz')) return;
     if (moved) { moved = false; return; }
     if (edit) { if (edit.kind !== 'brett' && field.value.trim()) form.requestSubmit(); return quit(); }
     if (pen) return;
@@ -934,7 +949,7 @@
     aendere(w) {
       if (!root) return;
       (function f(n) { for (const x of [...n.c, ...(n.z || [])]) { const a = w.get(x.i); if (a) { if (a.t) x.t = a.t.slice(0, LEN); if (a.e) x.e = a.e; if ('d' in a) { if (a.d) x.d = 1; else delete x.d; } } f(x); } })(root);
-      era++; past = [];
+      era++; past = []; vor = [];
       done();
     },
     belegt: () => fingers.size > 0 || !!drag || !!line || edit?.kind === 'brett',
@@ -943,7 +958,7 @@
       const byId = id => { let r = null; if (id) (function f(n) { for (const x of [...n.c, ...(n.z || [])]) { if (x.i === id) r = x; if (!r) f(x); } })(t); return r; };
       const top = n => n && (n === root ? t : byId(n.i));
       const s = top(sel), en = top(edit?.n);
-      era++; past = []; tap = { t: -1e9 }; root = t; sel = s; cards = new WeakMap();
+      era++; past = []; vor = []; tap = { t: -1e9 }; root = t; sel = s; cards = new WeakMap();
       if (edit?.n) { if (en) edit.n = en; else { edit = null; field.blur(); toast('Der Eintrag wurde auf dem anderen Gerät gelöscht'); } }
       if (!all.hidden) { place(); bars(); redraw(); if (!found.hidden) search(); }
       save(); if (!paste) draw();

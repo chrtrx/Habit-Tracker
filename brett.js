@@ -7,7 +7,7 @@ window.brett = api => {
   const TON = ['#ffd95e', '#ff9d6b', '#ff92c6', '#7fc4ff', '#83dda0', '#bda4ff', '#f6f3f9'], NAME = ['Gelb', 'Orange', 'Pink', 'Blau', 'Grün', 'Lila', 'Weiß'];
   const ART = { z: 'Zettel', t: 'Text', f: 'Form', p: 'Foto', l: 'Linie' }, dunkel = '#1d1723';
   const list = () => api.root()?.b || [], by = id => list().find(b => b.i === id), k = () => api.cam().k;
-  let ids = [], modus = '', werk = null, lasso = null, von = null, hilfe = [], farbe = false;
+  let ids = [], modus = '', werk = null, lasso = null, von = null, hilfe = [], farbe = false, mehr = false;
 
   // Kaputte Angaben wegwerfen, statt die Karte zu verlieren
   const fest = e => typeof e === 'string' || Array.isArray(e) && e.length === 2 && e.every(Number.isFinite);
@@ -25,6 +25,7 @@ window.brett = api => {
     if (b) return b.a === 'l' ? null : { x: b.x, y: b.y, w: b.w, h: b.h, q: b.a === 'f' ? b.q : 'r' };
     const o = node(id);
     if (!o) return null;
+    if (o.kind === 'row' && !api.klar(o)) { const c = api.circ(o.card); return { x: c.x, y: c.y, w: 2 * c.R, h: 2 * c.R, q: 'o' }; } // Punkt noch ausgeblendet: Pfeil zeigt auf sein Thema
     if (o.kind === 'row') { const r = api.box(o); return { x: r.l + r.w / 2, y: r.t + r.h / 2, w: r.w, h: r.h, q: 'r' }; }
     const c = api.circ(o);
     return { x: c.x, y: c.y, w: 2 * c.R, h: 2 * c.R, q: 'o' };
@@ -36,11 +37,34 @@ window.brett = api => {
     return [G.x + dx * Math.min(t, 1), G.y + dy * Math.min(t, 1)];
   }
   const ende = e => typeof e === 'string' ? geo(e) : { x: e[0], y: e[1], punkt: 1 };
-  function enden(b) { const A = ende(b.u), B = ende(b.v); return A && B ? [...rand(A, B.x, B.y, b.d * 2), ...rand(B, A.x, A.y, b.d * 2)] : null; }
+  // Anfang, Ende und Scheitel. Liegt etwas im Weg, macht der Pfeil einen Bogen darum
+  function enden(b) {
+    const A = ende(b.u), B = ende(b.v);
+    if (!A || !B) return null;
+    const lu = b.d * 2, mach = (x, y) => [...rand(A, x, y, lu), ...rand(B, x, y, lu), x, y], mx = (A.x + B.x) / 2, my = (A.y + B.y) / 2;
+    const gerade = [...rand(A, B.x, B.y, lu), ...rand(B, A.x, A.y, lu)]; gerade.push((gerade[0] + gerade[2]) / 2, (gerade[1] + gerade[3]) / 2);
+    if (A.punkt || B.punkt) return gerade;
+    const nx = A.y - B.y, ny = B.x - A.x, c = bogen(b, A, B, gerade, s => mach(mx + nx * s, my + ny * s));
+    return c ? mach(mx + nx * c, my + ny * c) : gerade;
+  }
+  const auf = (e, t) => { const s = 1 - t; return [s * s * e[0] + 2 * s * t * e[4] + t * t * e[2], s * s * e[1] + 2 * s * t * e[5] + t * t * e[3]]; };
+  const boegen = new WeakMap(); let lauf = 0; // lauf zählt hoch, wenn sich Dinge bewegt haben
+  function bogen(b, A, B, gerade, mach) {
+    const key = [A.x, A.y, A.w, B.x, B.y, B.w].map(v => v.toFixed(1)).join() + lauf, alt = boegen.get(b);
+    if (alt && alt.key === key && alt.s === api.sheet()) return alt.c;
+    const fern = G => Math.hypot(G.x - A.x, G.y - A.y) > 1 && Math.hypot(G.x - B.x, G.y - B.y) > 1, weg = [];
+    for (const o of api.sheet()) { const c = api.circ(o), G = { x: c.x, y: c.y, a: c.R, b: c.R }; if (fern(G)) weg.push(G); }
+    for (const o of list()) if (o !== b && 'ztp'.includes(o.a) && fern(o)) weg.push({ x: o.x, y: o.y, a: o.w / 2, b: o.h / 2 });
+    const zahl = e => { let n = 0; for (const o of weg) for (let t = .04; t < 1; t += .08) { const [x, y] = auf(e, t); if (Math.abs(x - o.x) < o.a + b.d && Math.abs(y - o.y) < o.b + b.d) { n++; break; } } return n; };
+    let c = 0, best = zahl(gerade);
+    for (const s of [.2, -.2, .4, -.4, .65, -.65, 1, -1, 1.4, -1.4]) { if (!best) break; const n = zahl(mach(s)); if (n < best) { best = n; c = s; } }
+    boegen.set(b, { key, s: api.sheet(), c });
+    return c;
+  }
   function box(b) {
     if (b.a !== 'l') return { l: b.x - b.w / 2, t: b.y - b.h / 2, w: b.w, h: b.h };
-    const e = enden(b) || [0, 0, 0, 0];
-    return { l: Math.min(e[0], e[2]), t: Math.min(e[1], e[3]), w: Math.abs(e[0] - e[2]), h: Math.abs(e[1] - e[3]) };
+    const e = enden(b) || [0, 0, 0, 0, 0, 0], [mx, my] = auf(e, .5), l = Math.min(e[0], e[2], mx), t = Math.min(e[1], e[3], my);
+    return { l, t, w: Math.max(e[0], e[2], mx) - l, h: Math.max(e[1], e[3], my) - t };
   }
   const zeilen = (t, max) => t.split('\n').flatMap(l => l.trim() ? wrap(l, max) : ['']);
   // Ein Textfeld ist so hoch wie sein Text
@@ -108,9 +132,9 @@ window.brett = api => {
   function linie(b) {
     const e = enden(b);
     if (!e) return;
-    const [x1, y1, x2, y2] = e, w = Math.atan2(y2 - y1, x2 - x1), L = Math.hypot(x2 - x1, y2 - y1), s = b.s ? Math.min(b.d * 6, L * .5) : 0;
+    const [x1, y1, x2, y2, cx, cy] = e, w = Math.atan2(y2 - cy, x2 - cx), L = Math.hypot(x2 - x1, y2 - y1), s = b.s ? Math.min(b.d * 6, L * .5) : 0;
     g.strokeStyle = g.fillStyle = TON[b.k] || TON[6]; g.lineWidth = b.d;
-    g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2 - Math.cos(w) * s * .7, y2 - Math.sin(w) * s * .7); g.stroke();
+    g.beginPath(); g.moveTo(x1, y1); g.quadraticCurveTo(cx, cy, x2 - Math.cos(w) * s * .7, y2 - Math.sin(w) * s * .7); g.stroke();
     if (s) { g.beginPath(); g.moveTo(x2, y2); for (const d of [.46, -.46]) g.lineTo(x2 - Math.cos(w + d) * s, y2 - Math.sin(w + d) * s); g.closePath(); g.fill(); }
   }
   function male(ebene, v) {
@@ -169,13 +193,14 @@ window.brett = api => {
 
   /* ---- Treffen ---- */
   const drin = (r, x, y, m) => x >= r.l - m && x <= r.l + r.w + m && y >= r.t - m && y <= r.t + r.h + m;
+  const naehe = (e, x, y) => { let m = Infinity, p = [e[0], e[1]]; for (let i = 1; i <= 10; i++) { const q = auf(e, i / 10); m = Math.min(m, strecke([...p, ...q], x, y)); p = q; } return m; };
   function strecke(e, x, y) { const dx = e[2] - e[0], dy = e[3] - e[1], t = Math.max(0, Math.min(1, ((x - e[0]) * dx + (y - e[1]) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(x - e[0] - dx * t, y - e[1] - dy * t); }
   // o: was mindmap.js dort gefunden hat. Zettel, Text und Fotos liegen über den Blasen, Formen und Linien darunter
   function treffer(p, o) {
     const [x, y] = api.world(p), z = k(), m = 4 / z, l = [...list()].reverse();
     const b = l.find(b => 'ztp'.includes(b.a) && drin(box(b), x, y, m));
     if (b || o) return b || null;
-    return l.find(b => { if (b.a !== 'l') return false; const e = enden(b); return e && strecke(e, x, y) < 13 / z; })
+    return l.find(b => { if (b.a !== 'l') return false; const e = enden(b); return e && naehe(e, x, y) < 13 / z; })
       || l.find(b => {
         if (b.a !== 'f' || !drin(box(b), x, y, m)) return false;
         if (!b.l) return b.q !== 'o' || Math.hypot((x - b.x) / b.w, (y - b.y) / b.h) < .5 + m / b.w;
@@ -187,8 +212,8 @@ window.brett = api => {
   function kennung(p) { const o = api.hit(p), b = treffer(p, o); return b ? b.a === 'l' ? null : b.i : o ? o.n === api.root() ? '*' : o.n.i : null; }
 
   /* ---- Auswählen und Bewegen ---- */
-  function wahl(l) { ids = l; farbe = false; api.ohne(); api.bars(); redraw(); }
-  const leer = () => { ids = []; farbe = false; von = null; };
+  function wahl(l) { ids = l; farbe = mehr = false; api.ohne(); api.bars(); redraw(); }
+  const leer = () => { ids = []; farbe = mehr = false; von = null; };
   // Zieht man einen Bereich, kommen seine Themen von selbst mit
   const oben = () => ids.filter(id => { const o = !by(id) && node(id); return !(o && o.up && ids.includes(o.up.i)); });
   function versetze(t, x0, y0, dx, dy) {
@@ -265,7 +290,7 @@ window.brett = api => {
   }
   const innen = (x, y) => { let d = false; for (let i = 0, j = lasso.length - 1; i < lasso.length; j = i++) { const [a, b] = lasso[i], [c, e] = lasso[j]; if (b > y !== e > y && x < (c - a) * (y - b) / (e - b) + a) d = !d; } return d; };
   function hoch(ok) {
-    const w = werk; werk = null; hilfe = [];
+    const w = werk; werk = null; hilfe = []; lauf++;
     if (!w) return;
     if (w.art === 'lasso') {
       if (ok && w.weg && lasso.length > 2) {
@@ -340,6 +365,7 @@ window.brett = api => {
     if (!b) { if (ids.length) leer(); return false; }
     if (doppelt && 'ztf'.includes(b.a) && !b.l) { wahl([b.i]); api.schreib(b); return true; }
     wahl([b.i]);
+    if (doppelt && b.a === 'p') api.hin(b); // Foto groß ansehen
     return true;
   }
 
@@ -349,7 +375,8 @@ window.brett = api => {
     d: ['Raute', '<path d="m12 3 9 9-9 9-9-9z"/>'], l: ['Pfeil', '<path d="M5 19 19 5M10 5h9v9"/>'], s: ['Linie', '<path d="M5 19 19 5"/>'], p: ['Foto', '<rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="10" r="1.500"/><path d="m4 17 5-4 3 2 4-4 5 5"/>'],
     text: ['Text', '<path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/>'], farbe: ['Farbe', '<path d="M12 4s6 6.500 6 10.500a6 6 0 0 1-12 0C6 10.500 12 4 12 4z"/>'], pfeil: ['Pfeil', '<path d="M5 19 19 5M10 5h9v9"/>'], kopie: ['Kopie', '<rect x="8" y="8" width="12" height="12" rx="3"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>'],
     ebene: ['Ebene', '<path d="m12 4 9 5-9 5-9-5zM3 14l9 5 9-5"/>'], sperre: ['Sperren', '<rect x="5" y="11" width="14" height="9" rx="2.500"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'], frei: ['Lösen', '<rect x="5" y="11" width="14" height="9" rx="2.500"/><path d="M8 11V8a4 4 0 0 1 7.500-2"/>'],
-    spitze: ['Spitze', '<path d="M4 12h16M14 6l6 6-6 6"/>'], reihe: ['Ausrichten', '<path d="M12 3v18M5 7h14v3H5zM8 14h8v3H8z"/>'], weg: ['Löschen', '<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>'], zu: ['Fertig', '<path d="m5 12.500 4.500 4.500L19 7.500"/>'], auf: ['Zurück', '<path d="m14 6-6 6 6 6"/>'],
+    spitze: ['Spitze', '<path d="M4 12h16M14 6l6 6-6 6"/>'], reihe: ['Ausrichten', '<path d="M12 3v18M5 7h14v3H5zM8 14h8v3H8z"/>'], weg: ['Löschen', '<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>'], mehr: ['Mehr', '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>'], planer: ['In Planer', '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>'], blase: ['Zur Blase', '<circle cx="12" cy="12" r="8.500"/><path d="M12 8.500v7M8.500 12h7"/>'],
+    zu: ['Fertig', '<path d="m5 12.500 4.500 4.500L19 7.500"/>'], auf: ['Zurück', '<path d="m14 6-6 6 6 6"/>'],
   };
   const kn = (a, more = '') => `<button data-b="${a}"${more}>${I(P[a][1])}${P[a][0]}</button>`;
   function leiste() { // null: mindmap.js zeigt seine eigene
@@ -361,19 +388,33 @@ window.brett = api => {
     const b = einzeln();
     if (!b) return null;
     if (b.l) return `<p>Gesperrt</p>${kn('frei')}`;
-    return (b.a === 'z' || b.a === 't' || b.a === 'f' ? kn('text') : '') + (b.a === 'p' ? '' : kn('farbe')) + (b.a === 'l' ? kn('spitze', ` aria-pressed="${!!b.s}"`) : kn('pfeil')) + kn('kopie') + (b.a === 'l' ? '' : kn('ebene') + kn('sperre')) + kn('weg');
+    if (mehr) return ('zt'.includes(b.a) && b.t ? kn('planer') + kn('blase') : '') + kn('ebene') + kn('sperre') + kn('auf');
+    return (b.a === 'z' || b.a === 't' || b.a === 'f' ? kn('text') : '') + (b.a === 'p' ? '' : kn('farbe')) + (b.a === 'l' ? kn('spitze', ` aria-pressed="${!!b.s}"`) : kn('pfeil')) + kn('kopie') + kn('weg') + (b.a === 'l' ? '' : kn('mehr'));
   }
   function tun(a) {
     const b = einzeln();
     if (modus === 'neu' && a !== 'auf' && P[a]) return lege(a);
-    if (a === 'auf') { von = null; modus = ''; }
+    if (a === 'auf') { von = null; modus = ''; mehr = false; }
+    else if (a === 'mehr') mehr = true;
+    else if (a === 'planer' && b) {
+      const [erst, ...rest] = b.t.split('\n').map(t => t.trim()).filter(Boolean), { undo } = window.eintrag.anlegen({ text: erst.slice(0, 200), date: null, time: '', todo: true, notiz: rest.join('\n') });
+      mehr = false; window.planer.render(); api.bars();
+      return toast('Steht als To-do in deinem Planer', undo);
+    } else if (a === 'blase' && b) {
+      const undo = snap(), n = api.zurBlase(b, b.t), r = api.root();
+      if (!n) return toast('Das Blatt ist voll', null);
+      r.b = r.b.filter(o => o !== b);
+      for (const o of r.b) for (const e of ['u', 'v']) if (o[e] === b.i) o[e] = n.i;
+      ids = []; mehr = false; api.build(); note(undo); done();
+      return toast('Jetzt eine Blase', null);
+    }
     else if (a === 'zu') { if (farbe) farbe = false; else { modus = ''; ids = []; } }
     else if (a === 'farbe') farbe = true;
     else if (a === 'text' && b) return api.schreib(b);
     else if (a === 'pfeil' && b) von = b.i;
     else if (a === 'spitze' && b) { note(snap()); if (b.s) delete b.s; else b.s = 1; return done(); }
-    else if ((a === 'sperre' || a === 'frei') && b) { note(snap()); if (b.l) delete b.l; else b.l = 1; done(); return toast(b.l ? 'Gesperrt, bleibt jetzt liegen' : 'Wieder beweglich', null); }
-    else if (a === 'ebene' && b) { note(snap()); const l = api.root().b, vorn = l.at(-1) !== b; l.splice(l.indexOf(b), 1); if (vorn) l.push(b); else l.unshift(b); done(); return toast(vorn ? 'Nach vorn geholt' : 'Nach hinten gelegt', null); }
+    else if ((a === 'sperre' || a === 'frei') && b) { mehr = false; note(snap()); if (b.l) delete b.l; else b.l = 1; done(); return toast(b.l ? 'Gesperrt, bleibt jetzt liegen' : 'Wieder beweglich', null); }
+    else if (a === 'ebene' && b) { mehr = false; note(snap()); const l = api.root().b, vorn = l.at(-1) !== b; l.splice(l.indexOf(b), 1); if (vorn) l.push(b); else l.unshift(b); done(); return toast(vorn ? 'Nach vorn geholt' : 'Nach hinten gelegt', null); }
     else if (a === 'kopie') {
       note(snap());
       const um = new Map(), d = 22 / k(), l = ids.map(by).filter(Boolean);
@@ -403,7 +444,13 @@ window.brett = api => {
   }
   function ton(i) { note(snap()); for (const id of ids) { const b = by(id); if (b && !b.l && b.a !== 'p') b.k = i; } farbe = modus === 'lasso'; done(); }
   // Pfeile, deren Ziel es nicht mehr gibt, verschwinden mit. Nur bei eigenen Änderungen, nie beim Abgleich
-  function putzen() { const r = api.root(); if (!r?.b) return; stand = null; const l = r.b.filter(b => b.a !== 'l' || enden(b)); if (l.length !== r.b.length) r.b = l; }
+  function putzen() {
+    const r = api.root(); lauf++; stand = null;
+    if (!r?.b?.some(b => b.a === 'l')) return;
+    const da = new Set(['*', ...r.b.filter(b => b.a !== 'l').map(b => b.i)]); (function f(n) { for (const x of [...n.c, ...(n.z || [])]) { da.add(x.i); f(x); } })(r);
+    const l = r.b.filter(b => b.a !== 'l' || [b.u, b.v].every(e => typeof e !== 'string' || da.has(e)));
+    if (l.length !== r.b.length) r.b = l;
+  }
 
   /* ---- Einfügen und Tasten am Rechner und iPad ---- */
   const tippt = e => /^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName);
@@ -426,8 +473,19 @@ window.brett = api => {
     return false;
   }
 
+  // Fotos, die seit 30 Tagen auf keinem Blatt mehr liegen, geben ihren Platz frei
+  async function aufraeumen() {
+    const MERK = 'planer:fotos-weg', da = new Set(list().filter(b => b.a === 'p').map(b => b.p)); let alt = {};
+    try { alt = JSON.parse(localStorage.getItem(MERK)) || {}; } catch { /* egal */ }
+    try {
+      const neu = {}, t = Date.now();
+      for (const id of await warte((await lager('readonly')).getAllKeys())) if (!da.has(id)) { if (alt[id] && t - alt[id] > 30 * 864e5) await warte((await lager('readwrite')).delete(id)); else neu[id] = alt[id] || t; }
+      if (Object.keys(neu).length) localStorage.setItem(MERK, JSON.stringify(neu)); else localStorage.removeItem(MERK);
+    } catch { /* kein Speicher, nichts aufzuräumen */ }
+  }
+
   return {
-    gut, male, marken, treffer, greifbar, runter, zieh, hoch, greife, tipp, leiste, tun, ton, putzen, taste, box, textEnde, list,
+    aufraeumen, gut, male, marken, treffer, greifbar, runter, zieh, hoch, greife, tipp, leiste, tun, ton, putzen, taste, box, textEnde, list,
     offen: () => modus === 'neu', lasso: () => modus === 'lasso', bindet: () => !!von,
     waehle: wahl, leer, hat: id => ids.includes(id), wahl: () => ids,
     zeige: m => { leer(); modus = m; api.ohne(); api.bars(); redraw(); },
