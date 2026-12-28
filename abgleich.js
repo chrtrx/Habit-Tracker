@@ -8,7 +8,7 @@
   const json = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 
   /* ---- Zusammenführen: Ausgangsstand, eigener Stand, Stand vom Server ---- */
-  const FIELDS = ['t', 'd', 'k', 'v'], ROOT = '*';
+  const FIELDS = ['t', 'd', 'k', 'v', 'e'], ROOT = '*';
   function flat(tree) {
     const m = new Map();
     if (tree) (function f(n, p, l) { const id = p == null ? ROOT : n.i; m.set(id, { n, p, l, c: n.c.map(x => x.i), z: (n.z || []).map(x => x.i) }); n.c.forEach(x => f(x, id, 'c')); n.z?.forEach(x => f(x, id, 'z')); })(tree, null, '');

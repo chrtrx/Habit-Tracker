@@ -505,7 +505,7 @@
     tools.classList.toggle('stift', pen);
     tools.innerHTML = pen ? INK.map((c, i) => `<button class="tup" data-ink="${i}" style="--c:${c || 'var(--ink)'}" aria-label="Stift ${INAME[i]}" aria-pressed="${!rub && i === pc}"></button>`).join('') + `<button data-a="rub" aria-pressed="${rub}">${I('<path d="m4 15 9-10 7 6-8 9H8zM9 10l7 6M8 20h12"/>')}Radierer</button>${b('undo', past.length ? '' : ' disabled')}<button data-a="pen" aria-pressed="true">${I(ACT.tick[1])}Fertig</button>`
       : !o ? b('neu') + b('pen') + b('tidy') + b('undo', past.length ? '' : ' disabled')
-        : ['kid', ...(leaf && o.kind !== 'mid' ? ['tick'] : []), 'ren', ...(o.kind === 'row' || o.kind === 'mid' ? [] : ['col']), ...(leaf && o.kind !== 'mid' ? ['todo'] : [])].map(a => b(a, a === 'tick' ? ` aria-pressed="${!!sel.d}"` : '')).join('') + (o.kind === 'mid' ? '' : b('del'));
+        : ['kid', ...(leaf && o.kind !== 'mid' ? ['tick'] : []), 'ren', ...(o.kind === 'row' || o.kind === 'mid' ? [] : ['col']), ...(leaf && o.kind !== 'mid' ? ['todo'] : [])].map(a => a === 'todo' && window.karte?.eintrag(sel) ? b(a).replace('>Heute<', '>Im Planer<') : b(a, a === 'tick' ? ` aria-pressed="${!!sel.d}"` : '')).join('') + (o.kind === 'mid' ? '' : b('del'));
   }
   const pickOut = n => { sel = n; bars(); redraw(); };
 
@@ -616,6 +616,7 @@
     else if (a === 'tick') { note(snap()); if (n.d) delete n.d; else n.d = 1; done(); }
     else if (a === 'col') { note(snap()); const o = where.get(n); n.k = (COLORS.indexOf(o.c) + 1) % COLORS.length; done(); }
     else if (a === 'del') { const undo = note(snap()), l = listOf(n); l.splice(l.indexOf(n), 1); sel = null; done(); toast('Gelöscht: ' + n.t.slice(0, 40), undo); }
+    else if (a === 'todo' && window.karte?.eintrag(n)) { const i = window.karte.eintrag(n); leave(); window.eintrag.oeffne(i.id); }
     else if (a === 'todo') {
       const it = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), text: n.t, date: null, time: '', done: false, created: Date.now() };
       S.items.push(it);
@@ -849,6 +850,14 @@
     pruefen: t => valid(t) ? ids(t) : null,
     zahl: () => root ? count(root) : 0,
     offen: () => !all.hidden,
+    leiste: () => { if (!all.hidden && !edit) bars(); },
+    // Änderungen aus dem Planer: Kennung → { t: neuer Text, d: erledigt, e: zugehöriger Eintrag }
+    aendere(w) {
+      if (!root) return;
+      (function f(n) { for (const x of [...n.c, ...(n.z || [])]) { const a = w.get(x.i); if (a) { if (a.t) x.t = a.t.slice(0, LEN); if (a.e) x.e = a.e; if ('d' in a) { if (a.d) x.d = 1; else delete x.d; } } f(x); } })(root);
+      era++; past = [];
+      done();
+    },
     belegt: () => fingers.size > 0 || !!drag || !!line,
     setzen(t) {
       clearTimeout(later); later = 0;
