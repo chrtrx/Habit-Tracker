@@ -12,10 +12,10 @@
   const ART = 'np:wochenansicht', karte = $('cWeek');
   const seg = document.createElement('div'), box = document.createElement('div');
   seg.className = 'seg'; seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', 'Ansicht der Woche');
-  seg.innerHTML = '<button data-an="raster">Zeitraster</button><button data-an="liste">Liste</button>';
+  seg.innerHTML = '<button data-an="liste">Tage</button><button data-an="raster">Zeitraster</button>';
   box.className = 'wras'; box.tabIndex = -1;
   karte.querySelector('.hd').after(seg, box);
-  const raster = () => localStorage.getItem(ART) !== 'liste';
+  const raster = () => localStorage.getItem(ART) === 'raster'; // die Tageskarten sind der Standard
   function art() {
     karte.classList.toggle('raster', raster());
     seg.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', (b.dataset.an === 'raster') === raster()));
