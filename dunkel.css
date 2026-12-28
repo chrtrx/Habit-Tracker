@@ -74,6 +74,6 @@ header .ib,header .pill{background:#17151a;box-shadow:inset 0 0 0 1px #ffffff1a}
 /* Schmale Geräte: Knöpfe oben bleiben ganz im Bild */
 @media(max-width:389px){header{gap:4px}html:not([data-tab=heute]) body:not([data-tab=heute]) header h1{font-size:25px;min-width:0}[data-tab=heute] header h1{font-size:16px}header .nav{gap:2px}}
 @media(max-width:359px){html:not([data-tab=heute]) body:not([data-tab=heute]) header h1{font-size:20px}[data-tab=heute] header h1{font-size:14px}header .nav{gap:0}header .nav .pill{padding:0 6px;font-size:14px}header .nav .ib{width:38px}}
-:is(#eintrag,#neu),.bk{background:#1b181f}:is(#eintrag,#neu) .gr{background:#28242e}.gr.tun .weg{color:#ff8d78}
+:is(#eintrag,#neu,#termin),.bk{background:#1b181f}:is(#eintrag,#neu,#termin) .gr{background:#28242e}.gr.tun .weg{color:#ff8d78}
 .conn :is(#ivOff,#calOff,#clOff,#erOff,#wgOff){color:#ff8d78}#calList:not(:empty),.wr{background:#28242e}#calList input[type=checkbox]:checked{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14' fill='none' stroke='%2317131c' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2.5 7.5 3 3 6-7'/%3E%3C/svg%3E")}
 #neu{background:#1b181f}

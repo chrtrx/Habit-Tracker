@@ -109,10 +109,43 @@
     busy = false;
     if (again) { again = false; soon(); }
   }
+  // Eigene Einträge, die in ihrem Zeitraum fehlen: bei Apple einzeln nachsehen, ob sie gelöscht oder nur verschoben sind
+  const gefragt = new Map();
+  let sucht = false;
+  async function vermisst(w, at, von, bis) {
+    const c = conf(), st = read(), da = new Set(w.events.map(e => e.u)), ok = new Set(w.calendars.filter(x => !x.failed && x.link == null).map(x => x.id)), { S, render, toast } = window.planer;
+    if (sucht || !c.user || (w.errors || []).some(x => x.source === 'apple')) return;
+    const passt = i => { const u = kennung(i), m = st.map[u], o = m && soll(i, c.write); return o && o.c === m.c && m.h === sig(o) && at > (m.w || 0) + 30e3; };
+    const fehlt = S.items.filter(i => i.date >= von && i.date < bis && !da.has(kennung(i)) && passt(i) && ok.has(st.map[kennung(i)].c) && Date.now() - (gefragt.get(kennung(i)) || 0) > 6e5).slice(0, 20);
+    if (!fehlt.length) return;
+    sucht = true;
+    try {
+      const cal = st.map[kennung(fehlt[0])].c, l = fehlt.filter(i => st.map[kennung(i)].c === cal), los = Date.now();
+      l.forEach(i => gefragt.set(kennung(i), los));
+      const r = await post({ user: c.user, pass: c.pass, schau: { calendar: cal, uids: l.map(kennung) } }), jetzt = read(), weg = new Set(r.fehlt);
+      // Inzwischen hier geändert? Dann gilt das und wird neu übertragen
+      const tot = busy ? [] : l.filter(i => weg.has(kennung(i)) && S.items.includes(i) && jetzt.map[kennung(i)]?.h === sig(soll(i, conf().write) || { t: '' }));
+      if (r.events.length) abgleich({ events: r.events }, los);
+      if (!tot.length) return;
+      if (tot.length > 3 && !confirm(`${tot.length} Einträge wurden in Apple gelöscht. Auch hier löschen?`)) {
+        for (const i of tot) { delete jetzt.map[kennung(i)]; window.eintrag.setze(i, { kal: '-' }); } // bleiben hier, ohne wieder nach Apple zu gehen
+        write(jetzt); render();
+        return;
+      }
+      const undo = window.eintrag.merke();
+      for (const i of tot) { delete jetzt.map[kennung(i)]; jetzt.gone[kennung(i)] = Date.now(); }
+      write(jetzt);
+      window.eintrag.weg(tot);
+      render();
+      toast(tot.length === 1 ? `In Apple gelöscht: ${tot[0].text.slice(0, 40)}` : `${tot.length} Einträge in Apple gelöscht`, undo);
+    } catch { /* beim nächsten Mal */ } finally { sucht = false; }
+  }
   // Jemand hat einen übertragenen Eintrag in Apple geändert, zum Beispiel im geteilten Kalender: hier übernehmen.
   // Nur wenn hier selbst nichts Neueres wartet und die Antwort sicher nach dem letzten Schreiben kam
-  function abgleich(events, at) {
+  function abgleich(w, at, von, bis) {
     if (busy || document.querySelector('.wz,.zb.drag,.zb.neu,#eintrag[open]')) return;
+    const events = w.events;
+    if (von) vermisst(w, at, von, bis);
     const { S, render, toast } = window.planer, st = read(), std = conf().write, je = {}, namen = [];
     for (const e of events) if (e.u && st.map[e.u]) (je[e.u] ||= []).push(e);
     for (const i of S.items) {

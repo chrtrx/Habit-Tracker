@@ -90,7 +90,7 @@
     try {
       const w = await load(from, conf(), to);
       if (at !== askedV) return;
-      window.eintragen?.abgleich(w.events, at);
+      window.eintragen?.abgleich(w, at, from, to);
       next = { ...keep(w, next), from, to, at };
       write(VORAUS, next);
       paint();
@@ -104,7 +104,7 @@
       const m = await load(from, conf(), to);
       // Eine langsame ältere Antwort darf eine neuere nicht überschreiben
       if ((months.find(x => x.from === from)?.at || 0) > at) return;
-      window.eintragen?.abgleich(m.events, at);
+      window.eintragen?.abgleich(m, at, from, to);
       months = [{ ...keep(m, months.find(x => x.from === from)), from, to, at }, ...months.filter(x => x.from !== from)].slice(0, 4);
       write(MONTHS, months);
       paint();
@@ -116,15 +116,15 @@
     const by = Object.fromEntries(w.calendars.map(x => [x.id, x])), api = window.intervals?.connected();
     // Steht dieselbe Einheit schon über den API-Key im Plan, nicht doppelt zeigen
     const known = new Set(window.intervals?.titel(k) || []);
-    return w.events.filter(e => !c.hide.includes(e.c) && !known.has(e.t) && !(e.u && window.eintragen?.mine(e.u)) && !(api && isIv(by[e.c]))).filter(e => {
+    return (window.termin?.anwenden(w.events, w.at) || w.events).filter(e => !c.hide.includes(e.c) && !known.has(e.t) && !(e.u && window.eintragen?.mine(e.u)) && !(api && isIv(by[e.c]))).filter(e => {
       const id = JSON.stringify([e.t, e.s, e.e]); // derselbe Termin aus zwei Kalendern
       return !seen.has(id) && seen.add(id);
     }).flatMap(e => {
       if (e.a) return e.s <= k && (k < e.e || k === e.s) ? [{ ...e, time: '', o: 0 }] : [];
       const s = new Date(e.s), n = new Date(e.e), a = pk(k), b = pk(shift(k, 1));
       if (!(s < b && (n > a || (+s === +n && s >= a)))) return [];
-      return [{ ...e, s: +s, e: +n, time: s < a ? 'bis ' + (n >= b ? '24:00' : hm(n)) : hm(s), o: s < a ? 1 : +s }];
-    }).sort((x, y) => x.o - y.o).map(e => ({ ...e, color: colorOf(by[e.c]) }));
+      return [{ ...e, roh: [e.s, e.e], s: +s, e: +n, time: s < a ? 'bis ' + (n >= b ? '24:00' : hm(n)) : hm(s), o: s < a ? 1 : +s }];
+    }).sort((x, y) => x.o - y.o).map(e => ({ ...e, ak: window.termin?.kennung(e) || `${e.c}|${e.t}|${e.s}`, color: colorOf(by[e.c]) }));
   }
   const weeks = {}, asked = {};
   const monday = k => shift(k, -((pk(k).getDay() + 6) % 7));
@@ -138,7 +138,7 @@
     tint();
     document.querySelectorAll('#week .cal,#tList .cal').forEach(n => n.remove());
     document.querySelectorAll('#week .wd').forEach(w => w.querySelector('h3').insertAdjacentHTML('afterend',
-      onDay(w.dataset.k).map(e => `<div class="ev cal" style="--c:${e.color}">${e.time ? `<time>${e.time}</time>` : ''}${esc(e.t)}</div>`).join('')));
+      onDay(w.dataset.k).map(e => `<div class="ev cal" data-ak="${esc(e.ak)}" data-k="${w.dataset.k}" role="button" tabindex="0" style="--c:${e.color}">${e.time ? `<time>${e.time}</time>` : ''}${esc(e.t)}</div>`).join('')));
     const day = shownDay(), list = day ? onDay(day) : [];
     const empty = $('tList').querySelector('.empty');
     if (empty) empty.hidden = list.length > 0;
@@ -157,7 +157,7 @@
     try {
       const w = await load(k);
       if ((weeks[k]?.at || 0) > at) return;
-      window.eintragen?.abgleich(w.events, at);
+      window.eintragen?.abgleich(w, at, k, shift(k, 7));
       weeks[k] = { ...keep(w, weeks[k]), at };
       const c = read(CACHE);
       c[k] = weeks[k];
@@ -269,13 +269,13 @@
     location.reload();
   });
 
-  window.kalender = { anon: ANON, calendars, schreibbar, colorOf, isIv, conf, setConf: c => write(CONF, c), post, iso, onDay, ensureMonth, voraus, inkOn, trainColor };
+  window.kalender = { paint, anon: ANON, calendars, schreibbar, colorOf, isIv, conf, setConf: c => write(CONF, c), post, iso, onDay, ensureMonth, voraus, inkOn, trainColor };
   tint();
   card();
   observe();
   refresh();
   // Neu abholen, was gerade zu sehen ist
-  const reload = () => active(conf()) ? Promise.all([refresh(true), lastM && ensureMonth(...lastM, true)]).then(r => !r.includes(false)) : Promise.resolve(true);
+  const reload = () => active(conf()) ? Promise.all([refresh(true), lastM && ensureMonth(...lastM, true), next.from && voraus(Math.round((pk(next.to) - pk(next.from)) / 864e5), true)]).then(r => !r.includes(false)) : Promise.resolve(true);
   window.kalender.reload = reload;
   // Zurück aus einer anderen App: sofort holen und noch einmal etwas später,
   // weil das iPhone eine Änderung erst nach einigen Sekunden an iCloud gibt
