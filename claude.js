@@ -16,9 +16,12 @@
       const eintraege = window.tagesplan(k).filter(x => !(x.kind === 'train' && x.done)).slice(0, 40).map(x => {
         const cal = x.kind === 'cal', o = { titel: cut(x.text) || 'Termin', art: cal ? 'termin' : x.kind === 'train' ? 'training' : 'aufgabe', erledigt: !!x.done, beginn: null, ende: null };
         if (cal) { o.kalender = cut(cals.find(q => q.id === x.c)?.name, 40); o.farbe = x.color; if (x.time) { o.beginn = x.s; o.ende = x.e; } }
-        else if (x.time) { o.beginn = at(x.time); o.ende = o.beginn + (x.kind === 'train' ? Math.max(900, x.secs || 1800) : (x.dur || 30) * 60) * 1000; }
+        else if (x.todo) o.kalender = 'Erinnerungen'; // daran erkennt das Widget To-dos
+        if (!cal && x.time) { o.beginn = at(x.time); o.ende = o.beginn + (x.kind === 'train' ? Math.max(900, x.secs || 1800) : (x.dur || 30) * 60) * 1000; }
         return o;
       });
+      // Was von den letzten Tagen offen blieb, steht heute noch mit an
+      if (!n) for (const i of window.offenVonFrueher().slice(0, 10)) eintraege.push({ titel: cut(i.text) || 'To-do', art: 'aufgabe', erledigt: false, beginn: null, ende: null, kalender: 'Erinnerungen' });
       return { datum: k, eintraege, gewohnheiten: habitsDue(k).slice(0, 12).map(h => ({ name: cut(h.name, 40), erledigt: !!day(k).hab[h.id] })) };
     });
     const ziele = S.goals.slice(0, 6).map(g => { const s = g.steps || []; return { titel: cut(g.title, 60), prozent: s.length ? Math.round(s.filter(x => x.done).length / s.length * 100) : 0 }; });

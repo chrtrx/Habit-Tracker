@@ -65,6 +65,7 @@
     return { fest, trip, tripText: trip && (n > 1 ? `${cut(trip.text)}, Tag\u00a0${nth}\u00a0von\u00a0${n}` : cut(trip.text)) };
   }
   const liegen = () => { const t = todayK(), ab = key(addD(pk(t), -7)); return S.items.filter(i => i.date && i.date < t && i.date >= ab && E.istTodo(i) && !i.done && !i.egal && !E.doppelt(i, t)).sort((a, b) => b.date.localeCompare(a.date)); };
+  window.offenVonFrueher = liegen;
   // Tagesabschluss ab 18 Uhr: was heute noch offen ist, mit einem Tipp auf morgen
   const ABEND = 'planer:abend';
   const abends = () => { const t = todayK(), m = key(addD(pk(t), 1)); return new Date().getHours() < 18 || localStorage.getItem(ABEND) === t ? [] : S.items.filter(i => i.date === t && E.istTodo(i) && !i.done && !E.doppelt(i, m)); };
