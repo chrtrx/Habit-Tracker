@@ -1,4 +1,4 @@
-// Briefing als kurzer Text: erscheint beim ersten Öffnen am Morgen von selbst, später über das Menü oben rechts.
+// Briefing als kurzer Text: erscheint beim ersten Öffnen am Morgen von selbst, später über den Knopf oben rechts.
 (() => {
   const GESEHEN = 'planer:brief-tag'; // Tag des letzten Briefings, bleibt aus dem Backup
   const { S, key, addD, pk, todayK } = window.planer, iv = window.intervals, F = window.fitness;
@@ -64,9 +64,11 @@
 
   const knopf = document.createElement('button');
   knopf.id = 'brBtn';
-  knopf.innerHTML = 'Briefing<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18.5h18M7 18.5a5 5 0 0 1 10 0M12 6v3.5M4.8 10.3l1.9 1.9M19.2 10.3l-1.9 1.9"/></svg>';
+  knopf.className = 'ib';
+  knopf.setAttribute('aria-label', 'Briefing');
+  knopf.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18.5h18M7 18.5a5 5 0 0 1 10 0M12 6v3.5M4.8 10.3l1.9 1.9M19.2 10.3l-1.9 1.9"/></svg>';
   knopf.onclick = () => { hole(); zeige(); };
-  document.getElementById('menu').prepend(knopf);
+  document.getElementById('next').after(knopf);
 
   // Von selbst nur einmal am Tag, zwischen 5 und 11 Uhr, und nie über einer anderen Eingabe
   function morgens() {

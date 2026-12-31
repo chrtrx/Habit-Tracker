@@ -61,7 +61,7 @@ header .ib,header .pill{background:#17151a;box-shadow:inset 0 0 0 1px #ffffff1a}
 .yd{border-radius:28%}
 .in input,#nForm{border-radius:26px}.in input{padding-inline:18px}#nForm{padding-left:10px}#nForm button,.in .add{border-radius:26px}
 .pill,.lk.back{border-radius:999px}
-#tabs{border-radius:34px;background:#141217e6;-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}#tabs button{border-radius:28px}
+#tabs{border-radius:34px;background:#141217e6;-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}#tabs button{border-radius:28px}.tl{border-radius:28px}
 .fr b{color:#fff}.t-erholung .lk{color:#fff}
 .add,.acts button,.conn .pill,.more button,.zp .acts button,.toast button{border-radius:999px}.seg,.drei{border-radius:999px;background:#ffffff14}.seg button,.drei button{border-radius:999px}
 @media(max-width:374px){.tri b{font-size:18px}.tri div+div,.t-route .tri div+div{padding-left:7px}.seg button,.drei button{font-size:13.5px;padding:0;white-space:nowrap}.stat{gap:18px}.stat b{font-size:32px}.stat span{font-size:12px}.step b{min-width:50px;font-size:18px}}
@@ -135,5 +135,4 @@ header .ib,header .pill{background:#17151a;box-shadow:inset 0 0 0 1px #ffffff1a}
 :is(.mg .now,.rtag.now) b{box-shadow:inset 0 0 0 1.5px #ff453a,inset 0 0 10px #ff453a80}.rtag.now{color:#ff6961}.jm .t{box-shadow:0 0 0 1.2px #ff453a,0 0 8px #ff453a99;color:#ff6961}.jm .now b{color:#ff6961}
 #cBereit{--glut:#6a6374}#cBereit[data-s=g]{--glut:#1d8a5c}#cBereit[data-s=m]{--glut:#1f62b8}#cBereit[data-s=l]{--glut:#a8691a}#cBereit[data-s=n]{--glut:#b2332a}
 #brief{background:#0d0b11;box-shadow:inset 0 0 0 1px #b79df066,inset 0 0 30px #6a48cf73}
-#menu{background:#0d0b11f2;-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);box-shadow:0 14px 40px #000c,inset 0 0 0 1px #ffffff24}
 header .nav>:is(.ib,#todayBtn){background:none;box-shadow:none}

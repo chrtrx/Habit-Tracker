@@ -8,7 +8,7 @@
     ['koerper', 'Körper', ['cBereit', 'cErh', 'cForm', 'cVital', 'cTrain', 'cRoute', 'cBody', 'cCheck'], '<path d="M12 20s-8-4.6-8-10.4A4.4 4.4 0 0 1 12 7a4.4 4.4 0 0 1 8 2.6C20 15.4 12 20 12 20z"/>'],
     ['ziele', 'Ziele', ['cMind', 'cGoals', 'cHab', 'cWheel'], '<path d="M5 21V4h13l-3 4 3 4H5"/>'],
     ['jahr', 'Jahr', [], '<path d="M4 4h4v4H4zM10 4h4v4h-4zM16 4h4v4h-4zM4 10h4v4H4zM10 10h4v4h-4zM16 10h4v4h-4zM4 16h4v4H4zM10 16h4v4h-4z"/>'],
-    ['einst', 'Einstellungen', ['cKacheln', 'cModus', 'cConnect', 'cData']] // ohne Platz in der Leiste, öffnet über das Menü oben rechts
+    ['einst', 'Einstellungen', ['cKacheln', 'cModus', 'cConnect', 'cData'], '<circle cx="12" cy="12" r="3.2"/><path d="M12 3v2.6M12 18.4V21M3 12h2.6M18.4 12H21M5.6 5.6l1.9 1.9M16.5 16.5l1.9 1.9M5.6 18.4l1.9-1.9M16.5 7.5l1.9-1.9"/><circle cx="12" cy="12" r="6.6"/>']
   ];
   const known = Object.fromEntries(TABS.flatMap(([t, , ids]) => ids.map(id => [id, t])));
   // Diese Karten ersetzt heute.js durch Kacheln, sie laufen unsichtbar weiter
@@ -141,7 +141,14 @@
   const nav = document.createElement('nav');
   nav.id = 'tabs';
   nav.setAttribute('aria-label', 'Bereiche');
-  nav.innerHTML = TABS.filter(x => x[3]).map(([t, l, , p]) => `<button data-t="${t}"><svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>${l}</button>`).join('');
+  // Fünf Bereiche sind zu sehen, Einstellungen und Suchen liegen rechts daneben und kommen beim Wischen
+  nav.innerHTML = '<div class="tl">' + TABS.map(([t, l, , p]) => `<button data-t="${t}"${t === 'einst' ? ' id="setBtn"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>${l}</button>`).join('') + '</div>';
+  const tl = nav.firstElementChild;
+  // Nur in den Einstellungen bleibt die Leiste verschoben, sonst rutscht sie an den Anfang zurück
+  const insBild = weich => tl.scrollTo({ left: tab === 'einst' ? tl.scrollWidth : 0, behavior: weich === true && !matchMedia('(prefers-reduced-motion:reduce)').matches ? 'smooth' : 'auto' });
+  const rand = () => tl.classList.toggle('mehr', tl.scrollLeft + tl.clientWidth < tl.scrollWidth - 4);
+  tl.addEventListener('scroll', rand, { passive: true });
+  new ResizeObserver(() => { insBild(); rand(); }).observe(tl);
   document.body.append(nav);
   // Beim Verlassen der Einstellungen geht die Unterseite zu
   const schliess = () => { con.classList.remove('unter'); con.querySelectorAll('.conn.auf').forEach(c => { c.classList.remove('auf'); c.querySelector('.hd')?.setAttribute('aria-expanded', false); }); };
@@ -151,6 +158,7 @@
     // Neue, noch unbekannte Karten landen unter „Jahr“, damit nichts verschwindet
     document.querySelectorAll('main .card').forEach(c => c.classList.toggle('show', tabOf(c.id) === t));
     nav.querySelectorAll('button').forEach(b => b.dataset.t === t ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+    insBild(true);
     dispatchEvent(new CustomEvent('tab', { detail: t }));
     if (stay) return;
     scrollTo(0, 0);
@@ -159,34 +167,10 @@
       if (s && n) s.scrollLeft = n.offsetLeft - s.clientWidth / 2;
     }
   }
-  nav.onclick = e => { const b = e.target.closest('[data-t]'); if (b) show(b.dataset.t); };
-
-  /* ---- Menü oben rechts: Suchen, Briefing und Einstellungen. In den Einstellungen wird der Knopf zum Schließen ---- */
-  const set = document.createElement('button'), mehr = document.createElement('button'), menu = document.createElement('div'), leiste = document.querySelector('header .nav');
+  // Noch ein Tipp auf „Einstellungen“ führt zurück zur Seite davor
   let woher = 'heute';
-  const X = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>', PUNKTE = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>';
-  set.id = 'setBtn';
-  set.innerHTML = 'Einstellungen <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 3v2.6M12 18.4V21M3 12h2.6M18.4 12H21M5.6 5.6l1.9 1.9M16.5 16.5l1.9 1.9M5.6 18.4l1.9-1.9M16.5 7.5l1.9-1.9"/><circle cx="12" cy="12" r="6.6"/></svg>';
-  set.onclick = () => show('einst');
-  mehr.id = 'meBtn';
-  mehr.className = 'ib';
-  mehr.setAttribute('aria-controls', 'menu');
-  menu.id = 'menu';
-  menu.hidden = true;
-  menu.append(set);
-  leiste.append(mehr, menu);
-  const oeffnen = auf => { menu.hidden = !auf; if (tab !== 'einst') mehr.setAttribute('aria-expanded', auf); };
-  mehr.onclick = () => tab === 'einst' ? show(woher) : oeffnen(menu.hidden);
-  // Jeder Tipp daneben und jede Auswahl schließt
-  document.addEventListener('click', e => { if (!menu.hidden && !mehr.contains(e.target)) oeffnen(false); });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !menu.hidden) { oeffnen(false); mehr.focus(); } });
-  addEventListener('tab', ({ detail: t }) => {
-    if (t !== 'einst') woher = t;
-    oeffnen(false);
-    t === 'einst' ? mehr.removeAttribute('aria-expanded') : mehr.setAttribute('aria-expanded', false);
-    mehr.setAttribute('aria-label', t === 'einst' ? 'Einstellungen schließen' : 'Menü');
-    mehr.innerHTML = t === 'einst' ? X : PUNKTE;
-  });
+  addEventListener('tab', ({ detail: t }) => { if (t !== 'einst') woher = t; });
+  nav.onclick = e => { const t = e.target.closest('[data-t]')?.dataset.t; if (t) show(t === 'einst' && tab === 'einst' ? woher : t); else insBild(true); };
   const kc = document.createElement('section');
   kc.className = 'card w12';
   kc.id = 'cKacheln';
@@ -232,11 +216,14 @@
   document.addEventListener('click', e => {
     if (tab === 'woche' && e.target.closest('[data-a]')?.dataset.a === 'go') show('heute');
   });
-  // Im Wochen-Tab blättern die Pfeile wochenweise
-  for (const id of ['prev', 'next']) {
-    $(id)?.addEventListener('click', e => {
-      if (e.isTrusted && tab === 'woche') for (let i = 0; i < 6; i++) $(id).click();
-    });
+  // Blättern in der Karte selbst: data-tage ist die Zahl der Tage
+  document.addEventListener('click', e => { const n = +e.target.closest?.('[data-tage]')?.dataset.tage; for (let i = 0; i < Math.abs(n); i++) $(n > 0 ? 'next' : 'prev').click(); });
+  for (const id of ['bDate', 'cDate']) {
+    const um = document.createElement('span');
+    um.className = 'um';
+    $(id).replaceWith(um);
+    um.innerHTML = '<button data-tage="-1" aria-label="Vorheriger Tag">‹</button><button data-tage="1" aria-label="Nächster Tag">›</button>';
+    um.firstChild.after(Object.assign(document.createElement('small'), { id }));
   }
 
   /* ---- Nach Mitternacht wieder auf heute springen ---- */
