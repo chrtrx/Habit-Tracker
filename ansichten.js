@@ -14,7 +14,11 @@
   seg.className = 'seg'; seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', 'Ansicht der Woche');
   seg.innerHTML = '<button data-an="liste">Tage</button><button data-an="raster">Zeitraster</button>';
   box.className = 'wras'; box.tabIndex = -1;
-  karte.querySelector('.hd').after(seg, box);
+  const blatt = document.createElement('div');
+  blatt.className = 'wn';
+  blatt.innerHTML = '<button data-tage="-7" aria-label="Vorherige Woche">‹</button><button data-tage="7" aria-label="Nächste Woche">›</button>';
+  blatt.firstChild.after(seg);
+  karte.querySelector('.hd').after(blatt, box);
   const raster = () => localStorage.getItem(ART) === 'raster'; // die Tageskarten sind der Standard
   function art() {
     karte.classList.toggle('raster', raster());

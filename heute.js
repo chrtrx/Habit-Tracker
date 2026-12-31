@@ -469,7 +469,7 @@
     document.querySelector('header h1').textContent = t === 'heute' ? `${innerWidth < 900 ? WD[d.getDay()].slice(0, 2) + '.' : WD[d.getDay()]}, ${d.getDate()}. ${MON[d.getMonth()]}` : app.TABS.find(x => x[0] === t)[1];
     $('todayBtn').hidden = isT;
     document.body.dataset.tab = t;
-    for (const id of ['prev', 'next']) $(id).hidden = !['heute', 'woche', 'koerper'].includes(t);
+    for (const id of ['prev', 'next']) $(id).hidden = true; // geblättert wird in den Karten und durch Wischen
     $('editBtn').hidden = ed.hidden; // Anpassen beginnt in den Einstellungen, hier schließt man es nur
   }
   function arrange(t) {
