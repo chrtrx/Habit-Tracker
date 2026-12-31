@@ -148,6 +148,15 @@
     if (nacht && !rest.length) return [a, 'Der neue Tag ist noch frei.'];
     return [a, diff < 0 ? 'Hier ist nichts eingetragen.' : diff ? 'Noch ist alles frei.' : rest.length ? 'Für heute ist alles geschafft.' : `Der ${h < 18 ? 'Tag' : 'Abend'} gehört dir.`];
   }
+  // Briefing unter der Begrüßung: Schlaf, HRV, Ruhepuls und Form, nur mit Werten von heute. Fehlt die Nacht noch, steht das da
+  function briefing() {
+    const t = todayK();
+    if (!form || S.view !== t || new Date().getHours() < 5) return '';
+    const w = f => form[f]?.d === t && form[f].v > 0 ? form[f].v : null, s = w('sleepSecs'), f = form.ctl?.d === t && form.now ? sign(F(form.now)) : null, m = s && Math.round(s / 60);
+    const l = [['Schlaf', s && `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`, 'h'], ['HRV', w('hrv') && Math.round(w('hrv')), 'ms'], ['Ruhepuls', w('restingHR') && Math.round(w('restingHR')), ''], ['Form', f, '']].filter(x => x[1]);
+    const offen = !s && form.sleepSecs ? '<small>Die Nacht ist noch nicht von der Uhr übertragen.</small>' : '';
+    return l.length || offen ? `<button class="brf" data-go="koerper">${l.length ? `<span class="bz">${l.map(([n, v, e]) => `<span><i>${n}</i> <b>${v}</b>${e ? ` <u>${e}</u>` : ''}</span>`).join('')}</span>` : ''}${offen}</button>` : '';
+  }
   // Zahlen in Punktschrift, der Doppelpunkt wird gezeichnet
   // Große Zahlen aus feinen, offenen Ringen
   const GLYPH = { 0: 'ehhhhhe', 1: '4c4444e', 2: 'eh1248v', 3: 'eh161he', 4: '26aiv22', 5: 'vgu11he', 6: '68guhhe', 7: 'v124488', 8: 'ehhehhe', 9: 'ehhf12c', '+': '044v440', '−': '000v000', '/': '01248g0' };
@@ -176,7 +185,7 @@
   const hd = (t, s = '') => `<div class="h"><h2>${t}</h2><small>${s}</small></div>`;
   const TILES = {
     wetter: { name: 'Wetter', html: () => window.wetter.html() },
-    gruss: { name: 'Begrüßung', html() { const [a, b] = gruss(); return `<p>${esc(a)}.<span>${esc(b)}</span></p>`; } },
+    gruss: { name: 'Begrüßung', html() { const [a, b] = gruss(); return `<p>${esc(a)}.<span>${esc(b)}</span></p>${briefing()}`; } },
     // Nur Aufgaben ohne Uhrzeit: Was eine Uhrzeit hatte, gilt am nächsten Tag als vorbei
     rest: {
       name: 'Offen geblieben', html() {
@@ -615,6 +624,13 @@
   if (iv.connected()) addEventListener('auffrischen', () => {
     iv.form().then(f => { if (f) { form = f; dispatchEvent(new CustomEvent('form', { detail: f })); paint(); } });
     iv.route().then(r => { if (r) { route = r; paint(); } });
+  });
+  // Solange die Nacht fehlt, bei jedem Öffnen nachsehen, höchstens alle 2 Minuten
+  let gesehen = Date.now();
+  if (iv.connected()) document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible' || form?.sleepSecs?.d === todayK() || Date.now() - gesehen < 12e4) return;
+    gesehen = Date.now();
+    dispatchEvent(new Event('auffrischen'));
   });
   /* ---- Wischen: Seite umblättern oder Aufgabe löschen ---- */
   const calm = matchMedia('(prefers-reduced-motion:reduce)');
