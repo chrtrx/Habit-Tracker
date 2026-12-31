@@ -8,7 +8,7 @@
     ['koerper', 'Körper', ['cBereit', 'cErh', 'cForm', 'cVital', 'cTrain', 'cRoute', 'cBody', 'cCheck'], '<path d="M12 20s-8-4.6-8-10.4A4.4 4.4 0 0 1 12 7a4.4 4.4 0 0 1 8 2.6C20 15.4 12 20 12 20z"/>'],
     ['ziele', 'Ziele', ['cMind', 'cGoals', 'cHab', 'cWheel'], '<path d="M5 21V4h13l-3 4 3 4H5"/>'],
     ['jahr', 'Jahr', [], '<path d="M4 4h4v4H4zM10 4h4v4h-4zM16 4h4v4h-4zM4 10h4v4H4zM10 10h4v4h-4zM16 10h4v4h-4zM4 16h4v4H4zM10 16h4v4h-4z"/>'],
-    ['einst', 'Einstellungen', ['cKacheln', 'cModus', 'cConnect', 'cData']] // ohne Platz in der Leiste, öffnet über das Zahnrad
+    ['einst', 'Einstellungen', ['cKacheln', 'cModus', 'cConnect', 'cData']] // ohne Platz in der Leiste, öffnet über das Menü oben rechts
   ];
   const known = Object.fromEntries(TABS.flatMap(([t, , ids]) => ids.map(id => [id, t])));
   // Diese Karten ersetzt heute.js durch Kacheln, sie laufen unsichtbar weiter
@@ -161,18 +161,31 @@
   }
   nav.onclick = e => { const b = e.target.closest('[data-t]'); if (b) show(b.dataset.t); };
 
-  /* ---- Einstellungen: ein Zahnrad auf jeder Seite, jede Verbindung öffnet ihre eigene Unterseite ---- */
-  const set = document.createElement('button');
+  /* ---- Menü oben rechts: Suchen, Briefing und Einstellungen. In den Einstellungen wird der Knopf zum Schließen ---- */
+  const set = document.createElement('button'), mehr = document.createElement('button'), menu = document.createElement('div'), leiste = document.querySelector('header .nav');
   let woher = 'heute';
+  const X = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>', PUNKTE = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>';
   set.id = 'setBtn';
-  set.className = 'ib';
-  document.querySelector('header .nav').append(set);
-  set.onclick = () => show(tab === 'einst' ? woher : 'einst');
+  set.innerHTML = 'Einstellungen <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 3v2.6M12 18.4V21M3 12h2.6M18.4 12H21M5.6 5.6l1.9 1.9M16.5 16.5l1.9 1.9M5.6 18.4l1.9-1.9M16.5 7.5l1.9-1.9"/><circle cx="12" cy="12" r="6.6"/></svg>';
+  set.onclick = () => show('einst');
+  mehr.id = 'meBtn';
+  mehr.className = 'ib';
+  mehr.setAttribute('aria-controls', 'menu');
+  menu.id = 'menu';
+  menu.hidden = true;
+  menu.append(set);
+  leiste.append(mehr, menu);
+  const oeffnen = auf => { menu.hidden = !auf; if (tab !== 'einst') mehr.setAttribute('aria-expanded', auf); };
+  mehr.onclick = () => tab === 'einst' ? show(woher) : oeffnen(menu.hidden);
+  // Jeder Tipp daneben und jede Auswahl schließt
+  document.addEventListener('click', e => { if (!menu.hidden && !mehr.contains(e.target)) oeffnen(false); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !menu.hidden) { oeffnen(false); mehr.focus(); } });
   addEventListener('tab', ({ detail: t }) => {
     if (t !== 'einst') woher = t;
-    set.setAttribute('aria-label', t === 'einst' ? 'Einstellungen schließen' : 'Einstellungen');
-    set.innerHTML = t === 'einst' ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>'
-      : '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 3v2.6M12 18.4V21M3 12h2.6M18.4 12H21M5.6 5.6l1.9 1.9M16.5 16.5l1.9 1.9M5.6 18.4l1.9-1.9M16.5 7.5l1.9-1.9"/><circle cx="12" cy="12" r="6.6"/></svg>';
+    oeffnen(false);
+    t === 'einst' ? mehr.removeAttribute('aria-expanded') : mehr.setAttribute('aria-expanded', false);
+    mehr.setAttribute('aria-label', t === 'einst' ? 'Einstellungen schließen' : 'Menü');
+    mehr.innerHTML = t === 'einst' ? X : PUNKTE;
   });
   const kc = document.createElement('section');
   kc.className = 'card w12';

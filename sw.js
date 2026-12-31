@@ -1,6 +1,6 @@
-const CACHE = 'planer-v68';
+const CACHE = 'planer-v69';
 const FONTS = 'planer-fonts-v1';
-const ASSETS = ['./', './index.html', './app.css', './dunkel.css', './modus.js', './wetter.js', './doto.woff2', './fitness.js', './app.js', './intervals.js', './kalender.js', './koerper.js', './bereit.js', './eintragen.js', './eintrag.js', './termin.js', './zeitstrahl.js', './neu.js', './heute.js', './woche.js', './ansichten.js', './einheit.js', './brett.js', './mindmap.js', './karte.js', './geheim.js', './eingabe.js', './widget.js', './erinnern.js', './claude.js', './abgleich.js', './aufgaben.js', './geraete.js', './manifest.json', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
+const ASSETS = ['./', './index.html', './app.css', './dunkel.css', './modus.js', './wetter.js', './doto.woff2', './fitness.js', './app.js', './intervals.js', './kalender.js', './koerper.js', './bereit.js', './eintragen.js', './eintrag.js', './termin.js', './zeitstrahl.js', './neu.js', './heute.js', './woche.js', './ansichten.js', './einheit.js', './brett.js', './mindmap.js', './karte.js', './geheim.js', './eingabe.js', './widget.js', './erinnern.js', './briefing.js', './claude.js', './abgleich.js', './aufgaben.js', './geraete.js', './manifest.json', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));

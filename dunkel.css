@@ -134,3 +134,6 @@ header .ib,header .pill{background:#17151a;box-shadow:inset 0 0 0 1px #ffffff1a}
 /* Heute im Kalender: roter Ring, passend zur Uhrzeit-Linie */
 :is(.mg .now,.rtag.now) b{box-shadow:inset 0 0 0 1.5px #ff453a,inset 0 0 10px #ff453a80}.rtag.now{color:#ff6961}.jm .t{box-shadow:0 0 0 1.2px #ff453a,0 0 8px #ff453a99;color:#ff6961}.jm .now b{color:#ff6961}
 #cBereit{--glut:#6a6374}#cBereit[data-s=g]{--glut:#1d8a5c}#cBereit[data-s=m]{--glut:#1f62b8}#cBereit[data-s=l]{--glut:#a8691a}#cBereit[data-s=n]{--glut:#b2332a}
+#brief{background:#0d0b11;box-shadow:inset 0 0 0 1px #b79df066,inset 0 0 30px #6a48cf73}
+#menu{background:#0d0b11f2;-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);box-shadow:0 14px 40px #000c,inset 0 0 0 1px #ffffff24}
+header .nav>:is(.ib,#todayBtn){background:none;box-shadow:none}
