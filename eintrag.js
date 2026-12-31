@@ -321,9 +321,7 @@ window.eintrag = (() => {
   const LUPE = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>';
   const knopf = document.createElement('button');
   knopf.id = 'suBtn';
-  knopf.className = 'ib';
-  knopf.setAttribute('aria-label', 'Suchen');
-  knopf.innerHTML = LUPE;
+  knopf.innerHTML = 'Suchen' + LUPE;
   knopf.onclick = suchen;
   $('setBtn').before(knopf);
 
