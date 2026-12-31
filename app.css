@@ -527,3 +527,16 @@ button.tr{flex:none;position:relative;width:44px;height:42px;padding:0;backgroun
 .bt{list-style:none;margin:12px 0 0;padding:0}.bt li{padding:12px 0;border-top:1px solid var(--line)}.bt li>div{display:flex;justify-content:space-between;align-items:baseline;font-size:16px}.bt b{font-size:18px;font-weight:400}.bt i{display:block;height:3px;margin:6px 0 8px;border-radius:2px;background:var(--track)}.bt u{display:block;height:100%;border-radius:2px;background:var(--b)}.bt p{margin:0;font-size:14px;line-height:1.4;color:var(--mute)}
 #cBereit summary{min-height:44px;display:flex;align-items:center;color:var(--acc2);font-weight:500;cursor:pointer}#cBereit details p{margin:0;font-size:14px}
 @media(max-width:374px){.bw{grid-template-columns:96px minmax(0,1fr);gap:14px}.bw svg{width:96px;height:96px}}
+/* Leiste unten: flach und schmal, nur Symbole. Die ganze Höhe von 44 px bleibt antippbar, der helle Kreis ist kleiner gezeichnet */
+@media(max-width:899px){
+  html{--unten:calc(68px + env(safe-area-inset-bottom)*.6)}
+  .wrap{padding-bottom:calc(98px + env(safe-area-inset-bottom))}
+  .toast{bottom:calc(76px + env(safe-area-inset-bottom))}
+  #tabs{left:0;right:52px;width:min(250px,100vw - 84px);padding:0;border-radius:22px}
+  .tl{border-radius:22px}
+  #tabs .tl button,#tabs .tl :is(#setBtn,#suBtn){flex:0 0 20%;height:44px;min-height:0;padding:0;gap:0;border:4px solid transparent;border-radius:22px;background-clip:padding-box;font-size:0}
+  #tabs .tl svg{width:21px;height:21px}
+  #plus{width:44px;height:44px}#plus svg{width:21px;height:21px}
+  .wras{height:max(400px,calc(100svh - 264px - env(safe-area-inset-top) - env(safe-area-inset-bottom)*.6))}
+}
+@media(min-width:700px) and (max-width:899px) and (min-height:600px){#heute>.t-plan{height:calc(100svh - var(--rand) - 86px - env(safe-area-inset-bottom)*.6)}}
