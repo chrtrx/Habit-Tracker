@@ -145,7 +145,8 @@
   nav.innerHTML = '<div class="tl">' + TABS.map(([t, l, , p]) => `<button data-t="${t}"${t === 'einst' ? ' id="setBtn"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>${l}</button>`).join('') + '</div>';
   const tl = nav.firstElementChild;
   // Nur in den Einstellungen bleibt die Leiste verschoben, sonst rutscht sie an den Anfang zurück
-  const insBild = weich => tl.scrollTo({ left: tab === 'einst' ? tl.scrollWidth : 0, behavior: weich === true && !matchMedia('(prefers-reduced-motion:reduce)').matches ? 'smooth' : 'auto' });
+  const ruhig = matchMedia('(prefers-reduced-motion:reduce)');
+  const insBild = weich => tl.scrollTo({ left: tab === 'einst' ? tl.scrollWidth : 0, behavior: weich === true && !ruhig.matches ? 'smooth' : 'auto' });
   const rand = () => tl.classList.toggle('mehr', tl.scrollLeft + tl.clientWidth < tl.scrollWidth - 4);
   tl.addEventListener('scroll', rand, { passive: true });
   new ResizeObserver(() => { insBild(); rand(); }).observe(tl);
@@ -153,14 +154,16 @@
   // Beim Verlassen der Einstellungen geht die Unterseite zu
   const schliess = () => { con.classList.remove('unter'); con.querySelectorAll('.conn.auf').forEach(c => { c.classList.remove('auf'); c.querySelector('.hd')?.setAttribute('aria-expanded', false); }); };
   function show(t, stay) {
-    if (t !== tab) schliess();
+    const neu = t !== tab;
+    if (neu) schliess();
     tab = t;
     // Neue, noch unbekannte Karten landen unter „Jahr“, damit nichts verschwindet
     document.querySelectorAll('main .card').forEach(c => c.classList.toggle('show', tabOf(c.id) === t));
     nav.querySelectorAll('button').forEach(b => b.dataset.t === t ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
-    insBild(true);
+    requestAnimationFrame(() => insBild(true)); // erst nach dem Umbau messen
     dispatchEvent(new CustomEvent('tab', { detail: t }));
     if (stay) return;
+    if (neu && !ruhig.matches) document.querySelector('main').animate([{ opacity: .3 }, { opacity: 1 }], { duration: 160, easing: 'ease-out' });
     scrollTo(0, 0);
     if (t === 'jahr') {
       const s = $('year')?.parentElement, n = $('year')?.querySelector('.now');

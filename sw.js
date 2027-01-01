@@ -1,4 +1,4 @@
-const CACHE = 'planer-v72';
+const CACHE = 'planer-v73';
 const FONTS = 'planer-fonts-v1';
 const ASSETS = ['./', './index.html', './app.css', './dunkel.css', './modus.js', './wetter.js', './doto.woff2', './fitness.js', './app.js', './intervals.js', './kalender.js', './koerper.js', './bereit.js', './eintragen.js', './eintrag.js', './termin.js', './zeitstrahl.js', './neu.js', './heute.js', './woche.js', './ansichten.js', './einheit.js', './brett.js', './mindmap.js', './karte.js', './geheim.js', './eingabe.js', './widget.js', './erinnern.js', './briefing.js', './claude.js', './abgleich.js', './aufgaben.js', './geraete.js', './manifest.json', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
@@ -28,17 +28,13 @@ self.addEventListener('fetch', e => {
   }
   if (origin !== self.location.origin) return;
 
-  // Erst Netz, dann Cache: Updates sind sofort da, offline läuft die letzte Version.
-  // Bei schlechtem Empfang springt nach 3 s der Cache ein.
-  e.respondWith((async () => {
-    const cache = await caches.open(CACHE);
-    const net = fetch(e.request, { cache: 'no-cache' }).then(r => { if (r.ok) cache.put(e.request, r.clone()); return r; });
-    net.catch(() => {});
-    const cached = await cache.match(e.request, { ignoreSearch: true });
-    if (!cached) return net;
-    const slow = new Promise(r => setTimeout(() => r(cached), 3000));
-    return Promise.race([net.then(r => r.ok ? r : cached, () => cached), slow]);
-  })());
+  // Erst Cache, damit die App ohne Warten startet. Eine neue Version bringt ein neuer CACHE-Name:
+  // Der Browser sieht bei jedem Öffnen nach sw.js, und app.js lädt dann einmal neu.
+  const netz = async () => { const r = await fetch(e.request, { cache: 'no-cache' }); if (r.ok) await (await caches.open(CACHE)).put(e.request, r.clone()); return r; };
+  const da = caches.open(CACHE).then(c => c.match(e.request, { ignoreSearch: true }));
+  e.respondWith(da.then(hit => hit || netz()));
+  // Nach dem Start in Ruhe abgleichen, falls beim Einrichten eine veraltete Datei dabei war
+  e.waitUntil(da.then(hit => hit && new Promise(r => setTimeout(r, 4000)).then(netz)).catch(() => {}));
 });
 
 // Erinnerungen. Neuere iPhones zeigen sie selbst an, dieser Weg gilt für alle anderen.
