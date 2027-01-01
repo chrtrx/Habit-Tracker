@@ -539,3 +539,6 @@ button.tr{flex:none;position:relative;width:44px;height:42px;padding:0;backgroun
   .wras{height:max(400px,calc(100svh - 264px - env(safe-area-inset-top) - env(safe-area-inset-bottom)*.6))}
 }
 @media(min-width:700px) and (max-width:899px) and (min-height:600px){#heute>.t-plan{height:calc(100svh - var(--rand) - 86px - env(safe-area-inset-bottom)*.6)}}
+/* Alle Fenster gleiten gleich herein, der Hintergrund blendet weich ab */
+:is(.fen,#einheit)[open]{animation:blatt .32s cubic-bezier(.2,.8,.2,1)}dialog[open]::backdrop{animation:ab .22s ease-out}@keyframes ab{from{opacity:0}}
+@media(prefers-reduced-motion:reduce){:is(.fen,#einheit)[open],dialog[open]::backdrop{animation:none}}

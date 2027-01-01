@@ -34,7 +34,9 @@
   // Erste Zeile der Notiz, solange der Eintrag zugeklappt ist
   const vor = x => x.notiz && x.id !== openId ? `<small class="vor">${esc(x.notiz.split('\n')[0])}</small>` : '';
   const bisUhr = id => { const i = S.items.find(x => x.id === id), d = pk(i.date); d.setHours(0, +i.time.slice(0, 2) * 60 + +i.time.slice(3, 5) + (i.dur || 30)); return d.toTimeString().slice(0, 5); };
-  const tablet = () => innerWidth >= 700 && innerHeight >= 600, quer = () => innerWidth >= 1060 && tablet();
+  // matchMedia statt innerWidth: das erzwingt beim Zeichnen kein neues Vermessen der Seite
+  const mTab = matchMedia('(min-width:700px) and (min-height:600px)'), mQuer = matchMedia('(min-width:1060px) and (min-height:600px)'), mHandy = matchMedia('(max-width:899.98px)');
+  const tablet = () => mTab.matches, quer = () => mQuer.matches;
   function plan(k) {
     const cal = (window.kalender?.onDay(k) || []).map(e => ({ kind: 'cal', time: e.time, sort: e.time ? (e.time.startsWith('bis') ? '00:01' : e.time) : '00:00', text: e.t, sub: e.l || (e.time ? '' : 'Ganztägig'), color: e.color, c: e.c, s: e.s, e: e.e, ev: e }));
     const train = iv.itemsOn(k).map(t => ({ ...t, time: t.time || (t.done && !t.hand ? '' : zeit.trainTime(k, t.name)) })).map(t => ({ kind: 'train', id: zeit.tid(k, t.name), time: t.time, sort: t.time || '98', text: t.name, sub: [t.art !== t.name && t.art, iv.dur(t.secs)].filter(Boolean).join(', '), done: t.done, secs: t.secs, art: t.art, hand: t.hand, pid: t.done && !t.hand ? '' : t.id }));
@@ -361,7 +363,7 @@
 
   /* ---- Einrasten: immer so viele Kacheln je Bildschirm, wie ganz hineinpassen ---- */
   function pages() {
-    const doc = document.documentElement, phone = innerWidth < 900 && !tablet() && app.tab() === 'heute' && !document.body.classList.contains('editing');
+    const doc = document.documentElement, phone = app.tab() === 'heute' && mHandy.matches && !tablet() && !document.body.classList.contains('editing');
     doc.classList.toggle('rasten', phone);
     if (!phone) return;
     if (document.activeElement?.matches('input,textarea')) return; // Tastatur offen: nichts verschieben
@@ -388,7 +390,8 @@
   }
   // Ändert eine Kachel ihre Größe, verschieben sich auch die Seiten
   let later = 0;
-  const sizes = new ResizeObserver(() => { cancelAnimationFrame(later); later = requestAnimationFrame(() => { pages(); lock(); }); });
+  const messen = () => { cancelAnimationFrame(later); later = requestAnimationFrame(() => { pages(); lock(); }); };
+  const sizes = new ResizeObserver(messen);
   const pad = () => { const cs = getComputedStyle(document.documentElement); return [parseFloat(cs.scrollPaddingTop) || 0, parseFloat(cs.scrollPaddingBottom) || 0]; };
   function lock() {
     const s = els.plan.querySelector('.zs');
@@ -415,8 +418,8 @@
   addEventListener('touchstart', () => { touch = hand = true; way = 0; }, { passive: true });
   for (const t of ['touchend', 'touchcancel']) addEventListener(t, e => { touch = e.touches.length > 0; quiet(); }, { passive: true });
   for (const e of Object.values(els)) sizes.observe(e);
-  addEventListener('focusout', () => { cancelAnimationFrame(later); later = requestAnimationFrame(pages); });
-  addEventListener('resize', () => { if (!document.activeElement?.matches('input,textarea')) paint(); });
+  addEventListener('focusout', messen);
+  addEventListener('resize', () => { if (!document.activeElement?.matches('input,textarea')) soon(); });
 
   let shape = '';
   function paint() {
@@ -459,14 +462,14 @@
       if (strahl) strahl.scrollTop = at;
     }
     head();
-    pages();
+    messen(); // einmal je Bild, auch wenn mehrmals gezeichnet wird
     paintBody();
     zeit.after(els.plan);
     if (els.verlauf.isConnected && !els.verlauf.querySelector('.fd')?.textContent) window.fitness.settle();
   }
   function head() {
     const d = pk(S.view), t = app.tab(), isT = S.view === todayK();
-    document.querySelector('header h1').textContent = t === 'heute' ? `${innerWidth < 900 ? WD[d.getDay()].slice(0, 2) + '.' : WD[d.getDay()]}, ${d.getDate()}. ${MON[d.getMonth()]}` : app.TABS.find(x => x[0] === t)[1];
+    document.querySelector('header h1').textContent = t === 'heute' ? `${mHandy.matches ? WD[d.getDay()].slice(0, 2) + '.' : WD[d.getDay()]}, ${d.getDate()}. ${MON[d.getMonth()]}` : app.TABS.find(x => x[0] === t)[1];
     $('todayBtn').hidden = isT;
     document.body.dataset.tab = t;
     for (const id of ['prev', 'next']) $(id).hidden = true; // geblättert wird in den Karten und durch Wischen
@@ -595,26 +598,33 @@
   });
 
   // Der Planer zeichnet nach jeder Änderung seine Karten neu, dann ziehen wir nach
-  let queued = false;
-  const soon = () => { if (!queued) { queued = true; queueMicrotask(() => { queued = false; paint(); }); } };
-  const mo = new MutationObserver(soon);
+  // Höchstens einmal je Bild, beim Start kommen die Daten sonst in einem Dutzend Schritten
+  let queued = 0;
+  const soon = () => { queued ||= requestAnimationFrame(() => { queued = 0; paint(); }); };
+  // Nach einem Tipp sofort, sonst träfe ein schneller zweiter Tipp noch den alten Knopf
+  let gestartet = false, dran = false;
+  addEventListener('load', () => setTimeout(() => { gestartet = true; }, 800));
+  const gleich = () => { if (!gestartet) return soon(); if (!dran) { dran = true; queueMicrotask(() => { dran = false; paint(); }); } };
+  const mo = new MutationObserver(gleich);
   ['tList', 'inbox', 'week', 'habits', 'body', 'energy', 'goals'].forEach(id => mo.observe($(id), { childList: true }));
   addEventListener('intervals', soon);
   addEventListener('kalender', soon);
+  let davor = '';
   addEventListener('tab', e => {
+    const neu = e.detail !== davor;
+    davor = e.detail;
     closeEdit();
     arrange(e.detail);
     head();
-    pages();
-    if (e.detail !== 'heute') return;
+    if (e.detail !== 'heute') return messen();
     if (!els.plan.querySelector('.zs')?.scrollTop) zeit.recenter();
-    paint();
+    neu && document.readyState !== 'loading' ? paint() : soon(); // beim Start und ohne Wechsel reicht einmal je Bild
   });
-  if (iv.connected()) iv.form().then(f => { if (f) form = f; paint(); });
-  if (iv.connected()) iv.route().then(r => { route = r; paint(); });
+  if (iv.connected()) iv.form().then(f => { if (f) form = f; soon(); });
+  if (iv.connected()) iv.route().then(r => { route = r; soon(); });
   if (iv.connected()) addEventListener('auffrischen', () => {
-    iv.form().then(f => { if (f) { form = f; dispatchEvent(new CustomEvent('form', { detail: f })); paint(); } });
-    iv.route().then(r => { if (r) { route = r; paint(); } });
+    iv.form().then(f => { if (f) { form = f; dispatchEvent(new CustomEvent('form', { detail: f })); soon(); } });
+    iv.route().then(r => { if (r) { route = r; soon(); } });
   });
   /* ---- Wischen: Seite umblättern oder Aufgabe löschen ---- */
   const calm = matchMedia('(prefers-reduced-motion:reduce)');
@@ -625,7 +635,7 @@
     const go = () => el === els.monat ? flip(dir) : el === els.tage ? woche(dir) : hold(el, () => $(dir > 0 ? 'next' : dir < 0 ? 'prev' : 'todayBtn').click());
     if (!dir || calm.matches) { el.style.transform = ''; go(); return; }
     const from = el.style.transform || 'none', away = `perspective(900px) translateX(${-dir * 60}%) rotateY(${dir * 28}deg)`;
-    el.animate([{ transform: from, opacity: 1 }, { transform: away, opacity: 0 }], { duration: 150, easing: 'ease-in' }).finished.then(() => {
+    el.animate([{ transform: from, opacity: 1 }, { transform: away, opacity: 0 }], { duration: 130, easing: 'cubic-bezier(.3,.5,.7,1)' }).finished.then(() => {
       el.style.transform = '';
       go();
       el.animate([{ transform: `perspective(900px) translateX(${dir * 40}%) rotateY(${-dir * 18}deg)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 220, easing: 'cubic-bezier(.2,.8,.2,1)' });
@@ -644,11 +654,11 @@
     const tile = e.target.closest('.t-plan,.t-liste,.t-monat,.t-tag,.t-tage');
     if (!tile || e.pointerType === 'mouse' || e.target.closest('input,.zb.sel:not(.fix)')) return;
     const own = e.target.closest('[data-sw],.zb.item'), id = own?.dataset.sw || own?.dataset.b, x0 = e.clientX, y0 = e.clientY, t0 = Date.now();
-    let mode = '', dx = 0, red = null;
+    let mode = '', dx = 0, red = null, OW = 0, OL = 0; // Maße nur einmal lesen, nicht bei jeder Bewegung
     // Die rote Fläche füllt genau die Lücke, die der Eintrag freigibt
     const show = way => {
-      const w = Math.max(0, Math.min(own.offsetWidth, way - 8));
-      Object.assign(red.style, { left: own.offsetLeft + own.offsetWidth - w + 'px', width: w + 'px' });
+      const w = Math.max(0, Math.min(OW, way - 8));
+      Object.assign(red.style, { left: OL + OW - w + 'px', width: w + 'px' });
       red.classList.toggle('weit', w > 120);
     };
     const move = ev => {
@@ -659,6 +669,7 @@
         if (Math.abs(dx) < 12) return;
         mode = own && dx < 0 ? 'del' : tile !== els.liste ? 'page' : 'none';
         if (mode === 'del') {
+          OW = own.offsetWidth; OL = own.offsetLeft;
           red = document.createElement('div');
           red.className = 'swdel';
           red.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg><span>Löschen</span>';
@@ -667,7 +678,7 @@
           own.classList.add('swiping');
         }
       }
-      if (mode === 'del') { own.style.transform = `translateX(${Math.min(0, dx)}px)`; show(-dx); red.classList.toggle('ab', -dx > own.offsetWidth * .35); }
+      if (mode === 'del') { own.style.transform = `translateX(${Math.min(0, dx)}px)`; show(-dx); red.classList.toggle('ab', -dx > OW * .35); }
       if (mode === 'page') tile.style.transform = `perspective(900px) translateX(${dx * .8}px) rotateY(${-dx * .05}deg)`;
     };
     const end = ev => {
@@ -683,11 +694,11 @@
       setTimeout(() => removeEventListener('click', stop, { capture: true }), 60);
       if (mode === 'page') {
         if (up && (fast || Math.abs(dx) > tile.offsetWidth * .25)) return turn(dx < 0 ? 1 : -1, tile);
-        if (!calm.matches) tile.animate([{ transform: tile.style.transform }, { transform: 'none' }], 180);
+        if (!calm.matches) tile.animate([{ transform: tile.style.transform }, { transform: 'none' }], { duration: 240, easing: 'cubic-bezier(.2,.8,.2,1)' });
         tile.style.transform = '';
       }
       if (mode === 'del') {
-        const gone = up && (fast || -dx > own.offsetWidth * .35), from = Math.max(0, -dx), to = gone ? innerWidth : 0, t = performance.now(), ms = calm.matches ? 0 : 200;
+        const gone = up && (fast || -dx > OW * .35), from = Math.max(0, -dx), to = gone ? innerWidth : 0, t = performance.now(), ms = calm.matches ? 0 : 200;
         const done = () => {
           red.remove();
           own.classList.remove('swiping');
@@ -723,15 +734,15 @@
       return +e <= jetzt;
     });
     neu.forEach(i => { i.done = true; i.auto = marke(i); saveItem(i); });
-    if (neu.length) { render(); paint(); }
+    if (neu.length) { render(); soon(); }
   }
   const marke = E.marke;
   vorbei();
   setInterval(() => { if (document.visibilityState === 'visible') vorbei(); }, 20e3);
   setInterval(() => { if (document.visibilityState === 'visible' && app.tab() === 'heute') paint(); }, 20e3);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { vorbei(); paint(); } });
-  addEventListener('wetter', paint);
-  addEventListener('fitness', () => { paint(); window.fitness.settle(); });
+  addEventListener('wetter', soon);
+  addEventListener('fitness', () => { soon(); window.fitness.settle(); });
   addEventListener('zurueck', () => { zeit.recenter(); paint(); });
   zeit.bind(els.plan);
   arrange(app.tab());
