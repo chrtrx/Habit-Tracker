@@ -1,4 +1,4 @@
-const CACHE = 'planer-v71';
+const CACHE = 'planer-v72';
 const FONTS = 'planer-fonts-v1';
 const ASSETS = ['./', './index.html', './app.css', './dunkel.css', './modus.js', './wetter.js', './doto.woff2', './fitness.js', './app.js', './intervals.js', './kalender.js', './koerper.js', './bereit.js', './eintragen.js', './eintrag.js', './termin.js', './zeitstrahl.js', './neu.js', './heute.js', './woche.js', './ansichten.js', './einheit.js', './brett.js', './mindmap.js', './karte.js', './geheim.js', './eingabe.js', './widget.js', './erinnern.js', './briefing.js', './claude.js', './abgleich.js', './aufgaben.js', './geraete.js', './manifest.json', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
@@ -45,7 +45,7 @@ self.addEventListener('fetch', e => {
 self.addEventListener('push', e => {
   let n = {}, b = null;
   try { const j = e.data.json(); n = j.notification || {}; b = j.brief; } catch { /* unlesbar, trotzdem etwas zeigen, sonst sperrt iOS die Mitteilungen */ }
-  const show = body => self.registration.showNotification(n.title || 'Planer', { body: body || 'Gleich steht etwas an', tag: n.tag, lang: 'de', icon: './icon-192.png', data: { url: n.navigate || './index.html' } });
+  const show = body => self.registration.showNotification(n.title || 'Planer', { body: body || 'Gleich steht etwas an', tag: n.tag, ...(n.renotify && n.tag ? { renotify: true } : {}), lang: 'de', icon: './icon-192.png', data: { url: n.navigate || './index.html' } });
   e.waitUntil(!b ? show(n.body) : koerper(b.k).catch(() => []).then(l => { const t = String(n.body || '').split('\n'); t.splice(b.n, 0, ...l); return show(t.join('\n')); }));
 });
 
