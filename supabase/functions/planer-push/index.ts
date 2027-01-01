@@ -21,6 +21,12 @@ const db = {
   del: async (id: string, endpoint?: string) => { let q = table().delete().eq('id', id); if (endpoint) q = q.eq('endpoint', endpoint); ok(await q); },
   claim: async () => ok(await sb.rpc('planer_push_claim')).data ?? [],
   tidy: async () => { ok(await table().delete().lt('updated_at', new Date(Date.now() - 30 * 864e5).toISOString())); },
+  // Morgens auf neue Werte achten, siehe wach.js
+  geheim: Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
+  wachHolen: async () => ok(await sb.rpc('planer_push_wach_claim')).data ?? [],
+  wachSetze: async (id: string, x: Record<string, unknown>) => { ok(await sb.from('planer_push_wach').update(x).eq('id', id)); },
+  wachPut: async (id: string, x: Record<string, unknown>) => { ok(await sb.from('planer_push_wach').upsert({ id, ...x }, { onConflict: 'id' })); },
+  wachWeg: async (id: string) => { ok(await sb.from('planer_push_wach').delete().eq('id', id)); },
   count: async () => ok(await table().select('id', { count: 'exact', head: true })).count ?? 0,
 };
 

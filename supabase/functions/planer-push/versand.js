@@ -1,4 +1,6 @@
 // Erinnerungen zustellen. Der Server kennt nur Zeitpunkt, Zustelladresse und verschlüsselten Text.
+import { schau, gueltig, zu } from './wach.js';
+
 const HEX64 = /^[0-9a-f]{64}$/, B64 = /^[\w-]{100,1600}$/, MAX = 300, TAG = 864e5;
 const HOSTS = /^(web\.push\.apple\.com|fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|[\w-]+\.notify\.windows\.com)$/;
 const bad = { status: 400, body: { error: 'input' } }, ok = { status: 200, body: { ok: true } };
@@ -21,23 +23,29 @@ export async function pass(origin, { jwk, pub }, sub, now = Date.now()) {
   const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, await crypto.subtle.importKey('jwk', jwk, ES, false, ['sign']), utf(head));
   return `vapid t=${head}.${b64(sig)}, k=${pub}`;
 }
+// Eine Mitteilung zustellen. true: angekommen, null: Gerät hat sich abgemeldet
+async function stelle(row, x, auth, db, send) {
+  const now = Date.now();
+  const go = () => send(row.endpoint, { method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(8000), headers: { Authorization: auth, 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: String(Math.ceil((x.u - now) / 1000)), Urgency: 'high' }, body: Uint8Array.from(atob(x.b.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)) }).then(r => r.status, () => 0);
+  let s = await go();
+  if (!s || s >= 500 || s === 429) { await new Promise(r => setTimeout(r, 1500)); s = await go(); }
+  if (s === 404 || s === 410) { console.log('Zustellung', s); await db.del(row.id, row.endpoint); return null; }
+  if (s >= 200 && s < 300) return true;
+  console.log('Zustellung', s);
+  return false;
+}
 async function tick(db, sub, send) {
-  const rows = await db.claim();
-  if (!rows.length) return ok;
+  const rows = await db.claim(), wach = await db.wachHolen().catch(() => []); // die Erinnerungen gehen vor
+  if (!rows.length && !wach.length) return ok;
   const key = await keys(db);
   let sent = 0, failed = 0;
+  const schicke = async (row, x, auth) => { const r = await stelle(row, x, auth, db, send); if (r) sent++; else failed++; return r; };
   await Promise.all(rows.map(async row => {
     const auth = await pass(new URL(row.endpoint).origin, key, sub);
-    for (const x of row.due) {
-      const now = Date.now();
-      if (x.u <= now) continue; // zu spät, nichts mehr wert
-      const go = () => send(row.endpoint, { method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(8000), headers: { Authorization: auth, 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: String(Math.ceil((x.u - now) / 1000)), Urgency: 'high' }, body: Uint8Array.from(atob(x.b.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)) }).then(r => r.status, () => 0);
-      let s = await go();
-      if (!s || s >= 500 || s === 429) { await new Promise(r => setTimeout(r, 1500)); s = await go(); }
-      if (s >= 200 && s < 300) sent++; else { failed++; console.log('Zustellung', s); }
-      if (s === 404 || s === 410) { await db.del(row.id, row.endpoint); return; } // Gerät hat sich abgemeldet
-    }
+    for (const x of row.due) if (x.u > Date.now() && await schicke(row, x, auth) === null) return; // zu spät ist nichts mehr wert
   }));
+  // Ein Fehler bei einem Gerät hält die anderen nicht auf
+  await Promise.allSettled(wach.map(async row => schau(row, db, send, async x => schicke(row, x, await pass(new URL(row.endpoint).origin, key, sub)))));
   return { status: 200, body: { ok: true, sent, failed } };
 }
 export async function handle(q, db, sub, send = fetch) {
@@ -47,11 +55,14 @@ export async function handle(q, db, sub, send = fetch) {
   if (typeof q.token !== 'string' || !HEX64.test(q.token)) return bad;
   const id = await sha(q.token), now = Date.now();
   if (q.op === 'del') { await db.del(id); return ok; }
-  if (q.op !== 'put' || !service(q.endpoint) || !Array.isArray(q.queue) || q.queue.length > 81 || !q.queue.every(x => entry(x, now))) return bad;
+  if (q.op !== 'put' || !service(q.endpoint) || !Array.isArray(q.queue) || q.queue.length > 81 || !q.queue.every(x => entry(x, now)) || q.wach && !gueltig(q.wach, now)) return bad;
   if (!await db.has(id)) {
     await db.tidy(); // seit 30 Tagen nicht mehr benutzt
     if (await db.count() >= MAX) return { status: 507, body: { error: 'full' } };
   }
   await db.put(id, q.endpoint, q.queue.map(({ a, u, b }) => ({ a, u, b })));
+  // Ohne „wach“ verschwindet der Schlüssel wieder vom Server
+  if (!q.wach) await db.wachWeg(id);
+  else await db.wachPut(id, { geheim: await zu(db.geheim, id, q.wach.key), tage: q.wach.tage.map(({ k, a, u, b }) => ({ k, a, u, b })), next_at: new Date(Math.max(now, Math.min(...q.wach.tage.map(x => x.a)))).toISOString() });
   return ok;
 }
