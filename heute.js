@@ -101,7 +101,7 @@
       return { ...label(name), title: done.length ? join(done.slice(0, 2).map(x => cut(x.text))) + (done.length > 2 ? ` und ${done.length - 2} mehr` : '') : rest.length ? 'Nichts erledigt' : 'Nichts eingetragen' };
     }
     if (diff > 0) {
-      const next = rest.find(at) || rest[0], base = { ...label(name), more: others(next) };
+      const next = rest.find(at) || rest[0], base = { ...label(name), haupt: next, more: others(next) };
       if (!next) return { ...base, title: a ? 'Sonst ist nichts geplant' : 'Noch nichts geplant' };
       return at(next) ? { ...base, big: next.time, unit: 'Uhr', title: cut(next.text), sub: about(next) } : { ...base, title: cut(next.text), sub: about(next) };
     }
@@ -113,25 +113,25 @@
     const did = rest.filter(x => x.done), left = rest.filter(x => x !== live && x !== live?.was && (x.kind === 'cal' ? x.time > now && at(x) : !x.done));
     const more = used => { const l = left.filter(x => x !== used), n = l.slice(0, 3).map(x => (x.time && x.time > now && at(x) ? x.time + ' ' : '') + cut(x.text)); return l.length ? `Außerdem: ${join(l.length > 3 ? [...n.slice(0, 2), l.length - 2 + ' weitere'] : n)}` : ''; };
     if (live) {
-      const n = Math.ceil((live.e - ms) / 6e4), t = { ...label('Läuft gerade'), pill: fest || trip ? 'Läuft gerade' : '', title: cut(live.text), sub: about(live), more: more() };
+      const n = Math.ceil((live.e - ms) / 6e4), t = { ...label('Läuft gerade'), pill: fest || trip ? 'Läuft gerade' : '', haupt: live.was || live, danach: live.e, title: cut(live.text), sub: about(live), more: more() };
       return n <= 120 ? { ...t, big: String(n), unit: `${min(n)} noch` } : t;
     }
     if (next) {
-      const n = mins(next.time) - mins(now), t = { ...label('Als Nächstes'), title: cut(next.text), sub: about(next), more: more(next) };
+      const n = mins(next.time) - mins(now), t = { ...label('Als Nächstes'), haupt: next, danach: lauf(next).e || ms, title: cut(next.text), sub: about(next), more: more(next) };
       return n <= 120 ? { ...t, big: String(n), unit: min(n), pill: next.time + ' Uhr' } : { ...t, big: next.time, unit: 'Uhr', pill: `in ${Math.round(n / 60)} Std.` };
     }
     if (train) {
-      const n = Math.round((train.secs || 0) / 60), t = { ...label('Offen ist noch'), pill: 'Training', title: cut(train.text), more: form?.now && zone(F(form.now)) === 0 ? 'Du bist stark belastet, geh es locker an.' : more(train) };
+      const n = Math.round((train.secs || 0) / 60), t = { ...label('Offen ist noch'), haupt: train, pill: 'Training', title: cut(train.text), more: form?.now && zone(F(form.now)) === 0 ? 'Du bist stark belastet, geh es locker an.' : more(train) };
       return n ? { ...t, big: String(n), unit: min(n) } : t;
     }
-    if (todo.length) return todo.length === 1 ? { ...label('Noch offen'), title: cut(todo[0].text) } : { ...label('Noch offen'), big: String(todo.length), unit: 'Aufgaben', more: join(todo.slice(0, 3).map(x => cut(x.text))) + (todo.length > 3 ? ' …' : '') };
+    if (todo.length) return todo.length === 1 ? { ...label('Noch offen'), haupt: todo[0], title: cut(todo[0].text) } : { ...label('Noch offen'), big: String(todo.length), unit: 'Aufgaben', more: join(todo.slice(0, 3).map(x => cut(x.text))) + (todo.length > 3 ? ' …' : '') };
     // Heute ist durch, also ein Blick auf morgen
     const tk = key(addD(d, 1)), tl = plan(tk), tt = theme(tl, tk), tn = tl.filter(x => x !== tt.fest && x !== tt.trip);
     const ahead = [tt.fest && festText(tt.fest), tt.tripText, ...tn.slice(0, 2).map(x => (at(x) ? x.time + ' ' : '') + cut(x.text))].filter(Boolean);
     const title = did.length ? did.length === 1 ? `${cut(did[0].text)} ist geschafft` : 'Alles geschafft' : rest.length ? 'Für heute war es das' : 'Nichts geplant';
     return { ...label('Heute'), title, more: ahead.length ? `Morgen: ${join(ahead)}` : '' };
   }
-  // Der Satz oben links: der ganze Tag in Kürze, das Nächste steht in der Karte darunter
+  // Der Satz oben: was nach dem kommt, das die Karte darunter schon groß zeigt
   function gruss() {
     const k = S.view, d = pk(k), diff = Math.round((d - pk(todayK())) / 864e5), h = new Date().getHours(), nacht = !diff && h < 5, ms = Date.now(), list = plan(k), { fest, trip } = theme(list, k), rest = list.filter(x => x !== fest && x !== trip);
     const a = diff ? { 1: 'Morgen', '-1': 'Gestern' }[diff] || WD[d.getDay()] : nacht ? 'Gute Nacht' : h < 11 ? 'Guten Morgen' : h < 18 ? 'Guten Tag' : 'Guten Abend';
@@ -142,7 +142,15 @@
     const kurz = t => { t = t.trim().replace(/[.!,;:]+$/, ''); if (t.length <= 28) return t; const c = t.slice(0, 27), i = c.lastIndexOf(' '); return (i > 12 ? c.slice(0, i) : c).replace(/[\s,;:–-]+$/, '') + ' …'; };
     const nenne = l => { const alle = [...new Set([...l.filter(x => x.kind !== 'item'), ...l.filter(x => x.kind === 'item')].map(x => x.kind === 'train' ? sport(x.art || '') : kurz(x.text)))];
     return alle.length > 3 ? [...alle.slice(0, 2), `${alle.length - 2} weitere`] : alle; };
-    const w = nenne(l), satz = t => t.endsWith('…') ? t : t + '.';
+    const satz = t => t.endsWith('…') ? t : t + '.';
+    const karte = diff < 0 || nacht || lay('heute').off.includes('satz') ? null : headline(), gleich = x => x.kind === karte.haupt.kind && x.text === karte.haupt.text && x.time === karte.haupt.time;
+    if (karte?.haupt && l.some(gleich)) {
+      const r = nenne(l.filter(x => !gleich(x)));
+      if (r.length) return [a, satz(`${diff ? 'Dazu' : karte.danach ? 'Danach noch' : 'Außerdem noch'} ${diff ? 'kommt ' : ''}${join(r)}`)];
+      const um = karte.danach && karte.danach < +addD(d, 1) ? new Date(karte.danach).getHours() : 24;
+      return [a, diff ? 'Sonst ist noch alles frei.' : um < 21 ? `Danach gehört der ${um < 16 ? 'Tag' : 'Abend'} dir.` : 'Mehr steht heute nicht an.'];
+    }
+    const w = nenne(l);
     if (w.length) return [a, satz(diff < 0 ? `Das war ${join(w)}` : diff ? `Geplant: ${join(w)}` : nacht && l.length === rest.length ? `Der neue Tag bringt ${join(w)}` : `Heute ${l.length < rest.length ? 'noch ' : ''}${join(w)}`)];
     // Abends ist heute durch: dann zählt, was morgen kommt
     const mk = key(addD(d, 1)), ml = !diff && h >= 18 ? plan(mk) : [], mt = theme(ml, mk), m = nenne(zaehlt(ml.filter(x => x !== mt.fest && x !== mt.trip), 1));
@@ -178,7 +186,7 @@
   const hd = (t, s = '') => `<div class="h"><h2>${t}</h2><small>${s}</small></div>`;
   const TILES = {
     wetter: { name: 'Wetter', html: () => window.wetter.html() },
-    gruss: { name: 'Begrüßung', html() { const [a, b] = gruss(); return `<p>${esc(a)}.<span>${esc(b)}</span></p>`; } },
+    gruss: { name: 'Begrüßung', html() { const [a, b] = gruss(); return `<p><b>${esc(a)}</b><span>${esc(b)}</span></p>`; } },
     // Nur Aufgaben ohne Uhrzeit: Was eine Uhrzeit hatte, gilt am nächsten Tag als vorbei
     rest: {
       name: 'Offen geblieben', html() {
@@ -201,6 +209,7 @@
     satz: {
       name: 'Als Nächstes', html() {
         const x = headline();
+        if (x.haupt && !lay('heute').off.includes('gruss') && /^(Außerdem|Dazu):/.test(x.more || '')) x.more = ''; // steht schon im Satz darüber
         return `<div class="nt"><p>${esc(x.top)}${x.top2 ? `<small>${esc(x.top2)}</small>` : ''}</p>${x.pill ? `<em>${esc(x.pill)}</em>` : ''}</div>`
           + (x.big ? `<p class="pt gz1" role="img" aria-label="${esc(x.big)}">${pts(x.big)}</p><p class="ng">${esc(x.unit)}</p>` : '')
           + (x.title ? `<h2${x.big ? '' : ' class="solo"'}>${esc(x.title)}</h2>` : '') + (x.sub ? `<p class="sub">${esc(x.sub)}</p>` : '') + (x.more ? `<p class="lead">${esc(x.more)}</p>` : '')
@@ -469,7 +478,7 @@
   }
   function head() {
     const d = pk(S.view), t = app.tab(), isT = S.view === todayK();
-    document.querySelector('header h1').textContent = t === 'heute' ? `${mHandy.matches ? WD[d.getDay()].slice(0, 2) + '.' : WD[d.getDay()]}, ${d.getDate()}. ${MON[d.getMonth()]}` : app.TABS.find(x => x[0] === t)[1];
+    document.querySelector('header h1').textContent = t === 'heute' ? `${WD[d.getDay()]}, ${d.getDate()}. ${MON[d.getMonth()]}` : app.TABS.find(x => x[0] === t)[1];
     $('todayBtn').hidden = isT;
     document.body.dataset.tab = t;
     for (const id of ['prev', 'next']) $(id).hidden = true; // geblättert wird in den Karten und durch Wischen
