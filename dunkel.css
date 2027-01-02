@@ -136,3 +136,4 @@ header .ib,header .pill{background:#17151a;box-shadow:inset 0 0 0 1px #ffffff1a}
 #cBereit{--glut:#6a6374}#cBereit[data-s=g]{--glut:#1d8a5c}#cBereit[data-s=m]{--glut:#1f62b8}#cBereit[data-s=l]{--glut:#a8691a}#cBereit[data-s=n]{--glut:#b2332a}
 #brief{background:#0d0b11;box-shadow:inset 0 0 0 1px #b79df066,inset 0 0 30px #6a48cf73}
 header .nav>:is(.ib,#todayBtn){background:none;box-shadow:none}
+header .nav>#brBtn{color:#ffa161}
