@@ -66,7 +66,7 @@ header .ib,header .pill{background:#17151a;box-shadow:inset 0 0 0 1px #ffffff1a}
 .add,.acts button,.conn .pill,.more button,.zp .acts button,.toast button{border-radius:999px}.seg,.drei{border-radius:999px;background:#ffffff14}.seg button,.drei button{border-radius:999px}
 @media(max-width:374px){.tri b{font-size:18px}.tri div+div,.t-route .tri div+div{padding-left:7px}.seg button,.drei button{font-size:13.5px;padding:0;white-space:nowrap}.stat{gap:18px}.stat b{font-size:32px}.stat span{font-size:12px}.step b{min-width:50px;font-size:18px}}
 .t-wasser .h small .ringe{height:1.15em;stroke-width:.17;color:var(--ink)}
-.t-gruss p span{color:#eba6d8}
+.t-gruss span{color:#eba6d8}
 @media(min-width:351px){.zr button{background:#ffffff1a}}.zk .weg{color:#ff8d78}
 .nc>*{background:#1c1920}.nc .on{background:var(--ink)}#plus{background:linear-gradient(#cfcbd4,#fff 46%,#fff);color:#17131c!important;box-shadow:0 14px 40px #000}.wz{background-color:#26222d}
 
