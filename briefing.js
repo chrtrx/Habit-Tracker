@@ -66,9 +66,7 @@
   knopf.id = 'brBtn';
   knopf.className = 'ib';
   knopf.setAttribute('aria-label', 'Briefing');
-  // Sonne und Strahlen getrennt, dazu Lichtsterne dahinter: So bewegen sich nur fertige Ebenen, nichts wird neu gezeichnet
-  const sonne = p => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${p}"/></svg>`;
-  knopf.innerHTML = '<i></i><i></i><i></i>' + sonne('M3 18.5h18M7 18.5a5 5 0 0 1 10 0') + sonne('M12 6v3.5M4.8 10.3l1.9 1.9M19.2 10.3l-1.9 1.9');
+  knopf.innerHTML = '<i></i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18.5h18M7 18.5a5 5 0 0 1 10 0M12 6v3.5M4.8 10.3l1.9 1.9M19.2 10.3l-1.9 1.9"/></svg>'; // i: der Schein dahinter
   knopf.onclick = () => { hole(); zeige(); };
   document.getElementById('next').after(knopf);
 
