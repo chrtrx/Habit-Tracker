@@ -542,5 +542,6 @@ button.tr{flex:none;position:relative;width:44px;height:42px;padding:0;backgroun
 /* Alle Fenster gleiten gleich herein, der Hintergrund blendet weich ab */
 :is(.fen,#einheit)[open]{animation:blatt .32s cubic-bezier(.2,.8,.2,1)}dialog[open]::backdrop{animation:ab .22s ease-out}@keyframes ab{from{opacity:0}}
 @media(prefers-reduced-motion:reduce){:is(.fen,#einheit)[open],dialog[open]::backdrop{animation:none}}
-/* „Heute“ am Handy: Datum klein, Begrüßung als Titel, das Symbol rechts neben beiden */
-@media(max-width:699px){body[data-tab=heute]:has(#heute>.t-gruss:first-child):not(.editing) header{align-items:flex-start;min-height:0;padding:4px 0 0}body[data-tab=heute]:has(#heute>.t-gruss:first-child):not(.editing) header .nav{margin:0 -6px -32px auto;position:relative;z-index:1}body[data-tab=heute] #heute>.t-gruss:first-child b{padding-right:52px}body[data-tab=heute] header h1{font-size:15px;line-height:1.5}}
+/* „Heute“ am Handy: Datum klein, Begrüßung als Titel. Die Sonne fürs Briefing steht direkt hinter dem Datum */
+body[data-tab=heute] header .nav{flex:1;margin:-10px 0 -10px -4px;position:relative;z-index:1}body[data-tab=heute] #brBtn{order:-1}body[data-tab=heute] #todayBtn{margin-left:auto}body[data-tab=heute] header>div:first-child{flex:none}
+@media(max-width:699px){body[data-tab=heute] header h1{font-size:15px;line-height:1.5}body[data-tab=heute]:has(#heute>.t-gruss:first-child):not(.editing) header{min-height:0;padding:4px 0 0}}
